@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5404a137f29feb46bde2828a30353c2, type: 3}
+  m_Name: Item_Hop
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemID: crop_hop
+  itemName: "\uD649"
+  icon: {fileID: -3124365084408169587, guid: 7227c5a49f4f1024c8e571c26cf95599, type: 3}
+  itemType: 0
+  maxStack: 99
+  buyPrice: 15
+  sellPrice: 40
+  description: "\uB369\uAD74\uC5D0\uC11C \uC790\uB77C\uB294 \uC5F0\uCCAD\uC0C9 \uD649\uC785\uB2C8\uB2E4."
+  isSeed: 1
+  resultCrop: {fileID: 11400000}
+  daysToGrow: 3

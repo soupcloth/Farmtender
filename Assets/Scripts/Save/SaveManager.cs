@@ -1,0 +1,257 @@
+using UnityEngine;
+using System.IO;
+using System.Collections.Generic;
+
+public class SaveManager : MonoBehaviour
+{
+    public static SaveManager Instance { get; private set; }
+
+    private string SavePath => Application.persistentDataPath + "/SaveData.json";
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
+
+    public void SaveGame()
+    {
+        GameData data = new GameData();
+
+        // 1. 플레이어 위치 저장
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            PlayerController pc = FindAnyObjectByType<PlayerController>();
+            if (pc != null) player = pc.gameObject;
+        }
+
+        if (player != null)
+        {
+            data.playerPosition[0] = player.transform.position.x;
+            data.playerPosition[1] = player.transform.position.y;
+            data.playerPosition[2] = player.transform.position.z;
+        }
+        else
+        {
+            Debug.LogWarning("SaveGame: 플레이어를 찾을 수 없습니다.");
+        }
+
+        // 2. 시간 저장
+        if (TimeManager.Instance != null)
+        {
+            data.year = TimeManager.Instance.Year;
+            data.month = TimeManager.Instance.Month;
+            data.day = TimeManager.Instance.Day;
+            data.hour = TimeManager.Instance.Hour;
+            data.minute = TimeManager.Instance.Minute;
+        }
+        else
+        {
+            Debug.LogWarning("SaveGame: TimeManager를 찾을 수 없습니다.");
+        }
+
+        // 3. 인벤토리 저장
+        if (InventoryManager.Instance != null)
+        {
+            if (InventoryManager.Instance.slots != null)
+            {
+                foreach (var slot in InventoryManager.Instance.slots)
+                {
+                    if (slot.item != null)
+                    {
+                        data.inventoryData.Add(new SavedSlot { itemName = slot.item.name, amount = slot.count });
+                    }
+                    else
+                    {
+                        data.inventoryData.Add(new SavedSlot { itemName = "", amount = 0 });
+                    }
+                }
+            }
+
+            if (InventoryManager.Instance.quickbarItems != null)
+            {
+                foreach (var quickItem in InventoryManager.Instance.quickbarItems)
+                {
+                    if (quickItem != null)
+                    {
+                        data.quickbarData.Add(quickItem.name);
+                    }
+                    else
+                    {
+                        data.quickbarData.Add("");
+                    }
+                }
+            }
+        }
+
+        // 4. 밭(작물) 저장
+        CropNode[] cropNodes = FindObjectsByType<CropNode>(FindObjectsInactive.Include);
+        foreach (var node in cropNodes)
+        {
+            if (node.SeedData != null)
+            {
+                SavedCrop cropData = new SavedCrop();
+                cropData.position = new float[3] { node.transform.position.x, node.transform.position.y, node.transform.position.z };
+                cropData.cropName = node.SeedData.name;
+                cropData.remainingHours = node.HoursGrown;
+                data.fieldData.Add(cropData);
+            }
+        }
+
+        // 5. 경작된 땅(빈 밭 포함) 저장
+        if (FarmingManager.Instance != null)
+        {
+            List<Vector3Int> tilledPos = FarmingManager.Instance.GetAllTilledPositions();
+            foreach (var pos in tilledPos)
+            {
+                data.tilledDirtData.Add(new SavedTile { x = pos.x, y = pos.y, z = pos.z });
+            }
+        }
+
+        // 6. JSON 변환 및 저장
+        string json = JsonUtility.ToJson(data, true);
+        File.WriteAllText(SavePath, json);
+        Debug.Log($"저장 완료: {SavePath}");
+    }
+
+    public void LoadGame()
+    {
+        if (!File.Exists(SavePath))
+        {
+            Debug.LogWarning("LoadGame: 저장된 파일이 없습니다.");
+            return;
+        }
+
+        string json = File.ReadAllText(SavePath);
+        GameData data = JsonUtility.FromJson<GameData>(json);
+        if (data == null)
+        {
+            Debug.LogError("LoadGame: 데이터 파싱 실패");
+            return;
+        }
+
+        // 1. 플레이어 위치 적용
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            PlayerController pc = FindAnyObjectByType<PlayerController>();
+            if (pc != null) player = pc.gameObject;
+        }
+
+        if (player != null)
+        {
+            player.transform.position = new Vector3(data.playerPosition[0], data.playerPosition[1], data.playerPosition[2]);
+        }
+
+        // 2. 시간 적용
+        if (TimeManager.Instance != null)
+        {
+            TimeManager.Instance.Year = data.year;
+            TimeManager.Instance.Month = data.month;
+            TimeManager.Instance.Day = data.day;
+            TimeManager.Instance.Hour = data.hour;
+            TimeManager.Instance.Minute = data.minute;
+            
+            // UI 강제 업데이트를 위해 이벤트 수동 호출을 지원한다면 여기서 호출하거나,
+            // 시간이 1초(게임내 1분) 흐르면 자동으로 UI가 갱신됩니다.
+        }
+
+        // 3. 인벤토리 적용
+        if (InventoryManager.Instance != null && data.inventoryData != null)
+        {
+            for (int i = 0; i < data.inventoryData.Count; i++)
+            {
+                if (i >= InventoryManager.Instance.slots.Length) break;
+
+                SavedSlot savedSlot = data.inventoryData[i];
+                if (!string.IsNullOrEmpty(savedSlot.itemName))
+                {
+                    ItemData item = Resources.Load<ItemData>("Items/" + savedSlot.itemName);
+                    InventoryManager.Instance.slots[i].item = item;
+                    InventoryManager.Instance.slots[i].count = savedSlot.amount;
+                }
+                else
+                {
+                    InventoryManager.Instance.slots[i].item = null;
+                    InventoryManager.Instance.slots[i].count = 0;
+                }
+            }
+
+            if (data.quickbarData != null)
+            {
+                for (int i = 0; i < data.quickbarData.Count; i++)
+                {
+                    if (i >= InventoryManager.Instance.quickbarItems.Length) break;
+
+                    string qItemName = data.quickbarData[i];
+                    if (!string.IsNullOrEmpty(qItemName))
+                    {
+                        ItemData item = Resources.Load<ItemData>("Items/" + qItemName);
+                        InventoryManager.Instance.quickbarItems[i] = item;
+                    }
+                    else
+                    {
+                        InventoryManager.Instance.quickbarItems[i] = null;
+                    }
+                }
+            }
+            
+            InventoryManager.Instance.NotifyInventoryChanged();
+        }
+
+        // 4. 경작된 땅 복구
+        if (FarmingManager.Instance != null && data.tilledDirtData != null)
+        {
+            List<Vector3Int> tilledPos = new List<Vector3Int>();
+            foreach (var savedTile in data.tilledDirtData)
+            {
+                tilledPos.Add(new Vector3Int(savedTile.x, savedTile.y, savedTile.z));
+            }
+            FarmingManager.Instance.RestoreTilledDirt(tilledPos);
+        }
+
+        // 5. 밭(작물) 적용
+        if (data.fieldData != null && FarmingManager.Instance != null)
+        {
+            FarmingManager.Instance.ClearAllCrops();
+
+            foreach (var savedCrop in data.fieldData)
+            {
+                Vector3 savedPos = new Vector3(savedCrop.position[0], savedCrop.position[1], savedCrop.position[2]);
+                Vector3Int cellPos = FarmingManager.Instance.WorldToCellPosition(savedPos);
+
+                ItemData seedItem = Resources.Load<ItemData>("Items/" + savedCrop.cropName);
+                if (seedItem != null)
+                {
+                    // 땅이 경작되지 않았다면 강제로 경작
+                    if (!FarmingManager.Instance.IsTilled(cellPos))
+                    {
+                        FarmingManager.Instance.TryTill(cellPos);
+                    }
+                    
+                    // 작물 심기
+                    FarmingManager.Instance.PlantSeed(cellPos, seedItem);
+                    
+                    // 방금 생성된 CropNode 찾기 (위치로 매칭)
+                    CropNode[] newNodes = FindObjectsByType<CropNode>(FindObjectsInactive.Include);
+                    foreach (var node in newNodes)
+                    {
+                        if (node.CellPosition == cellPos)
+                        {
+                            node.RestoreState(savedCrop.remainingHours);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        Debug.Log("불러오기 완료");
+    }
+}
