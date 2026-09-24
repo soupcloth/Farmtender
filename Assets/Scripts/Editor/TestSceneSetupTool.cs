@@ -1586,13 +1586,13 @@ public static class TestSceneSetupTool
         // 입구 문 오브젝트
         GameObject doorToPub = new GameObject("Door_To_Pub");
         doorToPub.transform.SetParent(pubExterior.transform);
-        doorToPub.transform.localPosition = new Vector3(0f, -3.5f, 0f); // 건물 하단 가장자리 (높이 7의 절반)
+        doorToPub.transform.localPosition = new Vector3(0f, -2.5f, 0f); // 건물 하단 가장자리 (위로 1칸 더 올림)
         doorToPub.layer = LayerMask.NameToLayer("Interactable");
         
         SpriteRenderer doorSr1 = doorToPub.AddComponent<SpriteRenderer>();
         doorSr1.sprite = GetOrCreateSquareSprite();
         doorSr1.color = new Color(0.2f, 0.1f, 0.05f); // 어두운 갈색(문)
-        doorToPub.transform.localScale = new Vector3(1f, 1f, 1f); // 문을 좀 더 작게
+        doorToPub.transform.localScale = new Vector3(3f, 2f, 1f); // 좌우 3칸, 위아래 2칸
         doorSr1.sortingOrder = 2;
 
         BoxCollider2D doorCol1 = doorToPub.AddComponent<BoxCollider2D>();
@@ -1604,7 +1604,7 @@ public static class TestSceneSetupTool
         // 농장 맵 귀환 스폰 지점
         GameObject spawnFarm = new GameObject("Spawn_Farm");
         spawnFarm.transform.SetParent(pubExterior.transform);
-        spawnFarm.transform.localPosition = new Vector3(0f, -4.5f, 0f); // 문보다 조금 더 아래
+        spawnFarm.transform.localPosition = new Vector3(0f, -5.0f, 0f); // 문에서 충분히 떨어지도록 아래로 배치
 
         // ==========================================
         // 2. 실내 술집 맵 (Pub_Interior) 생성
@@ -1631,13 +1631,13 @@ public static class TestSceneSetupTool
         // 실내 입구 문 오브젝트
         GameObject doorToFarm = new GameObject("Door_To_Farm");
         doorToFarm.transform.SetParent(pubInterior.transform);
-        doorToFarm.transform.localPosition = new Vector3(0f, -5.5f, 0f); // 하단 벽 근처
+        doorToFarm.transform.localPosition = new Vector3(0f, -5.0f, 0f); // 하단 벽 근처 (위로 1칸 더 올림)
         doorToFarm.layer = LayerMask.NameToLayer("Interactable");
 
         SpriteRenderer doorSr2 = doorToFarm.AddComponent<SpriteRenderer>();
         doorSr2.sprite = GetOrCreateSquareSprite();
         doorSr2.color = new Color(0.2f, 0.1f, 0.05f); // 어두운 갈색(문)
-        doorToFarm.transform.localScale = new Vector3(1f, 1f, 1f);
+        doorToFarm.transform.localScale = new Vector3(3f, 2f, 1f);
         doorSr2.sortingOrder = 2;
 
         BoxCollider2D doorCol2 = doorToFarm.AddComponent<BoxCollider2D>();
@@ -1649,7 +1649,7 @@ public static class TestSceneSetupTool
         // 실내 스폰 지점
         GameObject spawnPubInterior = new GameObject("Spawn_PubInterior");
         spawnPubInterior.transform.SetParent(pubInterior.transform);
-        spawnPubInterior.transform.localPosition = new Vector3(0f, -3.5f, 0f);
+        spawnPubInterior.transform.localPosition = new Vector3(0f, -4.0f, 0f); // 겹치지 않게 충분히 아래로 배치
 
         // 지하 양조장 연결 계단 (술집 실내 위치)
         GameObject stairsToBrewery = new GameObject("Stairs_To_Brewery");
@@ -1668,7 +1668,7 @@ public static class TestSceneSetupTool
 
         GameObject spawnPubStairs = new GameObject("Spawn_PubInterior_Stairs");
         spawnPubStairs.transform.SetParent(pubInterior.transform);
-        spawnPubStairs.transform.localPosition = new Vector3(6f, 3.5f, 0f); // 계단 바로 앞
+        spawnPubStairs.transform.localPosition = new Vector3(6f, 3.0f, 0f); // 계단 바로 앞 (겹치지 않게 여유 거리)
 
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
@@ -1676,26 +1676,26 @@ public static class TestSceneSetupTool
         GameObject breweryBasement = new GameObject("Brewery_Basement");
         breweryBasement.transform.position = new Vector3(100f, 50f, 0f); // 오프셋 위치
 
-        // 바닥 (16x10)
+        // 바닥 (24x16)
         GameObject brFloor = new GameObject("Brewery_Floor");
         brFloor.transform.SetParent(breweryBasement.transform);
         brFloor.transform.localPosition = Vector3.zero;
         SpriteRenderer brFloorSr = brFloor.AddComponent<SpriteRenderer>();
         brFloorSr.sprite = GetOrCreateSquareSprite();
         brFloorSr.color = new Color(0.2f, 0.2f, 0.25f); // 어둡고 서늘한 석조 바닥 느낌
-        brFloor.transform.localScale = new Vector3(16f, 10f, 1f);
+        brFloor.transform.localScale = new Vector3(24f, 16f, 1f);
         brFloorSr.sortingOrder = -10;
 
         // 벽 (상하좌우)
-        CreateWall(breweryBasement.transform, "Wall_Top", new Vector3(0f, 5.5f, 0f), new Vector2(16f, 1f));
-        CreateWall(breweryBasement.transform, "Wall_Bottom", new Vector3(0f, -5.5f, 0f), new Vector2(16f, 1f));
-        CreateWall(breweryBasement.transform, "Wall_Left", new Vector3(-8.5f, 0f, 0f), new Vector2(1f, 10f));
-        CreateWall(breweryBasement.transform, "Wall_Right", new Vector3(8.5f, 0f, 0f), new Vector2(1f, 10f));
+        CreateWall(breweryBasement.transform, "Wall_Top", new Vector3(0f, 8.5f, 0f), new Vector2(24f, 1f));
+        CreateWall(breweryBasement.transform, "Wall_Bottom", new Vector3(0f, -8.5f, 0f), new Vector2(24f, 1f));
+        CreateWall(breweryBasement.transform, "Wall_Left", new Vector3(-12.5f, 0f, 0f), new Vector2(1f, 16f));
+        CreateWall(breweryBasement.transform, "Wall_Right", new Vector3(12.5f, 0f, 0f), new Vector2(1f, 16f));
 
         // 양조장 -> 술집으로 올라가는 계단
         GameObject stairsToPub = new GameObject("Stairs_To_Pub");
         stairsToPub.transform.SetParent(breweryBasement.transform);
-        stairsToPub.transform.localPosition = new Vector3(6f, 4f, 0f); // 우측 상단
+        stairsToPub.transform.localPosition = new Vector3(10f, 6.5f, 0f); // 우측 상단 (여유 있게 배치)
         stairsToPub.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsUpSr = stairsToPub.AddComponent<SpriteRenderer>();
         stairsUpSr.sprite = GetOrCreateSquareSprite();
@@ -1709,7 +1709,7 @@ public static class TestSceneSetupTool
 
         GameObject spawnBrewery = new GameObject("Spawn_Brewery");
         spawnBrewery.transform.SetParent(breweryBasement.transform);
-        spawnBrewery.transform.localPosition = new Vector3(6f, 2.5f, 0f); // 계단 앞
+        spawnBrewery.transform.localPosition = new Vector3(10f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
 
         // 임시 조명 연출 (북쪽 벽면)
         for (int i = -1; i <= 1; i += 2)
@@ -1746,8 +1746,8 @@ public static class TestSceneSetupTool
         // [술집 실내 -> 지하 양조장]
         stairsDownPortal.targetSpawnPoint = spawnBrewery.transform;
         stairsDownPortal.lockCameraBounds = true;
-        stairsDownPortal.targetCameraMin = new Vector2(100f - 8f, 50f - 5f); // 16x10의 절반
-        stairsDownPortal.targetCameraMax = new Vector2(100f + 8f, 50f + 5f);
+        stairsDownPortal.targetCameraMin = new Vector2(100f - 12f, 50f - 8f); // 24x16의 절반
+        stairsDownPortal.targetCameraMax = new Vector2(100f + 12f, 50f + 8f);
         stairsDownPortal.requireInteractKey = true;
         stairsDownPortal.promptText = "[E] 내려가기";
 

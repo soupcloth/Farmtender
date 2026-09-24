@@ -25,6 +25,11 @@ public class TeleportPortal : MonoBehaviour, IInteractable
     [Tooltip("상호작용 시 화면에 표시될 문구")]
     public string promptText = "[E] 들어가기";
 
+    [Header("Settings")]
+    [Tooltip("이동 후 연속 트리거를 방지하기 위한 쿨다운(초)")]
+    public float teleportCooldown = 0.5f;
+    private static float lastTeleportTime = -1f;
+
     private void OnTriggerEnter2D(Collider2D other)
     {
         // 자동 텔레포트(상호작용 키 필요 없음)일 때만 작동
@@ -49,10 +54,25 @@ public class TeleportPortal : MonoBehaviour, IInteractable
 
     private void TeleportPlayer(GameObject playerObj)
     {
+        // 글로벌 쿨다운 체크로 포탈 간 무한 왕복 방지
+        if (Time.time < lastTeleportTime + teleportCooldown)
+        {
+            return;
+        }
+
         if (targetSpawnPoint == null)
         {
             Debug.LogWarning($"[TeleportPortal] {gameObject.name}에 targetSpawnPoint가 설정되지 않았습니다.");
             return;
+        }
+
+        lastTeleportTime = Time.time;
+
+        // 플레이어 미끄러짐 방지를 위해 속도 리셋
+        Rigidbody2D rb = playerObj.GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
         }
 
         Debug.Log($"[TeleportPortal] 플레이어가 {targetSpawnPoint.name} 위치로 이동합니다.");
