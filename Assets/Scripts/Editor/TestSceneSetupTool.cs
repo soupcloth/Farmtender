@@ -1651,18 +1651,81 @@ public static class TestSceneSetupTool
         spawnPubInterior.transform.SetParent(pubInterior.transform);
         spawnPubInterior.transform.localPosition = new Vector3(0f, -3.5f, 0f);
 
-        // 지하 양조장 연결 계단 (임시)
+        // 지하 양조장 연결 계단 (술집 실내 위치)
         GameObject stairsToBrewery = new GameObject("Stairs_To_Brewery");
         stairsToBrewery.transform.SetParent(pubInterior.transform);
         stairsToBrewery.transform.localPosition = new Vector3(6f, 5f, 0f); // 우측 상단
+        stairsToBrewery.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsSr = stairsToBrewery.AddComponent<SpriteRenderer>();
         stairsSr.sprite = GetOrCreateSquareSprite();
         stairsSr.color = Color.black;
         stairsToBrewery.transform.localScale = new Vector3(2f, 2f, 1f);
         stairsSr.sortingOrder = 1;
+        BoxCollider2D stairsDownCol = stairsToBrewery.AddComponent<BoxCollider2D>();
+        stairsDownCol.isTrigger = true;
+        stairsDownCol.size = new Vector2(1f, 1f);
+        TeleportPortal stairsDownPortal = stairsToBrewery.AddComponent<TeleportPortal>();
+
+        GameObject spawnPubStairs = new GameObject("Spawn_PubInterior_Stairs");
+        spawnPubStairs.transform.SetParent(pubInterior.transform);
+        spawnPubStairs.transform.localPosition = new Vector3(6f, 3.5f, 0f); // 계단 바로 앞
 
         // ==========================================
-        // 3. 포탈 참조 세팅 및 카메라 바운드 설정
+        // 3. 지하 양조장 (Brewery_Basement) 생성
+        // ==========================================
+        GameObject breweryBasement = new GameObject("Brewery_Basement");
+        breweryBasement.transform.position = new Vector3(100f, 50f, 0f); // 오프셋 위치
+
+        // 바닥 (16x10)
+        GameObject brFloor = new GameObject("Brewery_Floor");
+        brFloor.transform.SetParent(breweryBasement.transform);
+        brFloor.transform.localPosition = Vector3.zero;
+        SpriteRenderer brFloorSr = brFloor.AddComponent<SpriteRenderer>();
+        brFloorSr.sprite = GetOrCreateSquareSprite();
+        brFloorSr.color = new Color(0.2f, 0.2f, 0.25f); // 어둡고 서늘한 석조 바닥 느낌
+        brFloor.transform.localScale = new Vector3(16f, 10f, 1f);
+        brFloorSr.sortingOrder = -10;
+
+        // 벽 (상하좌우)
+        CreateWall(breweryBasement.transform, "Wall_Top", new Vector3(0f, 5.5f, 0f), new Vector2(16f, 1f));
+        CreateWall(breweryBasement.transform, "Wall_Bottom", new Vector3(0f, -5.5f, 0f), new Vector2(16f, 1f));
+        CreateWall(breweryBasement.transform, "Wall_Left", new Vector3(-8.5f, 0f, 0f), new Vector2(1f, 10f));
+        CreateWall(breweryBasement.transform, "Wall_Right", new Vector3(8.5f, 0f, 0f), new Vector2(1f, 10f));
+
+        // 양조장 -> 술집으로 올라가는 계단
+        GameObject stairsToPub = new GameObject("Stairs_To_Pub");
+        stairsToPub.transform.SetParent(breweryBasement.transform);
+        stairsToPub.transform.localPosition = new Vector3(6f, 4f, 0f); // 우측 상단
+        stairsToPub.layer = LayerMask.NameToLayer("Interactable");
+        SpriteRenderer stairsUpSr = stairsToPub.AddComponent<SpriteRenderer>();
+        stairsUpSr.sprite = GetOrCreateSquareSprite();
+        stairsUpSr.color = new Color(0.1f, 0.1f, 0.1f); // 어두운 색
+        stairsToPub.transform.localScale = new Vector3(2f, 2f, 1f);
+        stairsUpSr.sortingOrder = 1;
+        BoxCollider2D stairsUpCol = stairsToPub.AddComponent<BoxCollider2D>();
+        stairsUpCol.isTrigger = true;
+        stairsUpCol.size = new Vector2(1f, 1f);
+        TeleportPortal stairsUpPortal = stairsToPub.AddComponent<TeleportPortal>();
+
+        GameObject spawnBrewery = new GameObject("Spawn_Brewery");
+        spawnBrewery.transform.SetParent(breweryBasement.transform);
+        spawnBrewery.transform.localPosition = new Vector3(6f, 2.5f, 0f); // 계단 앞
+
+        // 임시 조명 연출 (북쪽 벽면)
+        for (int i = -1; i <= 1; i += 2)
+        {
+            GameObject fakeLight = new GameObject("Fake_Light_" + i);
+            fakeLight.transform.SetParent(breweryBasement.transform);
+            fakeLight.transform.localPosition = new Vector3(i * 5f, 4.5f, 0f);
+            SpriteRenderer lightSr = fakeLight.AddComponent<SpriteRenderer>();
+            lightSr.sprite = GetOrCreateCircleSprite();
+            lightSr.color = new Color(1f, 0.6f, 0.2f, 0.4f); // 주황색 반투명
+            fakeLight.transform.localScale = new Vector3(4f, 4f, 1f);
+            lightSr.sortingOrder = 2;
+        }
+
+        // ==========================================
+        // 4. 포탈 참조 세팅 및 카메라 바운드 설정
         // ==========================================
         // [농장 -> 술집 실내]
         pubPortal.targetSpawnPoint = spawnPubInterior.transform;
@@ -1670,7 +1733,7 @@ public static class TestSceneSetupTool
         pubPortal.targetCameraMin = new Vector2(100f - 8f, 100f - 6f); // 16x12의 절반
         pubPortal.targetCameraMax = new Vector2(100f + 8f, 100f + 6f);
         pubPortal.requireInteractKey = true;
-        pubPortal.promptText = "들어가기";
+        pubPortal.promptText = "[E] 들어가기";
 
         // [술집 실내 -> 농장]
         farmPortal.targetSpawnPoint = spawnFarm.transform;
@@ -1678,7 +1741,23 @@ public static class TestSceneSetupTool
         farmPortal.targetCameraMin = new Vector2(-40f, -40f); // 농장 Map_Bounds 크기
         farmPortal.targetCameraMax = new Vector2(40f, 40f);
         farmPortal.requireInteractKey = true;
-        farmPortal.promptText = "나가기";
+        farmPortal.promptText = "[E] 나가기";
+
+        // [술집 실내 -> 지하 양조장]
+        stairsDownPortal.targetSpawnPoint = spawnBrewery.transform;
+        stairsDownPortal.lockCameraBounds = true;
+        stairsDownPortal.targetCameraMin = new Vector2(100f - 8f, 50f - 5f); // 16x10의 절반
+        stairsDownPortal.targetCameraMax = new Vector2(100f + 8f, 50f + 5f);
+        stairsDownPortal.requireInteractKey = true;
+        stairsDownPortal.promptText = "[E] 내려가기";
+
+        // [지하 양조장 -> 술집 실내]
+        stairsUpPortal.targetSpawnPoint = spawnPubStairs.transform;
+        stairsUpPortal.lockCameraBounds = true;
+        stairsUpPortal.targetCameraMin = new Vector2(100f - 8f, 100f - 6f); // 술집 실내 바운드
+        stairsUpPortal.targetCameraMax = new Vector2(100f + 8f, 100f + 6f);
+        stairsUpPortal.requireInteractKey = true;
+        stairsUpPortal.promptText = "[E] 올라가기";
     }
 
     private static void CreateWall(Transform parent, string name, Vector3 localPos, Vector2 size)

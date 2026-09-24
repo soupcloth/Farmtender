@@ -23,7 +23,7 @@ public class TeleportPortal : MonoBehaviour, IInteractable
     public bool requireInteractKey = true;
 
     [Tooltip("상호작용 시 화면에 표시될 문구")]
-    public string promptText = "들어가기";
+    public string promptText = "[E] 들어가기";
 
     private void OnTriggerEnter2D(Collider2D other)
     {
