@@ -27,7 +27,7 @@ public class TeleportPortal : MonoBehaviour, IInteractable
     public bool requireInteractKey = true;
 
     [Tooltip("상호작용 시 화면에 표시될 문구")]
-    public string promptText = "[E] 들어가기";
+    public string promptText = "[E] Enter";
 
     [Header("Settings")]
     [Tooltip("이동 후 연속 트리거를 방지하기 위한 쿨다운(초)")]
@@ -45,6 +45,13 @@ public class TeleportPortal : MonoBehaviour, IInteractable
 
     public string GetPromptText()
     {
+        if (LocalizationManager.Instance != null && LocalizationManager.Instance.currentLanguage == LocalizationManager.Language.Korean)
+        {
+            if (promptText == "[E] Enter") return "[E] 들어가기";
+            if (promptText == "[E] Exit") return "[E] 나가기";
+            if (promptText == "[E] Go Down") return "[E] 내려가기";
+            if (promptText == "[E] Go Up") return "[E] 올라가기";
+        }
         return promptText;
     }
 

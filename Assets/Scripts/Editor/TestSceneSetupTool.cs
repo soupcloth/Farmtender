@@ -199,7 +199,7 @@ public static class TestSceneSetupTool
                 // 좌우: -19 ~ -7, 상하: 5 ~ 14 (위로 3칸 이동)
                 // 1) 건물 아래까지 흙길로 덮음.
                 // 2) 펍 위쪽 주차장 공간 넉넉히 확보 (Y 27까지 연장).
-                bool isPubArea = (x >= -22 && x <= -4 && y >= 2 && y <= 27);
+                bool isPubArea = (x >= -23 && x <= -4 && y >= 2 && y <= 27);
 
                 if (isMainPath || isPubArea)
                 {
@@ -1762,7 +1762,7 @@ public static class TestSceneSetupTool
         pubPortal.targetCameraMax = new Vector2(100f + 16f, 100f + 12f);
         pubPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         pubPortal.requireInteractKey = true;
-        pubPortal.promptText = "[E] 들어가기";
+        pubPortal.promptText = "[E] Enter";
 
         // [술집 실내 -> 농장]
         farmPortal.targetSpawnPoint = spawnFarm.transform;
@@ -1771,7 +1771,7 @@ public static class TestSceneSetupTool
         farmPortal.targetCameraMax = new Vector2(40f, 40f);
         farmPortal.targetCameraSize = 12f; // 야외 줌아웃
         farmPortal.requireInteractKey = true;
-        farmPortal.promptText = "[E] 나가기";
+        farmPortal.promptText = "[E] Exit";
 
         // [술집 실내 -> 지하 양조장]
         stairsDownPortal.targetSpawnPoint = spawnBrewery.transform;
@@ -1780,7 +1780,7 @@ public static class TestSceneSetupTool
         stairsDownPortal.targetCameraMax = new Vector2(100f + 12f, 50f + 8f);
         stairsDownPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         stairsDownPortal.requireInteractKey = true;
-        stairsDownPortal.promptText = "[E] 내려가기";
+        stairsDownPortal.promptText = "[E] Go Down";
 
         // [지하 양조장 -> 술집 실내]
         stairsUpPortal.targetSpawnPoint = spawnPubStairs.transform;
@@ -1789,7 +1789,7 @@ public static class TestSceneSetupTool
         stairsUpPortal.targetCameraMax = new Vector2(100f + 16f, 100f + 12f);
         stairsUpPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         stairsUpPortal.requireInteractKey = true;
-        stairsUpPortal.promptText = "[E] 올라가기";
+        stairsUpPortal.promptText = "[E] Go Up";
 
         // ==========================================
         // 4. 펍 앞 공터 주차장 (PubParkingManager) 생성

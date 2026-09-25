@@ -115,7 +115,7 @@ public class CropNode : MonoBehaviour, IInteractable
                 string harvestText = LocalizationManager.Instance != null && LocalizationManager.Instance.currentLanguage == LocalizationManager.Language.English ? "HARVEST" : "수확";
                 return $"[E] {harvestText} {localizedName}";
             }
-            return "[E] 수확하기";
+            return (LocalizationManager.Instance != null && LocalizationManager.Instance.currentLanguage == LocalizationManager.Language.English) ? "[E] HARVEST" : "[E] 수확하기";
         }
         else
         {

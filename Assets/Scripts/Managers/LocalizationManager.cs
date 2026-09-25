@@ -12,7 +12,7 @@ public class LocalizationManager : MonoBehaviour
         English
     }
 
-    public Language currentLanguage = Language.Korean;
+    public Language currentLanguage = Language.English;
 
     private Dictionary<string, Dictionary<Language, string>> localizationData = new Dictionary<string, Dictionary<Language, string>>();
 
@@ -61,7 +61,7 @@ public class LocalizationManager : MonoBehaviour
         
         localizationData["ui_mainmenu"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "메인메뉴로 나가기" },
+            { Language.Korean, "메인메뉴로 돌아가기" },
             { Language.English, "MAIN MENU" }
         };
         
@@ -119,7 +119,7 @@ public class LocalizationManager : MonoBehaviour
             { Language.English, "HOP" }
         };
 
-        // 키 도우미 패널
+        // 안내 패널
         localizationData["guide_title"] = new Dictionary<Language, string>
         {
             { Language.Korean, "--- 조작 가이드 ---" },
@@ -142,7 +142,7 @@ public class LocalizationManager : MonoBehaviour
         };
         localizationData["guide_hoe"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "우클릭 / Space : 괭이질 (땅 갈기)" },
+            { Language.Korean, "우클릭 / Space : 밭 매기(땅갈기)" },
             { Language.English, "RIGHT CLICK / SPACE : TILL DIRT" }
         };
         localizationData["guide_quickslot_num"] = new Dictionary<Language, string>
@@ -157,7 +157,7 @@ public class LocalizationManager : MonoBehaviour
         };
         localizationData["guide_interact"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "좌클릭 / E : 상호작용 (문 열기/심기/수확)" },
+            { Language.Korean, "좌클릭 / E : 상호작용 (문열기/심기/수확)" },
             { Language.English, "LEFT CLICK / E : INTERACT (DOOR/PLANT/HARVEST)" }
         };
         localizationData["guide_inventory"] = new Dictionary<Language, string>
@@ -181,7 +181,7 @@ public class LocalizationManager : MonoBehaviour
                 return text;
             }
         }
-        return key;
+        return key; // 기본적으로 키를 반환
     }
 
     public void SetLanguage(int index)

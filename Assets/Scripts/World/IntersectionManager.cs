@@ -110,8 +110,19 @@ public class IntersectionManager : MonoBehaviour
                 // 좌회전: 맞은편 직진/우회전 최우선 양보
                 if (activeOrigin == opposite && (active.intent == TurnIntent.Straight || active.intent == TurnIntent.TurnRight)) return false;
                 
-                // 모든 횡단 차량(Cross traffic)과 충돌
-                if (activeOrigin != opposite && activeOrigin != myOrigin) return false;
+                // 횡단 차량(Cross traffic) 체크
+                if (activeOrigin != opposite && activeOrigin != myOrigin)
+                {
+                    // 횡단 차량이 우회전 중이고, 내 목적지와 겹치지 않는다면 충돌하지 않으므로 통과 허용!
+                    if (active.intent == TurnIntent.TurnRight && activeExit != myExit)
+                    {
+                        // 동시 진입 허용 (효율성 증가)
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
             }
             else // Straight (직진)
             {
