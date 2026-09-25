@@ -29,12 +29,24 @@ public class CameraController : MonoBehaviour
     public Vector2 boundsMin;
     public Vector2 boundsMax;
 
+    [Header("Zoom Settings")]
+    [Tooltip("기본 카메라 줌 사이즈 (야외)")]
+    public float defaultOrthoSize = 12f;
+    [Tooltip("카메라 줌 인/아웃 속도")]
+    public float zoomSpeed = 5f;
+    
+    private float targetOrthoSize = 12f;
     private Vector3 currentVelocity = Vector3.zero;
     private Camera cam;
 
     private void Start()
     {
         cam = GetComponent<Camera>();
+        if (cam != null)
+        {
+            defaultOrthoSize = cam.orthographicSize;
+            targetOrthoSize = defaultOrthoSize;
+        }
         
         // 초기 mapBounds가 있다면 값 복사
         if (mapBounds != null)
@@ -77,45 +89,29 @@ public class CameraController : MonoBehaviour
         LateUpdate();
     }
 
+    public void SetZoom(float size)
+    {
+        targetOrthoSize = size;
+    }
+
+    public void ResetZoom()
+    {
+        targetOrthoSize = defaultOrthoSize;
+    }
+
     private void LateUpdate()
     {
+        if (cam != null)
+        {
+            cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetOrthoSize, Time.deltaTime * zoomSpeed);
+        }
+
         if (target == null) return;
 
-        Vector2 camPos = new Vector2(transform.position.x, transform.position.y);
-        Vector2 targetPos = new Vector2(target.position.x, target.position.y);
-        
-        Vector2 diff = targetPos - camPos;
-        Vector2 targetDestination = camPos;
-        bool isOutsideDeadzone = false;
+        // 플레이어의 현재 위치(Transform.position)를 정확히 타겟으로 삼음
+        Vector3 desiredPosition = new Vector3(target.position.x, target.position.y, transform.position.z);
 
-        if (diff.x > deadZoneRight) 
-        {
-            targetDestination.x = targetPos.x - deadZoneRight;
-            isOutsideDeadzone = true;
-        } 
-        else if (diff.x < -deadZoneLeft) 
-        {
-            targetDestination.x = targetPos.x + deadZoneLeft;
-            isOutsideDeadzone = true;
-        }
-
-        if (diff.y > deadZoneTop) 
-        {
-            targetDestination.y = targetPos.y - deadZoneTop;
-            isOutsideDeadzone = true;
-        } 
-        else if (diff.y < -deadZoneBottom) 
-        {
-            targetDestination.y = targetPos.y + deadZoneBottom;
-            isOutsideDeadzone = true;
-        }
-
-        Vector3 desiredPosition = transform.position;
-        if (isOutsideDeadzone)
-        {
-            desiredPosition = new Vector3(targetDestination.x, targetDestination.y, transform.position.z);
-        }
-
+        // SmoothDamp를 사용해 부드럽게 추적
         Vector3 newPosition = Vector3.SmoothDamp(transform.position, desiredPosition, ref currentVelocity, smoothTime);
 
         if (useMapBounds && cam != null)
@@ -138,6 +134,8 @@ public class CameraController : MonoBehaviour
             newPosition.y = Mathf.Clamp(newPosition.y, minY, maxY);
         }
 
+        // Z축은 항상 고정 (2D 카메라의 렌더링 깊이 유지)
+        newPosition.z = -10f;
         transform.position = newPosition;
     }
 }

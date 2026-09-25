@@ -17,6 +17,10 @@ public class TeleportPortal : MonoBehaviour, IInteractable
     public Vector2 targetCameraMin;
     [Tooltip("도착 구역의 카메라 최대 바운드 (우상단)")]
     public Vector2 targetCameraMax;
+    
+    [Header("Camera Zoom")]
+    [Tooltip("텔레포트 후 적용할 카메라 줌 사이즈 (0이면 야외 기본값으로 롤백)")]
+    public float targetCameraSize = 0f;
 
     [Header("Interaction")]
     [Tooltip("E키를 눌러야 상호작용할지 여부. false일 경우 닿기만 해도 텔레포트됩니다.")]
@@ -94,6 +98,16 @@ public class TeleportPortal : MonoBehaviour, IInteractable
                 {
                     camController.ClearBounds();
                 }
+
+                if (targetCameraSize > 0f)
+                {
+                    camController.SetZoom(targetCameraSize);
+                }
+                else
+                {
+                    camController.ResetZoom();
+                }
+
                 camController.SnapToTarget();
             }
         }

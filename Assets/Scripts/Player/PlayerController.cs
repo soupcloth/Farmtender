@@ -9,6 +9,12 @@ public class PlayerController : MonoBehaviour
     [Tooltip("쉬프트를 누르고 있을 때의 달리기 속도")]
     [SerializeField] private float runSpeed = 7f;
 
+    [Header("Smoothness")]
+    [Tooltip("버튼을 누를 때 목표 속도에 도달하는 가속도")]
+    [SerializeField] private float acceleration = 40f;
+    [Tooltip("버튼을 뗐을 때 멈추는 감속도")]
+    [SerializeField] private float deceleration = 40f;
+
     [Header("Direction")]
     [Tooltip("캐릭터가 마지막으로 바라본 방향")]
     public Vector2 lastFacingDirection = Vector2.down;
@@ -43,13 +49,25 @@ public class PlayerController : MonoBehaviour
     {
         if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
         {
-            rb.linearVelocity = Vector2.zero;
+            // 인벤토리가 열려있을 때도 부드럽게 멈춤
+            rb.linearVelocity = Vector2.MoveTowards(rb.linearVelocity, Vector2.zero, deceleration * Time.fixedDeltaTime);
             return;
         }
 
         // Shift 키를 누르고 있으면 달리기 속도 적용
         float currentSpeed = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) ? runSpeed : moveSpeed;
         
-        rb.linearVelocity = movementInput.normalized * currentSpeed;
+        Vector2 targetVelocity = movementInput.normalized * currentSpeed;
+
+        if (movementInput != Vector2.zero)
+        {
+            // 가속
+            rb.linearVelocity = Vector2.MoveTowards(rb.linearVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
+        }
+        else
+        {
+            // 감속 (미끄러지듯 멈춤)
+            rb.linearVelocity = Vector2.MoveTowards(rb.linearVelocity, Vector2.zero, deceleration * Time.fixedDeltaTime);
+        }
     }
 }

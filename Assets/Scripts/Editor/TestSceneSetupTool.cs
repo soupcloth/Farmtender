@@ -14,11 +14,27 @@ public static class TestSceneSetupTool
     private const string InteractableLayerName = "Interactable";
     private const string WheatAssetPath = "Assets/Resources/Items/Item_Wheat.asset";
 
-    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "Pub_Exterior", "Pub_Interior" };
+    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem" };
 
     [MenuItem("Tools/Farmtender/Setup Test Scene (전체)")]
     public static void SetupTestScene()
     {
+        // 현재 씬이 MainMenuScene일 경우, 게임 씬으로 자동 전환 후 셋업 실행
+        if (UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name.Contains("MainMenu"))
+        {
+            if (UnityEditor.EditorBuildSettings.scenes.Length > 1)
+            {
+                string gameScenePath = UnityEditor.EditorBuildSettings.scenes[1].path;
+                UnityEditor.SceneManagement.EditorSceneManager.OpenScene(gameScenePath);
+                Debug.Log($"MainMenuScene에서 게임 씬({gameScenePath})으로 자동 전환되었습니다.");
+            }
+            else
+            {
+                Debug.LogError("게임 씬을 찾을 수 없습니다. 게임 씬을 먼저 열어주세요.");
+                return;
+            }
+        }
+
         DeleteTestScene();
 
         int interactableLayer = RegisterLayerIfMissing(InteractableLayerName);
@@ -40,6 +56,7 @@ public static class TestSceneSetupTool
         
         // CreateHarvestWheat(wheatItem, interactableLayer); // 더 이상 들판에 밀을 생성하지 않음
         CreateHUDCanvas();
+        CreateCarSystem();
 
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("테스트 씬 자동 세팅 완료! Play 버튼을 눌러 테스트하세요.");
@@ -67,6 +84,7 @@ public static class TestSceneSetupTool
         
         // CreateHarvestWheat(wheatItem, interactableLayer); // 더 이상 들판에 밀을 생성하지 않음
         CreateHUDCanvas();
+        CreateCarSystem();
 
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("테스트 오브젝트 생성 완료!");
@@ -173,17 +191,17 @@ public static class TestSceneSetupTool
         {
             for (int y = -40; y <= 40; y++)
             {
-                // 십자(Cross) 모양 길: 두께 3칸 (-1, 0, 1)
-                bool isMainPath = (x >= -1 && x <= 1) || (y >= -1 && y <= 1);
+                // 십자(Cross) 모양 길: 두께 5칸 (-2, -1, 0, 1, 2)
+                bool isMainPath = (x >= -2 && x <= 2) || (y >= -2 && y <= 2);
                 
-                // 집터 주변 3칸 반경 도로
-                // 건물 실제 영역: x는 -19~-11, y는 2~8
-                // 사방으로 3칸씩 확장 -> x는 -22~-8, y는 -1~11
-                bool inHouseBounds = (x >= -22 && x <= -8 && y >= -1 && y <= 11);
-                bool isHouseInner = (x >= -19 && x <= -11 && y >= 2 && y <= 8);
-                bool isHousePerimeter = inHouseBounds && !isHouseInner;
+                // 집터 주변 3칸 반경 도로 + 위쪽 주차장 공간
+                // 건물 실제 영역 (가로 12, 세로 9, 중심 -13, 9.5)
+                // 좌우: -19 ~ -7, 상하: 5 ~ 14 (위로 3칸 이동)
+                // 1) 건물 아래까지 흙길로 덮음.
+                // 2) 펍 위쪽 주차장 공간 넉넉히 확보 (Y 27까지 연장).
+                bool isPubArea = (x >= -22 && x <= -4 && y >= 2 && y <= 27);
 
-                if (isMainPath || isHousePerimeter)
+                if (isMainPath || isPubArea)
                 {
                     groundTilemap.SetTile(new Vector3Int(x, y, 0), pathTile);
                 }
@@ -305,6 +323,8 @@ public static class TestSceneSetupTool
         Rigidbody2D rb = player.AddComponent<Rigidbody2D>();
         rb.gravityScale = 0f;
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
         // Collider
         player.AddComponent<BoxCollider2D>();
@@ -1566,8 +1586,8 @@ public static class TestSceneSetupTool
         // 1. 야외 술집 외형 (Pub_Exterior) 생성
         // ==========================================
         GameObject pubExterior = new GameObject("Pub_Exterior");
-        // 왼쪽 가장자리 고정(-19), 하단 가장자리 고정(2)을 위해 중심점 이동 (-14.5, 5.5)
-        pubExterior.transform.position = new Vector3(-14.5f, 5.5f, 0f);
+        // 왼쪽 가장자리 고정(-19), 하단 가장자리 고정(2)을 위해 중심점 이동 (-13.0, 6.5)
+        pubExterior.transform.position = new Vector3(-13.0f, 9.5f, 0f);
 
         // 술집 건물 비주얼 (임시 회색 네모)
         GameObject pubBuilding = new GameObject("Building_Visual");
@@ -1576,7 +1596,7 @@ public static class TestSceneSetupTool
         SpriteRenderer pubSr = pubBuilding.AddComponent<SpriteRenderer>();
         pubSr.sprite = GetOrCreateSquareSprite();
         pubSr.color = new Color(0.4f, 0.3f, 0.2f); // 나무 느낌의 어두운 색
-        pubBuilding.transform.localScale = new Vector3(9f, 7f, 1f); // 9x7 크기
+        pubBuilding.transform.localScale = new Vector3(12f, 9f, 1f); // 12x9 크기
         pubSr.sortingOrder = 1;
 
         // 술집 외곽 콜라이더
@@ -1586,7 +1606,7 @@ public static class TestSceneSetupTool
         // 입구 문 오브젝트
         GameObject doorToPub = new GameObject("Door_To_Pub");
         doorToPub.transform.SetParent(pubExterior.transform);
-        doorToPub.transform.localPosition = new Vector3(0f, -2.5f, 0f); // 건물 하단 가장자리 (위로 1칸 더 올림)
+        doorToPub.transform.localPosition = new Vector3(0f, -3.5f, 0f); // 건물 하단 가장자리 (위로 1칸 더 올림)
         doorToPub.layer = LayerMask.NameToLayer("Interactable");
         
         SpriteRenderer doorSr1 = doorToPub.AddComponent<SpriteRenderer>();
@@ -1604,7 +1624,7 @@ public static class TestSceneSetupTool
         // 농장 맵 귀환 스폰 지점
         GameObject spawnFarm = new GameObject("Spawn_Farm");
         spawnFarm.transform.SetParent(pubExterior.transform);
-        spawnFarm.transform.localPosition = new Vector3(0f, -5.0f, 0f); // 문에서 충분히 떨어지도록 아래로 배치
+        spawnFarm.transform.localPosition = new Vector3(0f, -6.0f, 0f); // 문에서 충분히 떨어지도록 아래로 배치
 
         // ==========================================
         // 2. 실내 술집 맵 (Pub_Interior) 생성
@@ -1612,26 +1632,26 @@ public static class TestSceneSetupTool
         GameObject pubInterior = new GameObject("Pub_Interior");
         pubInterior.transform.position = new Vector3(100f, 100f, 0f); // 오프셋 텔레포트 지점
 
-        // 실내 바닥 (16x12)
+        // 실내 바닥 (32x24)
         GameObject floorObj = new GameObject("Interior_Floor");
         floorObj.transform.SetParent(pubInterior.transform);
         floorObj.transform.localPosition = Vector3.zero;
         SpriteRenderer floorSr = floorObj.AddComponent<SpriteRenderer>();
         floorSr.sprite = GetOrCreateSquareSprite();
         floorSr.color = new Color(0.6f, 0.4f, 0.2f); // 밝은 나무 바닥
-        floorObj.transform.localScale = new Vector3(16f, 12f, 1f);
+        floorObj.transform.localScale = new Vector3(32f, 24f, 1f);
         floorSr.sortingOrder = -10;
 
         // 실내 벽 콜라이더 (상하좌우 이탈 방지)
-        CreateWall(pubInterior.transform, "Wall_Top", new Vector3(0f, 6.5f, 0f), new Vector2(16f, 1f));
-        CreateWall(pubInterior.transform, "Wall_Bottom", new Vector3(0f, -6.5f, 0f), new Vector2(16f, 1f));
-        CreateWall(pubInterior.transform, "Wall_Left", new Vector3(-8.5f, 0f, 0f), new Vector2(1f, 12f));
-        CreateWall(pubInterior.transform, "Wall_Right", new Vector3(8.5f, 0f, 0f), new Vector2(1f, 12f));
+        CreateWall(pubInterior.transform, "Wall_Top", new Vector3(0f, 12.5f, 0f), new Vector2(32f, 1f));
+        CreateWall(pubInterior.transform, "Wall_Bottom", new Vector3(0f, -12.5f, 0f), new Vector2(32f, 1f));
+        CreateWall(pubInterior.transform, "Wall_Left", new Vector3(-16.5f, 0f, 0f), new Vector2(1f, 24f));
+        CreateWall(pubInterior.transform, "Wall_Right", new Vector3(16.5f, 0f, 0f), new Vector2(1f, 24f));
 
         // 실내 입구 문 오브젝트
         GameObject doorToFarm = new GameObject("Door_To_Farm");
         doorToFarm.transform.SetParent(pubInterior.transform);
-        doorToFarm.transform.localPosition = new Vector3(0f, -5.0f, 0f); // 하단 벽 근처 (위로 1칸 더 올림)
+        doorToFarm.transform.localPosition = new Vector3(0f, -11.0f, 0f); // 하단 벽 근처 (위로 1칸 더 올림)
         doorToFarm.layer = LayerMask.NameToLayer("Interactable");
 
         SpriteRenderer doorSr2 = doorToFarm.AddComponent<SpriteRenderer>();
@@ -1649,12 +1669,12 @@ public static class TestSceneSetupTool
         // 실내 스폰 지점
         GameObject spawnPubInterior = new GameObject("Spawn_PubInterior");
         spawnPubInterior.transform.SetParent(pubInterior.transform);
-        spawnPubInterior.transform.localPosition = new Vector3(0f, -4.0f, 0f); // 겹치지 않게 충분히 아래로 배치
+        spawnPubInterior.transform.localPosition = new Vector3(0f, -9.0f, 0f); // 겹치지 않게 충분히 아래로 배치
 
         // 지하 양조장 연결 계단 (술집 실내 위치)
         GameObject stairsToBrewery = new GameObject("Stairs_To_Brewery");
         stairsToBrewery.transform.SetParent(pubInterior.transform);
-        stairsToBrewery.transform.localPosition = new Vector3(6f, 5f, 0f); // 우측 상단
+        stairsToBrewery.transform.localPosition = new Vector3(14f, 10.5f, 0f); // 우측 상단으로 이동
         stairsToBrewery.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsSr = stairsToBrewery.AddComponent<SpriteRenderer>();
         stairsSr.sprite = GetOrCreateSquareSprite();
@@ -1668,7 +1688,7 @@ public static class TestSceneSetupTool
 
         GameObject spawnPubStairs = new GameObject("Spawn_PubInterior_Stairs");
         spawnPubStairs.transform.SetParent(pubInterior.transform);
-        spawnPubStairs.transform.localPosition = new Vector3(6f, 3.0f, 0f); // 계단 바로 앞 (겹치지 않게 여유 거리)
+        spawnPubStairs.transform.localPosition = new Vector3(14f, 8.5f, 0f); // 계단 바로 앞(겹치지 않게 여유 거리)
 
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
@@ -1711,17 +1731,25 @@ public static class TestSceneSetupTool
         spawnBrewery.transform.SetParent(breweryBasement.transform);
         spawnBrewery.transform.localPosition = new Vector3(10f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
 
-        // 임시 조명 연출 (북쪽 벽면)
-        for (int i = -1; i <= 1; i += 2)
+        // 진짜 2D 조명 연출 (상단 3개, 중앙 3개, 하단 3개 - 총 9개)
+        float[] lightXPositions = { -8f, 0f, 8f };
+        float[] lightYPositions = { 7.5f, 0f, -7.5f };
+
+        foreach (float ly in lightYPositions)
         {
-            GameObject fakeLight = new GameObject("Fake_Light_" + i);
-            fakeLight.transform.SetParent(breweryBasement.transform);
-            fakeLight.transform.localPosition = new Vector3(i * 5f, 4.5f, 0f);
-            SpriteRenderer lightSr = fakeLight.AddComponent<SpriteRenderer>();
-            lightSr.sprite = GetOrCreateCircleSprite();
-            lightSr.color = new Color(1f, 0.6f, 0.2f, 0.4f); // 주황색 반투명
-            fakeLight.transform.localScale = new Vector3(4f, 4f, 1f);
-            lightSr.sortingOrder = 2;
+            foreach (float lx in lightXPositions)
+            {
+                GameObject lightObj = new GameObject($"PointLight2D_{lx}_{ly}");
+                lightObj.transform.SetParent(breweryBasement.transform);
+                lightObj.transform.localPosition = new Vector3(lx, ly, 0f);
+                
+                UnityEngine.Rendering.Universal.Light2D light2D = lightObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+                light2D.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+                light2D.color = new Color(1f, 0.7f, 0.4f); // 따뜻한 주황색 톤
+                light2D.intensity = 1.2f;
+                light2D.pointLightOuterRadius = 6f; // 빛이 퍼지는 최대 반경
+                light2D.pointLightInnerRadius = 1f; // 빛이 가장 밝은 중심 반경
+            }
         }
 
         // ==========================================
@@ -1729,33 +1757,37 @@ public static class TestSceneSetupTool
         // ==========================================
         // [농장 -> 술집 실내]
         pubPortal.targetSpawnPoint = spawnPubInterior.transform;
-        pubPortal.lockCameraBounds = true;
-        pubPortal.targetCameraMin = new Vector2(100f - 8f, 100f - 6f); // 16x12의 절반
-        pubPortal.targetCameraMax = new Vector2(100f + 8f, 100f + 6f);
+        pubPortal.lockCameraBounds = false; // 실내에서도 맵 바운더리에 갇히지 않게 함
+        pubPortal.targetCameraMin = new Vector2(100f - 16f, 100f - 12f);
+        pubPortal.targetCameraMax = new Vector2(100f + 16f, 100f + 12f);
+        pubPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         pubPortal.requireInteractKey = true;
         pubPortal.promptText = "[E] 들어가기";
 
         // [술집 실내 -> 농장]
         farmPortal.targetSpawnPoint = spawnFarm.transform;
         farmPortal.lockCameraBounds = false;
-        farmPortal.targetCameraMin = new Vector2(-40f, -40f); // 농장 Map_Bounds 크기
+        farmPortal.targetCameraMin = new Vector2(-40f, -40f);
         farmPortal.targetCameraMax = new Vector2(40f, 40f);
+        farmPortal.targetCameraSize = 12f; // 야외 줌아웃
         farmPortal.requireInteractKey = true;
         farmPortal.promptText = "[E] 나가기";
 
         // [술집 실내 -> 지하 양조장]
         stairsDownPortal.targetSpawnPoint = spawnBrewery.transform;
-        stairsDownPortal.lockCameraBounds = true;
-        stairsDownPortal.targetCameraMin = new Vector2(100f - 12f, 50f - 8f); // 24x16의 절반
+        stairsDownPortal.lockCameraBounds = false; // 맵 바운더리에 갇히지 않게 함
+        stairsDownPortal.targetCameraMin = new Vector2(100f - 12f, 50f - 8f);
         stairsDownPortal.targetCameraMax = new Vector2(100f + 12f, 50f + 8f);
+        stairsDownPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         stairsDownPortal.requireInteractKey = true;
         stairsDownPortal.promptText = "[E] 내려가기";
 
         // [지하 양조장 -> 술집 실내]
         stairsUpPortal.targetSpawnPoint = spawnPubStairs.transform;
-        stairsUpPortal.lockCameraBounds = true;
-        stairsUpPortal.targetCameraMin = new Vector2(100f - 8f, 100f - 6f); // 술집 실내 바운드
-        stairsUpPortal.targetCameraMax = new Vector2(100f + 8f, 100f + 6f);
+        stairsUpPortal.lockCameraBounds = false; // 맵 바운더리에 갇히지 않게 함
+        stairsUpPortal.targetCameraMin = new Vector2(100f - 16f, 100f - 12f);
+        stairsUpPortal.targetCameraMax = new Vector2(100f + 16f, 100f + 12f);
+        stairsUpPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         stairsUpPortal.requireInteractKey = true;
         stairsUpPortal.promptText = "[E] 올라가기";
     }
@@ -1767,5 +1799,287 @@ public static class TestSceneSetupTool
         wall.transform.localPosition = localPos;
         BoxCollider2D col = wall.AddComponent<BoxCollider2D>();
         col.size = size;
+    }
+
+    private static void CreateCarSystem()
+    {
+        GameObject carSystem = new GameObject("CarSystem");
+
+        // 1. 템플릿 자동차 생성 (비활성화)
+        GameObject carTemplate = new GameObject("Car_Prefab");
+        carTemplate.transform.SetParent(carSystem.transform);
+        carTemplate.SetActive(false);
+
+        SpriteRenderer sr = carTemplate.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateSquareSprite();
+        sr.color = new Color(0.2f, 0.4f, 0.8f); // 파란색 차
+        carTemplate.transform.localScale = new Vector3(1.5f, 2.5f, 1f);
+        sr.sortingOrder = 5;
+
+        BoxCollider2D col = carTemplate.AddComponent<BoxCollider2D>();
+        col.size = new Vector2(1f, 1f);
+
+        Rigidbody2D rb = carTemplate.AddComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Kinematic;
+
+        CarAI ai = carTemplate.AddComponent<CarAI>();
+        ai.maxSpeed = 6f;
+
+        // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
+        GameObject intersectionMain = new GameObject("Intersection_Main");
+        intersectionMain.transform.SetParent(carSystem.transform);
+        intersectionMain.transform.position = new Vector3(0.5f, 0.5f, 0f);
+        IntersectionManager im = intersectionMain.AddComponent<IntersectionManager>();
+
+        // 교차로 통과 감지 구역 (스크립트 없이 10x10의 단순 영역으로 지정해도 되지만, 관리자에서 Bounds로 처리하므로 콜라이더 불필요)
+        // 삭제 완료
+
+        // Stop Line 및 시각적 표지판 생성 헬퍼 함수
+        void CreateStopLine(string lineName, Vector2 pos, Vector2 size, Vector2 signPos)
+        {
+            GameObject lineObj = new GameObject(lineName);
+            lineObj.transform.SetParent(intersectionMain.transform);
+            lineObj.transform.position = pos;
+            BoxCollider2D lineCol = lineObj.AddComponent<BoxCollider2D>();
+            lineCol.isTrigger = true;
+            lineCol.size = size;
+            StopLine sl = lineObj.AddComponent<StopLine>();
+            sl.manager = im;
+
+            // 시각적 STOP 표지판
+            GameObject signObj = new GameObject(lineName + "_Sign");
+            signObj.transform.SetParent(intersectionMain.transform);
+            signObj.transform.position = signPos;
+            SpriteRenderer signSr = signObj.AddComponent<SpriteRenderer>();
+            signSr.sprite = GetOrCreateSquareSprite();
+            signSr.color = Color.red;
+            signSr.sortingOrder = 3;
+            signObj.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
+        }
+
+        CreateStopLine("StopLine_Up", new Vector2(1.75f, -2.5f), new Vector2(2.5f, 0.5f), new Vector2(3.25f, -2.5f));
+        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 3.5f), new Vector2(2.5f, 0.5f), new Vector2(-2.25f, 3.5f));
+        CreateStopLine("StopLine_Right", new Vector2(-2.5f, -0.75f), new Vector2(0.5f, 2.5f), new Vector2(-2.5f, -2.25f));
+        CreateStopLine("StopLine_Left", new Vector2(3.5f, 1.75f), new Vector2(0.5f, 2.5f), new Vector2(3.5f, 2.25f));
+
+        // 3. 맵의 4방향 끝(도로 위)에 스포너 배치 
+        CreateCarSpawner(carSystem.transform, "Spawner_Up", new Vector2(1.75f, -40f), Vector2.up, carTemplate);
+        CreateCarSpawner(carSystem.transform, "Spawner_Down", new Vector2(-0.75f, 40f), Vector2.down, carTemplate);
+        CreateCarSpawner(carSystem.transform, "Spawner_Right", new Vector2(-40f, -0.75f), Vector2.right, carTemplate);
+        CreateCarSpawner(carSystem.transform, "Spawner_Left", new Vector2(40f, 1.75f), Vector2.left, carTemplate);
+    }
+
+    private static void CreateCarSpawner(Transform parent, string name, Vector2 pos, Vector2 dir, GameObject prefab)
+    {
+        GameObject spawner = new GameObject(name);
+        spawner.transform.SetParent(parent);
+        spawner.transform.position = pos;
+
+        CarSpawner cs = spawner.AddComponent<CarSpawner>();
+        cs.carPrefab = prefab;
+        cs.spawnDirection = dir;
+        cs.minSpawnInterval = 3f;
+        cs.maxSpawnInterval = 8f;
+    }
+
+    [MenuItem("Tools/Farmtender/Setup Main Menu Scene")]
+    public static void SetupMainMenuScene()
+    {
+        // 0. 현재 작업 중인 씬(농장 씬) 경로 저장
+        string currentScenePath = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path;
+        string currentSceneName = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name;
+        if (string.IsNullOrEmpty(currentScenePath))
+        {
+            currentScenePath = "Assets/Scenes/SampleScene.unity";
+            currentSceneName = "SampleScene";
+        }
+
+        // 1. 현재 씬 저장 여부 확인
+        if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        // 2. 새 씬 생성
+        UnityEngine.SceneManagement.Scene newScene = UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
+
+        // 3. 메인 카메라 세팅
+        GameObject mainCamObj = new GameObject("Main Camera");
+        mainCamObj.tag = "MainCamera";
+        Camera cam = mainCamObj.AddComponent<Camera>();
+        cam.backgroundColor = new Color(0.1f, 0.2f, 0.15f); // 어두운 녹색 톤
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.orthographic = true;
+        cam.orthographicSize = 5f;
+
+        // 4. UI 캔버스 생성
+        GameObject canvasObj = new GameObject("MainMenu_Canvas");
+        Canvas canvas = canvasObj.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        
+        UnityEngine.UI.CanvasScaler scaler = canvasObj.AddComponent<UnityEngine.UI.CanvasScaler>();
+        scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        canvasObj.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+
+        // EventSystem
+        GameObject eventSystemObj = new GameObject("EventSystem");
+        eventSystemObj.AddComponent<UnityEngine.EventSystems.EventSystem>();
+        eventSystemObj.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+
+        // 5. 타이틀 (FARMTENDER)
+        GameObject titleObj = new GameObject("TitleText");
+        titleObj.transform.SetParent(canvasObj.transform, false);
+        UnityEngine.UI.Text titleText = titleObj.AddComponent<UnityEngine.UI.Text>();
+        titleText.text = "FARMTENDER";
+        titleText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        titleText.fontSize = 120;
+        titleText.alignment = TextAnchor.MiddleCenter;
+        titleText.color = new Color(1f, 0.9f, 0.6f); // 황금색/아이보리
+        RectTransform titleRect = titleObj.GetComponent<RectTransform>();
+        titleRect.sizeDelta = new Vector2(1000, 200);
+        titleRect.anchoredPosition = new Vector2(0, 300);
+
+        // 서브타이틀 (v0.1)
+        GameObject subObj = new GameObject("SubtitleText");
+        subObj.transform.SetParent(canvasObj.transform, false);
+        UnityEngine.UI.Text subText = subObj.AddComponent<UnityEngine.UI.Text>();
+        subText.text = "v0.1";
+        subText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        subText.fontSize = 40;
+        subText.alignment = TextAnchor.MiddleCenter;
+        subText.color = Color.white;
+        RectTransform subRect = subObj.GetComponent<RectTransform>();
+        subRect.sizeDelta = new Vector2(400, 100);
+        subRect.anchoredPosition = new Vector2(0, 180);
+
+        // 6. 메뉴 버튼 그룹 (VerticalLayoutGroup)
+        GameObject btnGroupObj = new GameObject("Menu_ButtonGroup");
+        btnGroupObj.transform.SetParent(canvasObj.transform, false);
+        UnityEngine.UI.VerticalLayoutGroup vlg = btnGroupObj.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        vlg.childAlignment = TextAnchor.MiddleCenter;
+        vlg.spacing = 30;
+        vlg.childControlHeight = false;
+        vlg.childControlWidth = false;
+        
+        RectTransform groupRect = btnGroupObj.GetComponent<RectTransform>();
+        groupRect.sizeDelta = new Vector2(400, 500);
+        groupRect.anchoredPosition = new Vector2(0, -100);
+
+        // 버튼 생성 헬퍼 함수
+        System.Func<string, string, UnityEngine.UI.Button> CreateButton = (name, text) => {
+            GameObject btnObj = new GameObject(name);
+            btnObj.transform.SetParent(btnGroupObj.transform, false);
+            UnityEngine.UI.Image btnImg = btnObj.AddComponent<UnityEngine.UI.Image>();
+            btnImg.color = new Color(0.2f, 0.2f, 0.2f, 0.9f);
+            UnityEngine.UI.Button btn = btnObj.AddComponent<UnityEngine.UI.Button>();
+            
+            RectTransform btnRect = btnObj.GetComponent<RectTransform>();
+            btnRect.sizeDelta = new Vector2(300, 80);
+
+            GameObject txtObj = new GameObject("Text");
+            txtObj.transform.SetParent(btnObj.transform, false);
+            UnityEngine.UI.Text t = txtObj.AddComponent<UnityEngine.UI.Text>();
+            t.text = text;
+            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            t.fontSize = 36;
+            t.alignment = TextAnchor.MiddleCenter;
+            t.color = Color.white;
+            
+            RectTransform txtRect = txtObj.GetComponent<RectTransform>();
+            txtRect.anchorMin = Vector2.zero;
+            txtRect.anchorMax = Vector2.one;
+            txtRect.sizeDelta = Vector2.zero;
+            txtRect.anchoredPosition = Vector2.zero;
+
+            return btn;
+        };
+
+        UnityEngine.UI.Button btnNewGame = CreateButton("Btn_NewGame", "새 게임");
+        UnityEngine.UI.Button btnContinue = CreateButton("Btn_Continue", "이어하기");
+        UnityEngine.UI.Button btnSettings = CreateButton("Btn_Settings", "환경설정");
+        UnityEngine.UI.Button btnQuit = CreateButton("Btn_Quit", "게임 종료");
+
+        // 7. 환경설정 패널 (임시)
+        GameObject settingsPanel = new GameObject("SettingsMenu_Panel");
+        settingsPanel.transform.SetParent(canvasObj.transform, false);
+        UnityEngine.UI.Image panelImg = settingsPanel.AddComponent<UnityEngine.UI.Image>();
+        panelImg.color = new Color(0.1f, 0.1f, 0.1f, 0.95f);
+        RectTransform panelRect = settingsPanel.GetComponent<RectTransform>();
+        panelRect.sizeDelta = new Vector2(800, 600);
+        panelRect.anchoredPosition = Vector2.zero;
+
+        GameObject settingsTxtObj = new GameObject("Title");
+        settingsTxtObj.transform.SetParent(settingsPanel.transform, false);
+        UnityEngine.UI.Text settingsTxt = settingsTxtObj.AddComponent<UnityEngine.UI.Text>();
+        settingsTxt.text = "환경설정 (준비중)";
+        settingsTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        settingsTxt.fontSize = 50;
+        settingsTxt.alignment = TextAnchor.MiddleCenter;
+        settingsTxt.color = Color.white;
+        settingsTxtObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 200);
+        settingsTxtObj.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 100);
+
+        GameObject btnCloseObj = new GameObject("Btn_Close");
+        btnCloseObj.transform.SetParent(settingsPanel.transform, false);
+        UnityEngine.UI.Image closeImg = btnCloseObj.AddComponent<UnityEngine.UI.Image>();
+        closeImg.color = Color.red;
+        UnityEngine.UI.Button btnClose = btnCloseObj.AddComponent<UnityEngine.UI.Button>();
+        btnCloseObj.GetComponent<RectTransform>().sizeDelta = new Vector2(200, 60);
+        btnCloseObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -200);
+
+        GameObject closeTxtObj = new GameObject("Text");
+        closeTxtObj.transform.SetParent(btnCloseObj.transform, false);
+        UnityEngine.UI.Text closeTxt = closeTxtObj.AddComponent<UnityEngine.UI.Text>();
+        closeTxt.text = "닫기";
+        closeTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        closeTxt.fontSize = 30;
+        closeTxt.alignment = TextAnchor.MiddleCenter;
+        closeTxt.color = Color.white;
+        closeTxtObj.GetComponent<RectTransform>().sizeDelta = new Vector2(200, 60);
+        
+        settingsPanel.SetActive(false); // 비활성화
+
+        // 8. MainMenuManager 세팅
+        GameObject managerObj = new GameObject("MainMenuManager");
+        MainMenuController controller = managerObj.AddComponent<MainMenuController>();
+        controller.gameSceneName = currentSceneName; // 메인 농장 씬 이름 자동 적용
+        controller.btnNewGame = btnNewGame;
+        controller.btnContinue = btnContinue;
+        controller.btnSettings = btnSettings;
+        controller.btnQuit = btnQuit;
+        controller.settingsPanel = settingsPanel;
+        controller.btnCloseSettings = btnClose;
+
+        // 9. 씬 저장
+        if (!System.IO.Directory.Exists("Assets/Scenes"))
+        {
+            System.IO.Directory.CreateDirectory("Assets/Scenes");
+        }
+        string scenePath = "Assets/Scenes/MainMenuScene.unity";
+        UnityEditor.SceneManagement.EditorSceneManager.SaveScene(newScene, scenePath);
+
+        // 10. Build Settings 갱신
+        UnityEditor.EditorBuildSettingsScene[] originalScenes = UnityEditor.EditorBuildSettings.scenes;
+        System.Collections.Generic.List<UnityEditor.EditorBuildSettingsScene> newScenes = new System.Collections.Generic.List<UnityEditor.EditorBuildSettingsScene>();
+        
+        newScenes.Add(new UnityEditor.EditorBuildSettingsScene(scenePath, true));
+        
+        bool hasGameScene = false;
+        foreach (var s in originalScenes)
+        {
+            if (s.path == scenePath) continue; 
+            newScenes.Add(s);
+            if (s.path == currentScenePath) hasGameScene = true;
+        }
+
+        if (!hasGameScene)
+        {
+            newScenes.Add(new UnityEditor.EditorBuildSettingsScene(currentScenePath, true));
+        }
+
+        UnityEditor.EditorBuildSettings.scenes = newScenes.ToArray();
+
+        Debug.Log($"MainMenuScene 생성 및 Build Settings 등록 완료! (연결된 게임 씬: {currentSceneName}) 현재 씬이 MainMenuScene으로 변경되었습니다.");
     }
 }
