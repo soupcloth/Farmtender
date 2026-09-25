@@ -14,7 +14,7 @@ public static class TestSceneSetupTool
     private const string InteractableLayerName = "Interactable";
     private const string WheatAssetPath = "Assets/Resources/Items/Item_Wheat.asset";
 
-    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem" };
+    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem", "CanadaGeese_Flock" };
 
     [MenuItem("Tools/Farmtender/Setup Test Scene (전체)")]
     public static void SetupTestScene()
@@ -1826,6 +1826,27 @@ public static class TestSceneSetupTool
         ai.maxSpeed = 6f;
 
         // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
+        // --- NPC 태그 추가 ---
+        SerializedObject tagManager = new SerializedObject(UnityEditor.AssetDatabase.LoadMainAssetAtPath("ProjectSettings/TagManager.asset"));
+        SerializedProperty tagsProp = tagManager.FindProperty("tags");
+        bool hasNPCTag = false;
+        for (int i = 0; i < tagsProp.arraySize; i++)
+        {
+            if (tagsProp.GetArrayElementAtIndex(i).stringValue == "NPC")
+            {
+                hasNPCTag = true;
+                break;
+            }
+        }
+        if (!hasNPCTag)
+        {
+            tagsProp.InsertArrayElementAtIndex(tagsProp.arraySize);
+            tagsProp.GetArrayElementAtIndex(tagsProp.arraySize - 1).stringValue = "NPC";
+            tagManager.ApplyModifiedProperties();
+            Debug.Log("NPC 태그를 추가했습니다.");
+        }
+
+        // --- 기존 교차로 관리자 및 생성 ---
         GameObject intersectionMain = new GameObject("Intersection_Main");
         intersectionMain.transform.SetParent(carSystem.transform);
         intersectionMain.transform.position = new Vector3(0.5f, 0.5f, 0f);
@@ -1837,15 +1858,9 @@ public static class TestSceneSetupTool
         // Stop Line 및 시각적 표지판 생성 헬퍼 함수
         void CreateStopLine(string lineName, Vector2 pos, Vector2 size, Vector2 signPos)
         {
-            GameObject lineObj = new GameObject(lineName);
-            lineObj.transform.SetParent(intersectionMain.transform);
-            lineObj.transform.position = pos;
-            BoxCollider2D lineCol = lineObj.AddComponent<BoxCollider2D>();
-            lineCol.isTrigger = true;
-            lineCol.size = size;
-            StopLine sl = lineObj.AddComponent<StopLine>();
-            sl.manager = im;
-
+            // 투명한 교차로 정지선 박스는 삭제하고 시각적 표지판(Sign)만 유지
+            // (이제 로직이 거리 기반이므로 물리 트리거가 필요 없음)
+            
             // 시각적 STOP 표지판
             GameObject signObj = new GameObject(lineName + "_Sign");
             signObj.transform.SetParent(intersectionMain.transform);
@@ -1857,16 +1872,48 @@ public static class TestSceneSetupTool
             signObj.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
         }
 
-        CreateStopLine("StopLine_Up", new Vector2(1.75f, -2.5f), new Vector2(2.5f, 0.5f), new Vector2(3.25f, -2.5f));
-        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 3.5f), new Vector2(2.5f, 0.5f), new Vector2(-2.25f, 3.5f));
-        CreateStopLine("StopLine_Right", new Vector2(-2.5f, -0.75f), new Vector2(0.5f, 2.5f), new Vector2(-2.5f, -2.25f));
-        CreateStopLine("StopLine_Left", new Vector2(3.5f, 1.75f), new Vector2(0.5f, 2.5f), new Vector2(3.5f, 2.25f));
+        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.5f), new Vector2(3.25f, -4.0f));
+        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.5f), new Vector2(-2.25f, 5.0f));
+        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.5f, 2.5f), new Vector2(-4.0f, -2.25f));
+        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.5f, 2.5f), new Vector2(5.0f, 3.25f));
 
         // 3. 맵의 4방향 끝(도로 위)에 스포너 배치 
         CreateCarSpawner(carSystem.transform, "Spawner_Up", new Vector2(1.75f, -40f), Vector2.up, carTemplate);
         CreateCarSpawner(carSystem.transform, "Spawner_Down", new Vector2(-0.75f, 40f), Vector2.down, carTemplate);
         CreateCarSpawner(carSystem.transform, "Spawner_Right", new Vector2(-40f, -0.75f), Vector2.right, carTemplate);
         CreateCarSpawner(carSystem.transform, "Spawner_Left", new Vector2(40f, 1.75f), Vector2.left, carTemplate);
+        
+        // --- 캐나다 구스 생성 ---
+        GameObject geeseFlock = new GameObject("CanadaGeese_Flock");
+        Vector2 spawnArea = new Vector2(-5f, 5f); // 교차로 좌측 상단 풀밭 지역
+
+        // 구스 1~2마리만 소량 생성 (독립적으로 행동)
+        int numGeese = Random.Range(1, 3);
+        
+        for (int i = 0; i < numGeese; i++)
+        {
+            GameObject gooseObj = new GameObject("CanadaGoose_" + i);
+            gooseObj.tag = "NPC";
+            gooseObj.transform.SetParent(geeseFlock.transform);
+            gooseObj.transform.position = spawnArea + Random.insideUnitCircle * 1.5f;
+
+            SpriteRenderer gooseSr = gooseObj.AddComponent<SpriteRenderer>();
+            gooseSr.sprite = GetOrCreateSquareSprite();
+            gooseSr.color = new Color(0.3f, 0.2f, 0.1f); // 진한 고동색
+            gooseObj.transform.localScale = new Vector3(0.7f, 0.7f, 1f); 
+
+            CircleCollider2D gooseCol = gooseObj.AddComponent<CircleCollider2D>();
+            gooseCol.radius = 0.5f;
+            gooseCol.isTrigger = false;
+
+            Rigidbody2D gooseRb = gooseObj.AddComponent<Rigidbody2D>();
+            gooseRb.bodyType = RigidbodyType2D.Kinematic;
+
+            CanadaGoose goose = gooseObj.AddComponent<CanadaGoose>();
+            goose.flockAnchor = spawnArea;
+            goose.wanderRadius = 3f;
+            gooseObj.layer = LayerMask.NameToLayer("Interactable");
+        }
     }
 
     private static void CreateCarSpawner(Transform parent, string name, Vector2 pos, Vector2 dir, GameObject prefab)
@@ -1878,8 +1925,8 @@ public static class TestSceneSetupTool
         CarSpawner cs = spawner.AddComponent<CarSpawner>();
         cs.carPrefab = prefab;
         cs.spawnDirection = dir;
-        cs.minSpawnInterval = 3f;
-        cs.maxSpawnInterval = 8f;
+        cs.minSpawnInterval = 8f; // 차량 생성 빈도 감소 (최소 대기시간 늘림)
+        cs.maxSpawnInterval = 15f; // 최대 대기시간 늘림
     }
 
     [MenuItem("Tools/Farmtender/Setup Main Menu Scene")]

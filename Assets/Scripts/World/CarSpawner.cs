@@ -5,8 +5,8 @@ public class CarSpawner : MonoBehaviour
     [Header("Spawner Settings")]
     public GameObject carPrefab;
     public Vector2 spawnDirection;
-    public float minSpawnInterval = 4f;
-    public float maxSpawnInterval = 10f;
+    public float minSpawnInterval = 8f;
+    public float maxSpawnInterval = 15f;
 
     private float timer = 0f;
     private float nextSpawnTime = 0f;
@@ -14,8 +14,9 @@ public class CarSpawner : MonoBehaviour
     void Start()
     {
         SetNextSpawnTime();
-        // 시작하자마자 하나 생성해보기 위해 타이머를 앞당김
-        timer = nextSpawnTime - 1f;
+        // 4개 차선이 동시에 똑같이 첫 차를 생성하는 것을 막기 위해, 
+        // 시작 타이머를 완전 랜덤하게 흩뿌려줍니다. (첫 웨이브부터 엇갈리게 됨)
+        timer = Random.Range(0f, nextSpawnTime);
     }
 
     void Update()
@@ -25,7 +26,13 @@ public class CarSpawner : MonoBehaviour
         timer += Time.deltaTime;
         if (timer >= nextSpawnTime)
         {
-            SpawnCar();
+            // 70% 확률로만 차량을 생성하고, 30% 확률로는 그냥 턴을 넘깁니다. 
+            // (차량이 몰렸다가 안 왔다가 하는 더 유기적인 교통 흐름 생성)
+            if (Random.value <= 0.7f)
+            {
+                SpawnCar();
+            }
+            
             timer = 0f;
             SetNextSpawnTime();
         }
