@@ -48,6 +48,11 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
     // Anchor Drift timer
     private float anchorDriftTimer = 0f;
 
+    // Sense Tick cached variables
+    private GameObject cachedPlayer;
+    private bool isPlayerInRange = false;
+    private Vector2 cachedAvoidanceDir = Vector2.zero;
+
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -59,11 +64,11 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
         stuckLastPos = transform.position;
         
         ChangeState(GooseState.Wander);
+        StartCoroutine(SenseTickRoutine());
     }
 
     private void ChangeState(GooseState newState)
     {
-        StopAllCoroutines();
         currentState = newState;
         
         if (sr != null) 
@@ -115,45 +120,113 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
         }
     }
 
+    private IEnumerator SenseTickRoutine()
+    {
+        var wait = new WaitForSeconds(0.2f);
+        while (true)
+        {
+            // 1. 대장과의 거리 (하드 테더) 감지
+            if (leader != null && currentState != GooseState.Flee && currentState != GooseState.Interacting && currentState != GooseState.ReturnToLeader)
+            {
+                if (Vector2.Distance(transform.position, leader.transform.position) > maxFollowDistance)
+                {
+                    ChangeState(GooseState.ReturnToLeader);
+                }
+            }
+
+            // 2. 플레이어 참조 캐싱 및 상호작용 거리 감지
+            if (cachedPlayer == null)
+            {
+                cachedPlayer = GameObject.FindGameObjectWithTag("Player");
+            }
+            if (cachedPlayer != null)
+            {
+                isPlayerInRange = Vector2.Distance(transform.position, cachedPlayer.transform.position) <= 1.5f;
+            }
+            else
+            {
+                isPlayerInRange = false;
+            }
+
+            // 3. 군집 앵커(Flock Anchor) 이동 갱신
+            if (currentState == GooseState.Wander || currentState == GooseState.Rest)
+            {
+                anchorDriftTimer -= 0.2f;
+                if (anchorDriftTimer <= 0)
+                {
+                    if (waypoints != null && waypoints.Length > 0)
+                    {
+                        flockAnchor = waypoints[currentWaypointIndex];
+                        if (Vector2.Distance(transform.position, flockAnchor) < 2.0f)
+                        {
+                            currentWaypointIndex = (currentWaypointIndex + 1) % waypoints.Length;
+                        }
+                        anchorDriftTimer = Random.Range(2f, 4f);
+                    }
+                    else
+                    {
+                        flockAnchor += Random.insideUnitCircle * 4f;
+                        anchorDriftTimer = Random.Range(4f, 8f);
+                    }
+                }
+            }
+
+            // 4. 장애물 회피 방향(Avoidance) 주기적 연산 (0.2초 틱)
+            Vector2 desiredDir = Vector2.zero;
+            if (currentState == GooseState.Wander)
+            {
+                desiredDir = (targetPosition - (Vector2)transform.position).normalized;
+            }
+            else if (currentState == GooseState.ReturnToLeader && leader != null)
+            {
+                desiredDir = ((Vector2)leader.transform.position - (Vector2)transform.position).normalized;
+            }
+            else if (currentState == GooseState.Flee)
+            {
+                Vector2 currentTargetPos = interactTarget != null ? (Vector2)interactTarget.transform.position : interactTargetPos;
+                desiredDir = ((Vector2)transform.position - currentTargetPos).normalized;
+            }
+            else if (currentState == GooseState.Interacting && isAttacking)
+            {
+                Vector2 currentTargetPos = interactTarget != null ? (Vector2)interactTarget.transform.position : interactTargetPos;
+                desiredDir = (currentTargetPos - (Vector2)transform.position).normalized;
+            }
+
+            if (desiredDir != Vector2.zero)
+            {
+                cachedAvoidanceDir = CalculateAvoidance(desiredDir);
+            }
+            else
+            {
+                cachedAvoidanceDir = Vector2.zero;
+            }
+
+            yield return wait;
+        }
+    }
+
+    private Vector2 CalculateAvoidance(Vector2 moveDir)
+    {
+        int mask = LayerMask.GetMask("Default");
+        bool hitForward = Physics2D.Raycast(transform.position, moveDir, 1.0f, mask);
+        Vector2 leftDir = (Vector2)(Quaternion.Euler(0, 0, 30) * moveDir);
+        bool hitLeft = Physics2D.Raycast(transform.position, leftDir, 1.0f, mask);
+        Vector2 rightDir = (Vector2)(Quaternion.Euler(0, 0, -30) * moveDir);
+        bool hitRight = Physics2D.Raycast(transform.position, rightDir, 1.0f, mask);
+
+        if (hitForward || hitLeft || hitRight)
+        {
+            return GetAvoidanceDirection(moveDir);
+        }
+        return moveDir;
+    }
+
     void FixedUpdate()
     {
         if (avoidRoadTimer > 0)
         {
             avoidRoadTimer -= Time.fixedDeltaTime;
             if (avoidRoadTimer <= 0) avoidRoad = false;
-        }
-
-        // 하드 테더 로직 (대장과의 거리)
-        if (leader != null && currentState != GooseState.Flee && currentState != GooseState.Interacting && currentState != GooseState.ReturnToLeader)
-        {
-            if (Vector2.Distance(transform.position, leader.transform.position) > maxFollowDistance)
-            {
-                ChangeState(GooseState.ReturnToLeader);
-                return;
-            }
-        }
-
-        // Anchor drift instead of coroutine
-        if (currentState == GooseState.Wander || currentState == GooseState.Rest)
-        {
-            anchorDriftTimer -= Time.fixedDeltaTime;
-            if (anchorDriftTimer <= 0)
-            {
-                if (waypoints != null && waypoints.Length > 0)
-                {
-                    flockAnchor = waypoints[currentWaypointIndex];
-                    if (Vector2.Distance(transform.position, flockAnchor) < 2.0f)
-                    {
-                        currentWaypointIndex = (currentWaypointIndex + 1) % waypoints.Length;
-                    }
-                    anchorDriftTimer = Random.Range(2f, 4f);
-                }
-                else
-                {
-                    flockAnchor += Random.insideUnitCircle * 4f;
-                    anchorDriftTimer = Random.Range(4f, 8f);
-                }
-            }
         }
 
         switch (currentState)
@@ -198,24 +271,9 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
             stuckTimer = 0f;
         }
 
-        Vector2 moveDir = (targetPosition - (Vector2)transform.position).normalized;
-        
-        int mask = LayerMask.GetMask("Default");
-        bool hitForward = Physics2D.Raycast(transform.position, moveDir, 1.0f, mask);
-        Vector2 leftDir = (Vector2)(Quaternion.Euler(0, 0, 30) * moveDir);
-        bool hitLeft = Physics2D.Raycast(transform.position, leftDir, 1.0f, mask);
-        Vector2 rightDir = (Vector2)(Quaternion.Euler(0, 0, -30) * moveDir);
-        bool hitRight = Physics2D.Raycast(transform.position, rightDir, 1.0f, mask);
-
-        if (hitForward || hitLeft || hitRight)
-        {
-            RaycastHit2D hitCheck = Physics2D.Raycast(transform.position, moveDir, 0.6f, mask);
-            if (hitCheck.collider != null && !hitCheck.collider.isTrigger)
-            {
-                rb.linearVelocity = Vector2.zero;
-                moveDir = GetAvoidanceDirection(moveDir);
-            }
-        }
+        Vector2 moveDir = cachedAvoidanceDir != Vector2.zero 
+            ? cachedAvoidanceDir 
+            : (targetPosition - (Vector2)transform.position).normalized;
 
         float speed = walkSpeed;
         if (leader != null && Vector2.Distance(targetPosition, leader.transform.position) <= 1.0f)
@@ -250,8 +308,10 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
             return;
         }
 
-        Vector2 moveDir = ((Vector2)leader.transform.position - (Vector2)transform.position).normalized;
-        moveDir = GetAvoidanceDirection(moveDir);
+        Vector2 moveDir = cachedAvoidanceDir != Vector2.zero 
+            ? cachedAvoidanceDir 
+            : ((Vector2)leader.transform.position - (Vector2)transform.position).normalized;
+
         rb.linearVelocity = moveDir * runSpeed;
 
         if (Vector2.Distance(transform.position, leader.transform.position) <= maxFollowDistance - 1.0f)
@@ -282,8 +342,10 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
         {
             stateTimer -= Time.fixedDeltaTime;
             Vector2 currentTargetPos = interactTarget != null ? (Vector2)interactTarget.transform.position : interactTargetPos;
-            Vector2 dir = ((Vector2)transform.position - currentTargetPos).normalized;
-            dir = GetAvoidanceDirection(dir);
+            Vector2 dir = cachedAvoidanceDir != Vector2.zero 
+                ? cachedAvoidanceDir 
+                : ((Vector2)transform.position - currentTargetPos).normalized;
+
             rb.linearVelocity = dir * runSpeed;
 
             if (stateTimer <= 0)
@@ -314,8 +376,10 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
         if (isAttacking)
         {
             Vector2 currentTargetPos = interactTarget != null ? (Vector2)interactTarget.transform.position : interactTargetPos;
-            Vector2 dir = (currentTargetPos - (Vector2)transform.position).normalized;
-            dir = GetAvoidanceDirection(dir);
+            Vector2 dir = cachedAvoidanceDir != Vector2.zero 
+                ? cachedAvoidanceDir 
+                : (currentTargetPos - (Vector2)transform.position).normalized;
+
             rb.linearVelocity = dir * runSpeed;
 
             stateTimer -= Time.fixedDeltaTime;
@@ -376,13 +440,9 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.E))
+        if (Input.GetKeyDown(KeyCode.E) && isPlayerInRange && cachedPlayer != null)
         {
-            GameObject player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null && Vector2.Distance(transform.position, player.transform.position) <= 1.5f)
-            {
-                Interact(player);
-            }
+            Interact(cachedPlayer);
         }
     }
 

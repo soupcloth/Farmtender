@@ -50,7 +50,7 @@ public class IntersectionManager : MonoBehaviour
             List<CarAI> readyCars = new List<CarAI>();
             foreach (var car in waitingCars)
             {
-                if (car != null && car.waitTimer >= 0.5f)
+                if (car != null && car.waitTimer >= 0.8f) // 정지선에서 최소 0.8초 동안 확실히 정지 대기 후 통행권 판정
                 {
                     readyCars.Add(car);
                 }
@@ -61,14 +61,20 @@ public class IntersectionManager : MonoBehaviour
                 // 대기 시간 기준 정렬 (가장 오래 기다린 차 우선 배정)
                 readyCars.Sort((a, b) => b.waitTimer.CompareTo(a.waitTimer));
 
-                foreach (var car in readyCars)
+                for (int i = 0; i < readyCars.Count; i++)
                 {
+                    CarAI car = readyCars[i];
                     if (CanEnterIntersection(car))
                     {
                         waitingCars.Remove(car);
                         activeCars.Add(car);
                         car.GiveRightOfWay();
-                        break; // 1프레임당 1대씩만 순차 진입 (안정성)
+
+                        // [규칙 A: 회전 차량 독점] 회전 차량이 진입했다면 단독 통과이므로 즉시 이번 프레임 탐색 종료
+                        if (car.intent != TurnIntent.Straight)
+                        {
+                            break; 
+                        }
                     }
                 }
             }
@@ -77,59 +83,28 @@ public class IntersectionManager : MonoBehaviour
 
     private bool CanEnterIntersection(CarAI car)
     {
+        // [규칙 A: 회전 차량 독점]
+        // 회전(TurnLeft 또는 TurnRight)하려는 차량은 교차로 내부가 완전히 비어있을 때만 진입 가능
+        if (car.intent != TurnIntent.Straight)
+        {
+            return activeCars.Count == 0;
+        }
+
+        // [규칙 B: 직진 차량 동시 통과]
+        // 직진 차량은 교차로가 비어있으면 즉시 진입 가능
         if (activeCars.Count == 0) return true;
 
+        // 교차로 내부에 이미 주행 중인 차량이 있는 경우:
+        // 주행 중인 모든 차량이 '직진(Straight)'이고 '정반대 맞은편(-spawnDirection)'에서 온 경우에만 동시 진입 허용
         foreach (var active in activeCars)
         {
-            if (active == car) continue;
+            if (active == car || active == null) continue;
 
-            // 같은 방향 앞차가 교차로 내에 있으면 진입 대기 (안전 거리 확보)
-            if (active.spawnDirection == car.spawnDirection)
-            {
-                if (Vector2.Distance(active.transform.position, car.transform.position) < 4.0f) return false;
-            }
+            // 이미 회전 중인 차량이 교차로에 있다면 진입 불가
+            if (active.intent != TurnIntent.Straight) return false;
 
-            Vector2 activeOrigin = active.spawnDirection;
-            Vector2 activeExit = GetExitDirection(active.spawnDirection, active.intent);
-            Vector2 myOrigin = car.spawnDirection;
-            Vector2 myExit = GetExitDirection(car.spawnDirection, car.intent);
-
-            // 목적지 출구가 겹치면 충돌 위험 높음
-            if (myExit == activeExit) return false;
-
-            Vector2 opposite = -myOrigin;
-            Vector2 leftCross = new Vector2(myOrigin.y, -myOrigin.x); // 내 기준 왼쪽에서 오는 차량(진행방향 우측)
-
-            if (car.intent == TurnIntent.TurnRight)
-            {
-                // 우회전: 교차 차량(왼쪽에서 달려와 직진하는 차) 주의
-                if (activeOrigin == leftCross) return false;
-            }
-            else if (car.intent == TurnIntent.TurnLeft)
-            {
-                // 좌회전: 맞은편 직진/우회전 최우선 양보
-                if (activeOrigin == opposite && (active.intent == TurnIntent.Straight || active.intent == TurnIntent.TurnRight)) return false;
-                
-                // 횡단 차량(Cross traffic) 체크
-                if (activeOrigin != opposite && activeOrigin != myOrigin)
-                {
-                    // 횡단 차량이 우회전 중이고, 내 목적지와 겹치지 않는다면 충돌하지 않으므로 통과 허용!
-                    if (active.intent == TurnIntent.TurnRight && activeExit != myExit)
-                    {
-                        // 동시 진입 허용 (효율성 증가)
-                    }
-                    else
-                    {
-                        return false;
-                    }
-                }
-            }
-            else // Straight (직진)
-            {
-                // 직진: 맞은편 좌회전 주의 및 횡단 차량 주의
-                if (activeOrigin == opposite && active.intent == TurnIntent.TurnLeft) return false;
-                if (activeOrigin != opposite && activeOrigin != myOrigin) return false;
-            }
+            // 마주 보는 반대편 직진 차량이 아니라면(예: 측면 교차로에서 온 직진차 등) 충돌 위험으로 진입 불가
+            if (active.spawnDirection != -car.spawnDirection) return false;
         }
 
         return true;

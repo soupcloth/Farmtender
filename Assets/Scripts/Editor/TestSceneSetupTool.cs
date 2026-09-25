@@ -1892,10 +1892,17 @@ public static class TestSceneSetupTool
         // Stop Line 및 시각적 표지판 생성 헬퍼 함수
         void CreateStopLine(string lineName, Vector2 pos, Vector2 size, Vector2 signPos)
         {
-            // 투명한 교차로 정지선 박스는 삭제하고 시각적 표지판(Sign)만 유지
-            // (이제 로직이 거리 기반이므로 물리 트리거가 필요 없음)
-            
-            // 시각적 STOP 표지판
+            // 1. 도로 위의 흰색 정지선 (White Stop Line)
+            GameObject lineObj = new GameObject(lineName + "_Line");
+            lineObj.transform.SetParent(intersectionMain.transform);
+            lineObj.transform.position = pos;
+            SpriteRenderer lineSr = lineObj.AddComponent<SpriteRenderer>();
+            lineSr.sprite = GetOrCreateSquareSprite();
+            lineSr.color = Color.white;
+            lineSr.sortingOrder = 1; // 도로(타일맵) 위, 차량/표지판 아래
+            lineObj.transform.localScale = new Vector3(size.x, size.y, 1f);
+
+            // 2. 도로 옆 시각적 STOP 표지판 (Red Stop Sign)
             GameObject signObj = new GameObject(lineName + "_Sign");
             signObj.transform.SetParent(intersectionMain.transform);
             signObj.transform.position = signPos;
@@ -1906,10 +1913,11 @@ public static class TestSceneSetupTool
             signObj.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
         }
 
-        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.5f), new Vector2(3.25f, -4.0f));
-        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.5f), new Vector2(-2.25f, 5.0f));
-        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.5f, 2.5f), new Vector2(-4.0f, -2.25f));
-        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.5f, 2.5f), new Vector2(5.0f, 3.25f));
+        // 교차로 중심 (0.5, 0.5) 기준 거리 4.5f 위치에 정지선 배치 및 초기 STOP 표지판 생성
+        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.4f), new Vector2(3.25f, -4.0f));
+        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.4f), new Vector2(-2.25f, 5.0f));
+        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.4f, 2.5f), new Vector2(-4.0f, -2.25f));
+        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.4f, 2.5f), new Vector2(5.0f, 3.25f));
 
         // 3. 맵의 4방향 끝(도로 위)에 스포너 배치 
         CreateCarSpawner(carSystem.transform, "Spawner_Up", new Vector2(1.75f, -40f), Vector2.up, carTemplate);

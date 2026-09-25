@@ -15,11 +15,17 @@ public class CarAI : MonoBehaviour
     [Header("Car Settings")]
     public float detectionDistance = 5.0f; 
     [SerializeField] private float radarConeAngle = 30f; // 부채꼴 총 시야각 (기본 30도, 정면 ±15도)
+    [SerializeField] private float raySideOffset = 0.5f; // 차량 모서리 좌/우 끝 오프셋 (차폭 절반)
+    [SerializeField] private float rayForwardOffset = 1.0f; // 차량 정면 끝 오프셋
     public Vector2 spawnDirection;
     public Vector2 currentDirection = Vector2.up;
     public TurnIntent intent = TurnIntent.Straight;
     private bool isObstacleDetected = false;
+    private bool isLeftRayHit = false;
+    private bool isRightRayHit = false;
     private float currentEffectiveRadarDist = 5.0f;
+    private bool isPathBlocked = false;
+    private Collider2D currentBlockingTarget = null;
 
     public bool isWaitingAtIntersection = false;
     public float waitTimer = 0f;
@@ -31,11 +37,16 @@ public class CarAI : MonoBehaviour
     
     [Header("Pub Parking")]
     public bool isCustomerCar = false;
+    [SerializeField] private float pubCorneringSpeed = 3.2f; // 주차장 전용 서행 속도 (기본 3.2f)
+    [SerializeField] private float pubRotationSpeed = 10.0f;  // 주차장 부드러운 차체 회전 속도 (Slerp)
     private int parkingSlotIndex = -1;
     private Transform currentTargetSpot;
     private float parkedTimer = 0f;
     private bool isInitialized = false;
     private Queue<Vector2> parkingPath = new Queue<Vector2>();
+    private Vector2 exitLaneDirection = Vector2.left;
+    private float exitLaneY = 1.75f;
+    private TurnIntent exitTurnIntent = TurnIntent.Straight;
     private bool isReversingExit = false;
 
     [Header("Blinkers")]
@@ -59,9 +70,8 @@ public class CarAI : MonoBehaviour
     private Rigidbody2D rb;
     private float currentSpeed = 0f;
     private Vector2 intersectionCenter = new Vector2(0.5f, 0.5f);
-    private float brakeDistance = 7.5f; 
+    [SerializeField] private float intersectionStopDistance = 4.5f; // 교차로 정지선 거리 (4.5f)
 
-    private bool isTurning = false;
     private float turnProgress = 0f;
     private float estimatedCurveLength = 1f;
     private Vector2 p0, p1, p2;
@@ -90,6 +100,11 @@ public class CarAI : MonoBehaviour
         
         leftBlinker = blinkerLeftObj.GetComponent<SpriteRenderer>();
         rightBlinker = blinkerRightObj.GetComponent<SpriteRenderer>();
+    }
+
+    void Start()
+    {
+        StartCoroutine(RadarTickRoutine());
     }
 
     private Sprite CreateCircleSprite()
@@ -148,9 +163,9 @@ public class CarAI : MonoBehaviour
             if (Mathf.Abs(spawnDirection.x) < 0.1f) p1 = new Vector2(transform.position.x, targetLanePoint.y);
             else p1 = new Vector2(targetLanePoint.x, transform.position.y);
             
-            p2 = p1 + targetDir * 3.5f; 
+            // p2: 목표 차선 정렬 지점 (보정된 정지선 거리에 맞춤)
+            p2 = p1 + targetDir * Mathf.Max(3.0f, intersectionStopDistance); 
             
-            isTurning = true;
             turnProgress = 0f;
             
             estimatedCurveLength = (Vector2.Distance(p0, p1) + Vector2.Distance(p1, p2)) * 0.85f;
@@ -174,6 +189,19 @@ public class CarAI : MonoBehaviour
     private void ChangeState(CarState newState)
     {
         currentState = newState;
+        if (newState == CarState.WaitIntersection)
+        {
+            isWaitingAtIntersection = true;
+            waitTimer = 0f;
+            isRegistered = false;
+            currentSpeed = 0f;
+            if (rb != null) rb.linearVelocity = Vector2.zero;
+        }
+        else if (newState == CarState.Parked)
+        {
+            StopBlinker();
+            hasTriggeredBlinker = false;
+        }
     }
 
     void FixedUpdate()
@@ -221,86 +249,150 @@ public class CarAI : MonoBehaviour
         }
     }
 
-    private void UpdateRadarAndSpeed(float maxTargetSpeed, float baseDetectDist, Vector2 moveDir)
+    private IEnumerator RadarTickRoutine()
     {
-        // 3. 상태별 레이더 여유 거리(Margin) 동적 할당
-        float effectiveDist = baseDetectDist;
-        if (currentState == CarState.Drive)
+        var wait = new WaitForSeconds(0.15f);
+        while (true)
         {
-            effectiveDist = detectionDistance; // 직진 주행 시 넉넉한 기본 감지 거리 (5.0f)
-        }
-        else if (currentState == CarState.Turn)
-        {
-            effectiveDist = baseDetectDist * 0.4f; // 회전 코너링 시 40% 수준으로 축소하여 데드락 방지
-        }
-        else if (currentState == CarState.EnterPub || currentState == CarState.ExitPub)
-        {
-            effectiveDist = baseDetectDist * 0.5f; // 주차장 진출입 시 50% 수준으로 축소
-        }
-
-        currentEffectiveRadarDist = effectiveDist;
-
-        bool shouldStop = false;
-        Collider2D blockingTarget = null;
-        float minDistance = float.MaxValue;
-        
-        // 1. 부채꼴(Cone) 레이더: OverlapCircleAll + 진행 방향 기준 각도(±radarConeAngle/2) 판별
-        Vector2 origin = (Vector2)transform.position + moveDir * 0.8f;
-        Collider2D[] hits = Physics2D.OverlapCircleAll(origin, effectiveDist);
-        float halfAngle = radarConeAngle / 2f;
-        
-        foreach (var hit in hits)
-        {
-            if (hit != null && hit.gameObject != gameObject && !hit.isTrigger)
+            if (currentState == CarState.Parked || currentState == CarState.WaitIntersection)
             {
-                Vector2 toTarget = ((Vector2)hit.transform.position - (Vector2)transform.position);
-                float dist = toTarget.magnitude;
-                
-                // 정면 시야각(±radarConeAngle/2) 밖의 객체는 제외 (초근접 0.8타일 이내는 무조건 감지)
-                if (dist > 0.8f)
-                {
-                    float angle = Vector2.Angle(moveDir, toTarget);
-                    if (angle > halfAngle) continue;
-                }
+                isPathBlocked = false;
+                currentBlockingTarget = null;
+                isObstacleDetected = false;
+                isLeftRayHit = false;
+                isRightRayHit = false;
+                yield return wait;
+                continue;
+            }
 
-                CarAI otherCar = hit.GetComponent<CarAI>();
-                if (otherCar != null)
+            Vector2 moveDir = isReversingExit ? -((Vector2)transform.up) : currentDirection;
+            
+            // 상태별 적정 레이더 탐지 거리 할당
+            float effectiveDist = detectionDistance;
+            if (currentState == CarState.Turn)
+            {
+                effectiveDist = detectionDistance * 0.4f; // 2.0f
+            }
+            else if (currentState == CarState.EnterPub || currentState == CarState.ExitPub)
+            {
+                effectiveDist = isReversingExit ? 2.0f : detectionDistance * 0.5f; // 2.5f
+            }
+
+            currentEffectiveRadarDist = effectiveDist;
+
+            bool shouldStop = false;
+            Collider2D blockingTarget = null;
+            float minDistance = float.MaxValue;
+            
+            Vector2 origin = (Vector2)transform.position + moveDir * rayForwardOffset;
+            Vector2 perp = new Vector2(-moveDir.y, moveDir.x);
+            Vector2 leftRayOrigin = origin - perp * raySideOffset;
+            Vector2 rightRayOrigin = origin + perp * raySideOffset;
+
+            // 1. 부채꼴(Cone) 탐지
+            Collider2D[] hits = Physics2D.OverlapCircleAll(origin, effectiveDist);
+            float halfAngle = radarConeAngle / 2f;
+            
+            foreach (var hit in hits)
+            {
+                float dist;
+                if (CheckValidObstacle(hit, transform.position, out dist))
                 {
-                    if (otherCar.isWaitingAtIntersection && otherCar.currentDirection != this.currentDirection)
-                        continue;
-                    if (otherCar.currentState == CarState.Parked)
-                        continue;
-                    
+                    Vector2 toTarget = ((Vector2)hit.transform.position - (Vector2)transform.position);
+                    if (dist > 0.8f)
+                    {
+                        float angle = Vector2.Angle(moveDir, toTarget);
+                        if (angle > halfAngle) continue;
+                    }
+
                     shouldStop = true;
                     if (dist < minDistance)
                     {
                         minDistance = dist;
                         blockingTarget = hit;
                     }
-                    continue;
-                }
-
-                if (hit.CompareTag("Player") || hit.CompareTag("NPC"))
-                {
-                    shouldStop = true;
-                    if (dist < minDistance)
-                    {
-                        minDistance = dist;
-                        blockingTarget = hit;
-                    }
-                    continue;
                 }
             }
+
+            // 2. 좌측 모서리 끝 직선 레이더 (RaycastAll로 자기 자신 콜라이더 관통 후 장애물 탐지)
+            isLeftRayHit = false;
+            RaycastHit2D[] leftHits = Physics2D.RaycastAll(leftRayOrigin, moveDir, effectiveDist);
+            foreach (var hit in leftHits)
+            {
+                float leftDist;
+                if (CheckValidObstacle(hit.collider, leftRayOrigin, out leftDist))
+                {
+                    shouldStop = true;
+                    isLeftRayHit = true;
+                    if (leftDist < minDistance)
+                    {
+                        minDistance = leftDist;
+                        blockingTarget = hit.collider;
+                    }
+                    break;
+                }
+            }
+
+            // 3. 우측 모서리 끝 직선 레이더 (RaycastAll로 자기 자신 콜라이더 관통 후 장애물 탐지)
+            isRightRayHit = false;
+            RaycastHit2D[] rightHits = Physics2D.RaycastAll(rightRayOrigin, moveDir, effectiveDist);
+            foreach (var hit in rightHits)
+            {
+                float rightDist;
+                if (CheckValidObstacle(hit.collider, rightRayOrigin, out rightDist))
+                {
+                    shouldStop = true;
+                    isRightRayHit = true;
+                    if (rightDist < minDistance)
+                    {
+                        minDistance = rightDist;
+                        blockingTarget = hit.collider;
+                    }
+                    break;
+                }
+            }
+
+            isPathBlocked = shouldStop;
+            currentBlockingTarget = blockingTarget;
+            isObstacleDetected = shouldStop;
+
+            yield return wait;
+        }
+    }
+
+    private bool CheckValidObstacle(Collider2D hit, Vector2 fromPos, out float distance)
+    {
+        distance = float.MaxValue;
+        if (hit == null || hit.gameObject == gameObject || hit.isTrigger) return false;
+
+        CarAI otherCar = hit.GetComponent<CarAI>();
+        if (otherCar != null)
+        {
+            if (otherCar.isWaitingAtIntersection && otherCar.currentDirection != this.currentDirection)
+                return false;
+            if (otherCar.currentState == CarState.Parked)
+                return false;
+            
+            distance = Vector2.Distance(fromPos, hit.transform.position);
+            return true;
         }
 
-        isObstacleDetected = shouldStop;
+        if (hit.CompareTag("Player") || hit.CompareTag("NPC"))
+        {
+            distance = Vector2.Distance(fromPos, hit.transform.position);
+            return true;
+        }
 
-        float targetSpeed = shouldStop ? 0f : maxTargetSpeed;
-        float accel = (targetSpeed < currentSpeed) ? (shouldStop ? deceleration : acceleration * 2f) : acceleration;
+        return false;
+    }
+
+    private void UpdateRadarAndSpeed(float maxTargetSpeed)
+    {
+        float targetSpeed = isPathBlocked ? 0f : maxTargetSpeed;
+        float accel = (targetSpeed < currentSpeed) ? (isPathBlocked ? deceleration : acceleration * 2f) : acceleration;
         currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, accel * Time.fixedDeltaTime);
         
-        // 2. 모듈화된 클락션 로직 호출
-        CheckAndPlayHonk(shouldStop, blockingTarget);
+        CheckAndPlayHonk(isPathBlocked, currentBlockingTarget);
     }
 
     private void CheckAndPlayHonk(bool isBlocked, Collider2D blockingTarget)
@@ -332,9 +424,11 @@ public class CarAI : MonoBehaviour
     {
         CheckPubEntrance();
 
-        float distToCenter = Vector2.Distance(transform.position, intersectionCenter);
+        Vector2 toCenter = intersectionCenter - (Vector2)transform.position;
+        float forwardDistToCenter = Vector2.Dot(toCenter, currentDirection);
 
-        if (!hasCrossed && distToCenter <= brakeDistance + 2.5f && !hasTriggeredBlinker)
+        // 교차로 접근 시 깜빡이 켜기 (정지선 전방 2.5m 전)
+        if (!hasCrossed && forwardDistToCenter > 0f && forwardDistToCenter <= intersectionStopDistance + 1.25f + 2.5f && !hasTriggeredBlinker)
         {
             StartBlinker(intent);
             hasTriggeredBlinker = true;
@@ -342,13 +436,22 @@ public class CarAI : MonoBehaviour
 
         if (showHonkVisualTimer > 0f) showHonkVisualTimer -= Time.fixedDeltaTime;
 
-        if (!hasCrossed && distToCenter <= brakeDistance)
+        // 정지선 도달 (차량 앞범퍼가 정지선에 닿았을 때 확실히 정지 대기 상태로 전환)
+        if (!hasCrossed && forwardDistToCenter > 0f && forwardDistToCenter <= intersectionStopDistance + 1.25f)
         {
             ChangeState(CarState.WaitIntersection);
             return;
         }
 
-        UpdateRadarAndSpeed(normalSpeed, detectionDistance, currentDirection);
+        // 정지선 접근 시 자연스러운 감속
+        float maxSpeed = normalSpeed;
+        if (!hasCrossed && forwardDistToCenter > 0f && forwardDistToCenter <= intersectionStopDistance + 1.25f + 3.0f)
+        {
+            float ratio = Mathf.Clamp01((forwardDistToCenter - (intersectionStopDistance + 1.25f)) / 3.0f);
+            maxSpeed = Mathf.Lerp(1.5f, normalSpeed, ratio);
+        }
+
+        UpdateRadarAndSpeed(maxSpeed);
         rb.linearVelocity = currentDirection * currentSpeed;
     }
 
@@ -374,7 +477,7 @@ public class CarAI : MonoBehaviour
     {
         if (showHonkVisualTimer > 0f) showHonkVisualTimer -= Time.fixedDeltaTime;
 
-        UpdateRadarAndSpeed(normalSpeed * 0.8f, 0.3f, currentDirection);
+        UpdateRadarAndSpeed(normalSpeed * 0.8f);
 
         if (currentSpeed > 0.01f)
         {
@@ -419,22 +522,22 @@ public class CarAI : MonoBehaviour
     {
         if (isCustomerCar && PubParkingManager.Instance != null && PubParkingManager.Instance.entranceNode != null)
         {
-            float pubX = PubParkingManager.Instance.entranceNode.position.x;
+            float pubX = PubParkingManager.Instance.entranceNode.position.x; // 진입로 도로 중심 X (-5.0f)
 
             // 서쪽으로 진행(currentDirection.x < -0.5f)하며 펍 입구 동쪽에 위치한 차량 판정
-            if (currentDirection.x < -0.5f && transform.position.x > pubX)
+            if (currentDirection.x < -0.5f && transform.position.x > pubX - 0.5f)
             {
                 float distToEntrance = transform.position.x - pubX;
 
-                // 1. 입구 전방 2.5타일 거리에서 우측 깜빡이 작동
-                if (distToEntrance <= 2.5f && !hasTriggeredBlinker)
+                // 1. 입구 전방 3.0타일 거리에서 우측 깜빡이 작동
+                if (distToEntrance <= 3.0f && !hasTriggeredBlinker)
                 {
                     StartBlinker(TurnIntent.TurnRight); // 서행 차선 기준 우측 북쪽 공터로 진입
                     hasTriggeredBlinker = true;
                 }
 
-                // 2. 입구 전방 1.5타일 이내 도달 시 주차 슬롯 예약 및 진입 실행
-                if (distToEntrance <= 1.5f)
+                // 2. 도로 시작점을 반쯤 지났을 때(차량이 도로 중심 x 좌표에 도달했을 때) 코너링 진입 시작
+                if (distToEntrance <= 0.1f)
                 {
                     Transform spot;
                     int idx;
@@ -442,13 +545,17 @@ public class CarAI : MonoBehaviour
                     {
                         parkingSlotIndex = idx;
                         currentTargetSpot = spot;
-                        
+
                         parkingPath.Clear();
-                        parkingPath.Enqueue(new Vector2(pubX, transform.position.y));
+                        // 1. 펍 문 Y좌표(y ≈ 6.0f) 기준: 1차로 도로 정중앙(pubX)으로 90도 커브 진입 완료 지점
+                        parkingPath.Enqueue(new Vector2(pubX, 6.0f));
+                        // 2. EntranceNode (펍 입구 끝단 y = 21.5f)까지 1차로 도로 중앙으로 직진
                         parkingPath.Enqueue(PubParkingManager.Instance.entranceNode.position);
-                        parkingPath.Enqueue(spot.position - (Vector3)spot.up * 2.5f);
+                        // 3. 할당된 주차 슬롯 앞의 진입 대기 지점 (Aisle)
+                        parkingPath.Enqueue(new Vector2(spot.position.x, PubParkingManager.Instance.entranceNode.position.y));
+                        // 4. 최종 주차 슬롯 위치
                         parkingPath.Enqueue(spot.position);
-                        
+
                         ChangeState(CarState.EnterPub);
                     }
                     else
@@ -465,157 +572,197 @@ public class CarAI : MonoBehaviour
 
     private void UpdateEnterPub()
     {
-        UpdateRadarAndSpeed(normalSpeed * 0.4f, 0.5f, currentDirection);
+        if (showHonkVisualTimer > 0f) showHonkVisualTimer -= Time.fixedDeltaTime;
 
-        if (currentSpeed > 0.01f && parkingPath.Count > 0)
+        UpdateRadarAndSpeed(pubCorneringSpeed);
+
+        if (currentSpeed <= 0.01f)
+        {
+            if (rb != null) rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        if (parkingPath.Count > 0)
         {
             Vector2 targetPos = parkingPath.Peek();
-            Vector2 dir = (targetPos - (Vector2)transform.position);
-            if (dir.magnitude < 0.5f)
+            Vector2 toTarget = targetPos - (Vector2)transform.position;
+            float dist = toTarget.magnitude;
+
+            // 노드 도달 판정 (0.12f 이내 도달 시 다음 노드로)
+            if (dist <= 0.12f)
             {
                 parkingPath.Dequeue();
-                
-                if (parkingPath.Count == 0)
+
+                // 펍 진입 커브 완료 (첫 번째 노드 통과) 시 깜빡이 소등
+                if (hasTriggeredBlinker)
                 {
-                    transform.position = currentTargetSpot.position;
-                    transform.rotation = currentTargetSpot.rotation;
-                    PubParkingManager.Instance.OccupySlot(parkingSlotIndex);
-                    
                     StopBlinker();
                     hasTriggeredBlinker = false;
-                    
+                }
+
+                // 모든 노드 통과 -> 최종 슬롯 도착 완료
+                if (parkingPath.Count == 0)
+                {
+                    if (currentTargetSpot != null)
+                    {
+                        transform.position = currentTargetSpot.position;
+                        transform.rotation = currentTargetSpot.rotation;
+                        currentDirection = transform.up;
+                    }
+                    if (rb != null) rb.linearVelocity = Vector2.zero;
+
+                    PubParkingManager.Instance.OccupySlot(parkingSlotIndex);
+                    StopBlinker();
+                    hasTriggeredBlinker = false;
+
                     ChangeState(CarState.Parked);
                     parkedTimer = Random.Range(10f, 20f);
                     return;
                 }
+
                 targetPos = parkingPath.Peek();
-                dir = (targetPos - (Vector2)transform.position);
+                toTarget = targetPos - (Vector2)transform.position;
             }
 
-            if (parkingPath.Count > 0)
+            // 이동 방향을 향한 부드러운 차체 회전 (핸들을 꺾으며 다가가는 자연스러운 코너링)
+            if (toTarget.sqrMagnitude > 0.0001f)
             {
-                Vector3 newDir = Vector3.RotateTowards(currentDirection, dir.normalized, 5f * Time.fixedDeltaTime, 0f);
-                currentDirection = newDir.normalized;
-                
+                currentDirection = toTarget.normalized;
                 float rotAngle = Mathf.Atan2(currentDirection.y, currentDirection.x) * Mathf.Rad2Deg;
-                transform.rotation = Quaternion.Euler(0, 0, rotAngle - 90f);
-                
-                rb.linearVelocity = currentDirection * currentSpeed;
+                Quaternion targetRotation = Quaternion.Euler(0, 0, rotAngle - 90f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.fixedDeltaTime * pubRotationSpeed);
             }
+
+            Vector2 nextPos = Vector2.MoveTowards(transform.position, targetPos, currentSpeed * Time.fixedDeltaTime);
+            rb.MovePosition(nextPos);
         }
         else
         {
-            rb.linearVelocity = Vector2.zero;
+            if (rb != null) rb.linearVelocity = Vector2.zero;
         }
     }
 
     private void UpdateParked()
     {
-        rb.linearVelocity = Vector2.zero;
+        if (rb != null) rb.linearVelocity = Vector2.zero;
         parkedTimer -= Time.fixedDeltaTime;
         if (parkedTimer <= 0f)
         {
             PubParkingManager.Instance.ReleaseSlot(parkingSlotIndex);
-            
-            parkingPath.Clear();
-            parkingPath.Enqueue(transform.position - transform.up * 3.5f);
-            
+
             if (PubParkingManager.Instance.exitNode != null)
             {
-                Transform exitNode = PubParkingManager.Instance.exitNode;
-                parkingPath.Enqueue(exitNode.position); 
-                
-                bool turnLeft = Random.value > 0.5f; 
+                parkingPath.Clear();
+                // 1. 현재 주차 위치 -> 슬롯 앞 진입 대기 지점 (Aisle)
+                parkingPath.Enqueue(new Vector2(transform.position.x, PubParkingManager.Instance.exitNode.position.y));
+                // 2. 진입 대기 지점 -> ExitNode (출구 중심점)
+                parkingPath.Enqueue(PubParkingManager.Instance.exitNode.position);
+
+                float exitX = PubParkingManager.Instance.exitNode.position.x;
+                bool turnLeft = Random.value > 0.5f;
                 if (turnLeft)
                 {
-                    intent = (TurnIntent)Random.Range(0, 3);
-                    parkingPath.Enqueue(new Vector2(exitNode.position.x, -0.75f)); 
-                    parkingPath.Enqueue(new Vector2(exitNode.position.x + 2f, -0.75f)); 
+                    // 좌회전 (동행 차선: y = -0.75f): 잔디/도로 경계를 지나 동행 차선 진입 직전(y ≈ -0.3f)까지 직진 후 90도 회전
+                    exitTurnIntent = TurnIntent.TurnLeft;
+                    exitLaneDirection = Vector2.right;
+                    exitLaneY = -0.75f;
+                    parkingPath.Enqueue(new Vector2(exitX, -0.3f));
+                    parkingPath.Enqueue(new Vector2(exitX + 3.5f, -0.75f));
                 }
                 else
                 {
-                    parkingPath.Enqueue(new Vector2(exitNode.position.x, 1.75f)); 
-                    parkingPath.Enqueue(new Vector2(exitNode.position.x - 2f, 1.75f)); 
+                    // 우회전 (서행 차선: y = 1.75f): 좌측 잔디와 도로 경계선을 반쯤 넘은 지점(y ≈ 2.2f)까지 직진 후 90도 회전
+                    exitTurnIntent = TurnIntent.TurnRight;
+                    exitLaneDirection = Vector2.left;
+                    exitLaneY = 1.75f;
+                    parkingPath.Enqueue(new Vector2(exitX, 2.2f));
+                    parkingPath.Enqueue(new Vector2(exitX - 3.5f, 1.75f));
                 }
+
+                hasTriggeredBlinker = false;
+                ChangeState(CarState.ExitPub);
             }
-            isReversingExit = true;
-            hasTriggeredBlinker = false; 
-            ChangeState(CarState.ExitPub);
+            else
+            {
+                ChangeState(CarState.Drive);
+            }
         }
     }
 
     private void UpdateExitPub()
     {
+        if (showHonkVisualTimer > 0f) showHonkVisualTimer -= Time.fixedDeltaTime;
+
+        // 본선 도로 합류 노드로 이동 중일 때 (parkingPath.Count == 1), 깜빡이 작동 및 본선 접근 차량 안전 확인
+        if (parkingPath.Count == 1)
+        {
+            if (!hasTriggeredBlinker)
+            {
+                StartBlinker(exitTurnIntent);
+                hasTriggeredBlinker = true;
+            }
+
+            if (!IsRoadClearToMerge(exitLaneDirection, exitLaneY))
+            {
+                currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * Time.fixedDeltaTime);
+                if (rb != null) rb.linearVelocity = Vector2.zero;
+                return;
+            }
+        }
+
+        UpdateRadarAndSpeed(pubCorneringSpeed);
+
+        if (currentSpeed <= 0.01f)
+        {
+            if (rb != null) rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
         if (parkingPath.Count > 0)
         {
             Vector2 targetPos = parkingPath.Peek();
-            Vector2 dir = (targetPos - (Vector2)transform.position);
+            Vector2 toTarget = targetPos - (Vector2)transform.position;
+            float dist = toTarget.magnitude;
 
-            if (dir.magnitude < 0.5f)
+            if (dist <= 0.12f)
             {
-                // 도로 합류 직전 정지(Stop Sign) 및 본선 접근 차량 확인
-                if (parkingPath.Count == 1)
-                {
-                    Vector2 targetLaneDir = (Mathf.Abs(dir.x) > Mathf.Abs(dir.y))
-                        ? new Vector2(Mathf.Sign(dir.x), 0)
-                        : new Vector2(0, Mathf.Sign(dir.y));
-
-                    if (!IsRoadClearToMerge(targetLaneDir, targetPos.y))
-                    {
-                        currentSpeed = 0f;
-                        rb.linearVelocity = Vector2.zero;
-                        return; // 본선에 차가 지나갈 때까지 대기
-                    }
-                }
-
                 parkingPath.Dequeue();
-                
-                if (parkingPath.Count == 2 && !hasTriggeredBlinker)
-                {
-                    Vector2 nextTarget = parkingPath.Peek();
-                    if (nextTarget.y < 0f) StartBlinker(TurnIntent.TurnLeft);
-                    else StartBlinker(TurnIntent.TurnRight);
-                    hasTriggeredBlinker = true;
-                }
-                
-                isReversingExit = false;
 
+                // 모든 노드 통과 -> 본선 도로 합류 완료
                 if (parkingPath.Count == 0)
                 {
-                    if (Mathf.Abs(currentDirection.x) > Mathf.Abs(currentDirection.y))
-                        currentDirection = new Vector2(Mathf.Sign(currentDirection.x), 0);
-                    else
-                        currentDirection = new Vector2(0, Mathf.Sign(currentDirection.y));
-                        
-                    transform.up = currentDirection;
+                    currentDirection = exitLaneDirection;
+                    float rotAngle = Mathf.Atan2(currentDirection.y, currentDirection.x) * Mathf.Rad2Deg;
+                    transform.rotation = Quaternion.Euler(0, 0, rotAngle - 90f);
+                    if (rb != null) rb.linearVelocity = currentDirection * currentSpeed;
+
                     StopBlinker();
-                    hasTriggeredBlinker = false; 
+                    hasTriggeredBlinker = false;
+                    hasCrossed = true;
+
                     ChangeState(CarState.Drive);
                     return;
                 }
+
                 targetPos = parkingPath.Peek();
-                dir = (targetPos - (Vector2)transform.position);
+                toTarget = targetPos - (Vector2)transform.position;
             }
 
-            Vector2 moveDir = isReversingExit ? -((Vector2)transform.up) : currentDirection;
-            float maxSpeed = isReversingExit ? normalSpeed * 0.4f : normalSpeed * 0.7f;
-            UpdateRadarAndSpeed(maxSpeed, 0.5f, moveDir);
-
-            if (currentSpeed > 0.01f)
+            // 이동 방향을 향한 부드러운 차체 회전
+            if (toTarget.sqrMagnitude > 0.0001f)
             {
-                if (!isReversingExit)
-                {
-                    Vector3 newDir = Vector3.RotateTowards(currentDirection, dir.normalized, 5f * Time.fixedDeltaTime, 0f);
-                    currentDirection = newDir.normalized;
-                    transform.up = currentDirection;
-                }
+                currentDirection = toTarget.normalized;
+                float rotAngle = Mathf.Atan2(currentDirection.y, currentDirection.x) * Mathf.Rad2Deg;
+                Quaternion targetRotation = Quaternion.Euler(0, 0, rotAngle - 90f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.fixedDeltaTime * pubRotationSpeed);
+            }
 
-                rb.linearVelocity = moveDir * currentSpeed;
-            }
-            else
-            {
-                rb.linearVelocity = Vector2.zero;
-            }
+            Vector2 nextPos = Vector2.MoveTowards(transform.position, targetPos, currentSpeed * Time.fixedDeltaTime);
+            rb.MovePosition(nextPos);
+        }
+        else
+        {
+            if (rb != null) rb.linearVelocity = Vector2.zero;
         }
     }
 
@@ -710,12 +857,17 @@ public class CarAI : MonoBehaviour
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, honkRadius);
 
+        Vector2 moveDir = isReversingExit ? -((Vector2)transform.up) : currentDirection;
+        Vector2 origin = (Vector2)transform.position + moveDir * rayForwardOffset;
+        Vector2 perp = new Vector2(-moveDir.y, moveDir.x);
+        Vector2 leftRayOrigin = origin - perp * raySideOffset;
+        Vector2 rightRayOrigin = origin + perp * raySideOffset;
+
         // 2. 부채꼴(Cone) 레이더 시각화 (감지 시 빨간색, 정상 시 녹색)
         Gizmos.color = isObstacleDetected ? Color.red : Color.green;
-        Vector2 origin = (Vector2)transform.position + currentDirection * 0.8f;
         float halfAngle = radarConeAngle / 2f;
         
-        float baseAngle = Mathf.Atan2(currentDirection.y, currentDirection.x) * Mathf.Rad2Deg;
+        float baseAngle = Mathf.Atan2(moveDir.y, moveDir.x) * Mathf.Rad2Deg;
         float leftAngle = (baseAngle + halfAngle) * Mathf.Deg2Rad;
         float rightAngle = (baseAngle - halfAngle) * Mathf.Deg2Rad;
         
@@ -724,12 +876,19 @@ public class CarAI : MonoBehaviour
         
         Vector2 leftPoint = origin + leftDir * currentEffectiveRadarDist;
         Vector2 rightPoint = origin + rightDir * currentEffectiveRadarDist;
-        Vector2 centerPoint = origin + currentDirection * currentEffectiveRadarDist;
+        Vector2 centerPoint = origin + moveDir * currentEffectiveRadarDist;
         
         // 부채꼴 좌우 경계선 및 호(Arc) 연결선 그리기
         Gizmos.DrawLine(origin, leftPoint);
         Gizmos.DrawLine(origin, rightPoint);
         Gizmos.DrawLine(leftPoint, centerPoint);
         Gizmos.DrawLine(centerPoint, rightPoint);
+
+        // 3. 좌/우 측면 직선 레이더 시각화 (각각 충돌 시 빨간색, 정상 시 녹색)
+        Gizmos.color = isLeftRayHit ? Color.red : Color.green;
+        Gizmos.DrawLine(leftRayOrigin, leftRayOrigin + moveDir * currentEffectiveRadarDist);
+
+        Gizmos.color = isRightRayHit ? Color.red : Color.green;
+        Gizmos.DrawLine(rightRayOrigin, rightRayOrigin + moveDir * currentEffectiveRadarDist);
     }
 }
