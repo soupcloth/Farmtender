@@ -13,7 +13,7 @@ public class IntersectionDebugger : MonoBehaviour
             IntersectionManager manager = FindAnyObjectByType<IntersectionManager>();
             if (manager != null)
             {
-                string log = $"[{Time.time}] CurrentCar: {(manager.currentCar != null ? manager.currentCar.name : "NULL")}\n";
+                string log = $"[{Time.time}] ActiveCars: {manager.activeCars.Count}\n";
                 CarAI[] cars = FindObjectsByType<CarAI>(FindObjectsInactive.Exclude);
                 log += $"Total Cars in Scene: {cars.Length}\n";
                 foreach(var c in cars) {

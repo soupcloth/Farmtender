@@ -1823,7 +1823,7 @@ public static class TestSceneSetupTool
         rb.bodyType = RigidbodyType2D.Kinematic;
 
         CarAI ai = carTemplate.AddComponent<CarAI>();
-        ai.maxSpeed = 6f;
+        ai.normalSpeed = 6f;
 
         // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
         // --- NPC 태그 추가 ---
@@ -1883,35 +1883,74 @@ public static class TestSceneSetupTool
         CreateCarSpawner(carSystem.transform, "Spawner_Right", new Vector2(-40f, -0.75f), Vector2.right, carTemplate);
         CreateCarSpawner(carSystem.transform, "Spawner_Left", new Vector2(40f, 1.75f), Vector2.left, carTemplate);
         
-        // --- 캐나다 구스 생성 ---
+        // --- 캐나다 구스 생성 (대장 + 아기 구스 1~2마리) ---
         GameObject geeseFlock = new GameObject("CanadaGeese_Flock");
         Vector2 spawnArea = new Vector2(-5f, 5f); // 교차로 좌측 상단 풀밭 지역
 
-        // 구스 1~2마리만 소량 생성 (독립적으로 행동)
-        int numGeese = Random.Range(1, 3);
+        // 1. 대장 생성
+        GameObject leaderObj = new GameObject("CanadaGoose_Leader");
+        leaderObj.tag = "NPC";
+        leaderObj.transform.SetParent(geeseFlock.transform);
+        leaderObj.transform.position = spawnArea;
+
+        SpriteRenderer leaderSr = leaderObj.AddComponent<SpriteRenderer>();
+        leaderSr.sprite = GetOrCreateSquareSprite();
+        leaderSr.color = new Color(0.2f, 0.15f, 0.1f); // 대장은 진한 고동색
+        leaderObj.transform.localScale = new Vector3(0.7f, 0.7f, 1f); 
+
+        CircleCollider2D leaderCol = leaderObj.AddComponent<CircleCollider2D>();
+        leaderCol.radius = 0.5f;
+        leaderCol.isTrigger = false;
+
+        Rigidbody2D leaderRb = leaderObj.AddComponent<Rigidbody2D>();
+        leaderRb.bodyType = RigidbodyType2D.Dynamic; // 건물과 충돌 (Dynamic)
+        leaderRb.gravityScale = 0f;
+        leaderRb.linearDamping = 10f; // 마찰력 (미끄러짐 방지)
+        leaderRb.mass = 10f; // 대장은 무거워서 안 밀림
+        leaderRb.freezeRotation = true;
+
+        CanadaGoose leaderGoose = leaderObj.AddComponent<CanadaGoose>();
+        leaderGoose.flockAnchor = spawnArea;
+        leaderGoose.wanderRadius = 3f;
+        // 건물 사이를 피해 교차로 주변을 빙 도는 순찰 경로 지정
+        leaderGoose.waypoints = new Vector2[] {
+            new Vector2(-4f, 4f),
+            new Vector2(5f, 4f),
+            new Vector2(5f, -4f),
+            new Vector2(-4f, -4f)
+        };
+        leaderObj.layer = LayerMask.NameToLayer("Interactable");
+
+        // 2. 아기 구스 1~2마리 생성 (대장 따라다님)
+        int numFollowers = Random.Range(1, 3);
         
-        for (int i = 0; i < numGeese; i++)
+        for (int i = 0; i < numFollowers; i++)
         {
-            GameObject gooseObj = new GameObject("CanadaGoose_" + i);
+            GameObject gooseObj = new GameObject("CanadaGoose_Baby_" + i);
             gooseObj.tag = "NPC";
             gooseObj.transform.SetParent(geeseFlock.transform);
             gooseObj.transform.position = spawnArea + Random.insideUnitCircle * 1.5f;
 
             SpriteRenderer gooseSr = gooseObj.AddComponent<SpriteRenderer>();
             gooseSr.sprite = GetOrCreateSquareSprite();
-            gooseSr.color = new Color(0.3f, 0.2f, 0.1f); // 진한 고동색
-            gooseObj.transform.localScale = new Vector3(0.7f, 0.7f, 1f); 
+            gooseSr.color = new Color(0.35f, 0.25f, 0.15f); // 아기 구스는 밝은 갈색
+            gooseObj.transform.localScale = new Vector3(0.5f, 0.5f, 1f); 
 
             CircleCollider2D gooseCol = gooseObj.AddComponent<CircleCollider2D>();
             gooseCol.radius = 0.5f;
             gooseCol.isTrigger = false;
 
             Rigidbody2D gooseRb = gooseObj.AddComponent<Rigidbody2D>();
-            gooseRb.bodyType = RigidbodyType2D.Kinematic;
+            gooseRb.bodyType = RigidbodyType2D.Dynamic; // 건물과 충돌 (Dynamic)
+            gooseRb.gravityScale = 0f;
+            gooseRb.linearDamping = 10f; // 마찰력
+            gooseRb.mass = 1f;
+            gooseRb.freezeRotation = true;
 
             CanadaGoose goose = gooseObj.AddComponent<CanadaGoose>();
-            goose.flockAnchor = spawnArea;
-            goose.wanderRadius = 3f;
+            goose.leader = leaderGoose;
+            goose.wanderRadius = 3.0f; // 3칸 반경 내에서 꽤 자유롭게 돌아다님
+            goose.waypoints = leaderGoose.waypoints; // 쫄따구들도 동일한 순찰 경로 공유
             gooseObj.layer = LayerMask.NameToLayer("Interactable");
         }
     }
