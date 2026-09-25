@@ -1790,6 +1790,40 @@ public static class TestSceneSetupTool
         stairsUpPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         stairsUpPortal.requireInteractKey = true;
         stairsUpPortal.promptText = "[E] 올라가기";
+
+        // ==========================================
+        // 4. 펍 앞 공터 주차장 (PubParkingManager) 생성
+        // ==========================================
+        GameObject parkingMgrObj = new GameObject("PubParkingManager");
+        parkingMgrObj.transform.SetParent(pubExterior.transform);
+        parkingMgrObj.transform.localPosition = new Vector3(0f, 12f, 0f); // 건물 위쪽 공터
+
+        PubParkingManager parkingMgr = parkingMgrObj.AddComponent<PubParkingManager>();
+        
+        // Entrance & Exit Nodes
+        GameObject entranceNode = new GameObject("Entrance_Node");
+        entranceNode.transform.SetParent(parkingMgrObj.transform);
+        entranceNode.transform.localPosition = new Vector3(8f, 0f, 0f); // 도로 쪽에 가깝게
+        parkingMgr.entranceNode = entranceNode.transform;
+
+        GameObject exitNode = new GameObject("Exit_Node");
+        exitNode.transform.SetParent(parkingMgrObj.transform);
+        exitNode.transform.localPosition = new Vector3(-8f, 0f, 0f);
+        parkingMgr.exitNode = exitNode.transform;
+
+        // Parking Slots
+        for (int i = 1; i <= 3; i++)
+        {
+            GameObject slotObj = new GameObject($"Slot_0{i}");
+            slotObj.transform.SetParent(parkingMgrObj.transform);
+            slotObj.transform.localPosition = new Vector3(-6f + (i * 3f), 4f, 0f); 
+            // 위쪽 방향을 바라보게 회전 (자동차가 위를 보며 주차)
+            slotObj.transform.localRotation = Quaternion.Euler(0, 0, 0); 
+            
+            ParkingSlot pSlot = new ParkingSlot();
+            pSlot.spot = slotObj.transform;
+            parkingMgr.slots.Add(pSlot);
+        }
     }
 
     private static void CreateWall(Transform parent, string name, Vector3 localPos, Vector2 size)

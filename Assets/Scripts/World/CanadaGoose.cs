@@ -18,8 +18,9 @@ public class CanadaGoose : MonoBehaviour, IInteractable
 
     private Vector2 targetPosition;
     private Rigidbody2D rb;
-    private GameObject playerTarget;
-    private GameObject threateningCar;
+    private GameObject interactTarget;
+    private Vector2 interactTargetPos;
+    private bool isInteractingWithPlayer = false;
     private float stateTimer = 0f;
     private float walkTimer = 0f; // 걷기 타임아웃
     private SpriteRenderer sr;
@@ -111,33 +112,50 @@ public class CanadaGoose : MonoBehaviour, IInteractable
             // 차인지 확인
             if (hit.GetComponent<CarAI>() != null || hit.name.Contains("Car"))
             {
-                StartThreateningCar(hit.gameObject);
+                ReactToCar(hit.gameObject, hit.transform.position);
                 break;
             }
         }
     }
 
-    void StartThreateningCar(GameObject car)
+    public void OnHeardCarHonk(Vector2 carPos)
     {
-        currentState = GooseState.ThreateningCar;
-        threateningCar = car;
-        stateTimer = Random.Range(2f, 3f);
+        // 빵 소리 반응: 플레이어 상호작용 중이 아니면 무조건 재반응
+        ReactToCar(null, carPos);
+    }
+
+    private void ReactToCar(GameObject car, Vector2 carPos)
+    {
+        if (isInteractingWithPlayer) return;
+
+        interactTarget = car;
+        interactTargetPos = carPos;
+        stateTimer = Random.Range(2.5f, 4f);
         rb.linearVelocity = Vector2.zero;
 
         StopAllCoroutines();
-        StartCoroutine(ThreatAnimationRoutine());
-        StartCoroutine(AnchorDriftRoutine()); // 루틴 재시작 방어
+        StartCoroutine(AnchorDriftRoutine()); 
 
-        Vector2 dirToCar = (car.transform.position - transform.position).normalized;
-        if (Random.value > 0.5f)
+        float rand = Random.value;
+        if (rand < 0.33f)
         {
-            // 돌진 (위협)
-            targetPosition = (Vector2)transform.position + dirToCar * 0.5f;
+            // 1) 제자리 지랄하기 (위협)
+            currentState = GooseState.ThreateningCar;
+            StartCoroutine(ThreatAnimationRoutine());
+            Vector2 dirFromCar = ((Vector2)transform.position - carPos).normalized;
+            targetPosition = (Vector2)transform.position - dirFromCar * 0.5f;
+        }
+        else if (rand < 0.66f)
+        {
+            // 2) 차량 쫓아가기 (돌진)
+            currentState = GooseState.Attacking;
+            if (sr != null) sr.color = Color.red;
         }
         else
         {
-            // 퍼덕이며 도망
-            targetPosition = (Vector2)transform.position - dirToCar * 1.0f;
+            // 3) 차량 피해 도망가기 (회피)
+            currentState = GooseState.Fleeing;
+            if (sr != null) sr.color = Color.cyan;
         }
     }
 
@@ -153,7 +171,10 @@ public class CanadaGoose : MonoBehaviour, IInteractable
 
     void ThreatenCarBehavior()
     {
-        if (threateningCar == null || Vector2.Distance(transform.position, threateningCar.transform.position) > 2.5f)
+        bool hasTargetObj = interactTarget != null;
+        Vector2 currentTargetPos = hasTargetObj ? (Vector2)interactTarget.transform.position : interactTargetPos;
+
+        if (!hasTargetObj || Vector2.Distance(transform.position, currentTargetPos) > 2.5f)
         {
             if (stateTimer <= 0)
             {
@@ -423,7 +444,7 @@ public class CanadaGoose : MonoBehaviour, IInteractable
 
     void AttackBehavior()
     {
-        if (playerTarget == null) 
+        if (interactTarget == null && interactTargetPos == Vector2.zero) 
         {
             avoidRoad = true;
             avoidRoadTimer = 15f;
@@ -431,7 +452,8 @@ public class CanadaGoose : MonoBehaviour, IInteractable
             return;
         }
         
-        Vector2 dir = ((Vector2)playerTarget.transform.position - (Vector2)transform.position).normalized;
+        Vector2 currentTargetPos = interactTarget != null ? (Vector2)interactTarget.transform.position : interactTargetPos;
+        Vector2 dir = (currentTargetPos - (Vector2)transform.position).normalized;
         dir = GetAvoidanceDirection(dir);
         rb.linearVelocity = dir * runSpeed;
 
@@ -446,7 +468,7 @@ public class CanadaGoose : MonoBehaviour, IInteractable
 
     void FleeBehavior()
     {
-        if (playerTarget == null)
+        if (interactTarget == null && interactTargetPos == Vector2.zero)
         {
             avoidRoad = true;
             avoidRoadTimer = 15f;
@@ -454,7 +476,8 @@ public class CanadaGoose : MonoBehaviour, IInteractable
             return;
         }
 
-        Vector2 dir = ((Vector2)transform.position - (Vector2)playerTarget.transform.position).normalized;
+        Vector2 currentTargetPos = interactTarget != null ? (Vector2)interactTarget.transform.position : interactTargetPos;
+        Vector2 dir = ((Vector2)transform.position - currentTargetPos).normalized;
         dir = GetAvoidanceDirection(dir);
         rb.linearVelocity = dir * runSpeed;
 
@@ -470,6 +493,9 @@ public class CanadaGoose : MonoBehaviour, IInteractable
     void ResetToWander()
     {
         currentState = GooseState.Wandering;
+        isInteractingWithPlayer = false;
+        interactTarget = null;
+        interactTargetPos = Vector2.zero;
         PickNewWanderTarget();
         if (sr != null) sr.color = originalColor;
         transform.localScale = originalScale;
@@ -506,6 +532,18 @@ public class CanadaGoose : MonoBehaviour, IInteractable
         }
     }
 
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.E))
+        {
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null && Vector2.Distance(transform.position, player.transform.position) <= 1.5f)
+            {
+                Interact(player);
+            }
+        }
+    }
+
     public string GetPromptText()
     {
         return "[E] 구스 건드리기";
@@ -513,9 +551,9 @@ public class CanadaGoose : MonoBehaviour, IInteractable
 
     public void Interact(GameObject player)
     {
-        if (currentState == GooseState.Attacking || currentState == GooseState.Fleeing || currentState == GooseState.ThreateningCar) return;
-
-        playerTarget = player;
+        // 최상위 인터럽트: 현재 상태 무시
+        interactTarget = player;
+        isInteractingWithPlayer = true;
         stateTimer = 4f;
 
         StopAllCoroutines();
