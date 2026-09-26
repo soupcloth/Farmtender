@@ -58,6 +58,8 @@ public static class TestSceneSetupTool
         CreateHUDCanvas();
         CreateCarSystem();
 
+        InjectWaypointsToPubManager();
+
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("테스트 씬 자동 세팅 완료! Play 버튼을 눌러 테스트하세요.");
     }
@@ -86,6 +88,8 @@ public static class TestSceneSetupTool
         CreateHUDCanvas();
         CreateCarSystem();
 
+        InjectWaypointsToPubManager();
+
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("테스트 오브젝트 생성 완료!");
     }
@@ -97,6 +101,38 @@ public static class TestSceneSetupTool
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("테스트 오브젝트 삭제 완료!");
     }
+
+    private static void InjectWaypointsToPubManager()
+    {
+        PubParkingManager pubManager = Object.FindAnyObjectByType<PubParkingManager>();
+        if (pubManager == null) return;
+
+        Transform[] FindWaypoints(string groupName)
+        {
+            GameObject group = GameObject.Find(groupName);
+            if (group == null)
+            {
+                Debug.LogWarning($"[TestSceneSetupTool] 씬에서 '{groupName}' 그룹을 찾지 못해 웨이포인트를 주입할 수 없습니다.");
+                return null;
+            }
+
+            int childCount = group.transform.childCount;
+            Transform[] wps = new Transform[childCount];
+            for (int i = 0; i < childCount; i++)
+            {
+                wps[i] = group.transform.GetChild(i);
+            }
+            return wps;
+        }
+
+        Transform[] leftWaypoints = FindWaypoints("EnterWaypoints_group_Left");
+        Transform[] rightWaypoints = FindWaypoints("EnterWaypoints_group_Right");
+        Transform[] northWaypoints = FindWaypoints("EnterWaypoints_group_North");
+
+        pubManager.SetEnterWaypoints(leftWaypoints, rightWaypoints, northWaypoints);
+        Debug.Log("PubParkingManager에 씬에 배치된 좌/우/북측 웨이포인트를 성공적으로 주입했습니다.");
+    }
+
     // ═══════════════════════════════════════════════════════════
     //  기존 오브젝트 클린업
     // ═══════════════════════════════════════════════════════════
