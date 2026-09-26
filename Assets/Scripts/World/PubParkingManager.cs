@@ -34,6 +34,8 @@ public class PubParkingManager : MonoBehaviour
     /// </summary>
     public Queue<Vector2> GetEnterPath(Vector2 carPosition, Vector2 carDirection, Transform targetSpot)
     {
+        Debug.Log($"[ParkingManager] 차 진입 요청 - 위치: {carPosition}, 전달된 방향벡터: {carDirection}");
+
         var path = new Queue<Vector2>();
 
         // 주행 방향으로 진입 차선 판별
@@ -41,16 +43,19 @@ public class PubParkingManager : MonoBehaviour
         if (carDirection.y < -0.5f)
         {
             // 북쪽에서 남쪽으로 가는 차 -> 직진/기타 진입
+            Debug.Log("=> 북쪽 진입(North) 궤적 할당됨");
             waypoints = enterWaypointsFromNorth;
         }
         else if (carDirection.x > 0.5f)
         {
             // 동쪽으로 가는 차 -> 우회전 진입
+            Debug.Log("=> 우회전(Right) 궤적 할당됨 (동쪽 이동)");
             waypoints = enterWaypointsRightTurn;
         }
         else
         {
             // 서쪽으로 가는 차 -> 좌회전 진입
+            Debug.Log("=> 좌회전(Left) 궤적 할당됨 (서쪽 이동)");
             waypoints = enterWaypointsLeftTurn;
         }
 

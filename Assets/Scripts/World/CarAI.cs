@@ -74,7 +74,7 @@ public class CarAI : MonoBehaviour
     private bool hasTriggeredBlinker = false;
 
     [Header("Honk Settings")]
-    public float honkWaitTime = 2.5f;       
+    public float honkWaitTime = 1.0f;       
     public float honkCooldown = 3.5f;       
     public float honkRadius = 3.5f;         
     public GameObject honkVisualPrefab;     
@@ -167,6 +167,7 @@ public class CarAI : MonoBehaviour
     {
         isWaitingAtIntersection = false;
         hasCrossed = true; 
+        hasClearedIntersection = true; // [Sequence Lock 해제]
         
         if (intent != TurnIntent.Straight)
         {
@@ -220,6 +221,30 @@ public class CarAI : MonoBehaviour
             StopBlinker();
             hasTriggeredBlinker = false;
         }
+        else if (newState == CarState.EnterPub || newState == CarState.ExitPub)
+        {
+            // 주차장 진출입 시 깜빡이 강제 종료 (예외 처리)
+            StopBlinker();
+            hasTriggeredBlinker = false;
+        }
+        else if (newState == CarState.Turn)
+        {
+            // 목표 지점(p2)을 향하는 벡터
+            Vector2 toTarget = (p2 - (Vector2)transform.position).normalized;
+            // 2D 외적(Cross Product)으로 좌우 회전 판별 (현재 전방 벡터 기준)
+            float crossProduct = currentDirection.x * toTarget.y - currentDirection.y * toTarget.x;
+            
+            if (crossProduct > 0.05f) 
+                StartBlinker(TurnIntent.TurnLeft);
+            else if (crossProduct < -0.05f) 
+                StartBlinker(TurnIntent.TurnRight);
+        }
+        else if (newState == CarState.Drive)
+        {
+            // 회전을 마치고 직진으로 복귀할 때 깜빡이 종료
+            StopBlinker();
+            hasTriggeredBlinker = false;
+        }
     }
 
     void FixedUpdate()
@@ -240,7 +265,7 @@ public class CarAI : MonoBehaviour
                 }
                 else if (spawnDirection.y < -0.5f) // North spawn -> heading South
                 {
-                    intent = TurnIntent.TurnRight; // Turns West onto westbound lane
+                    intent = TurnIntent.Straight; // 교차로 통과 후 펍에 직진 진입
                     isCustomerCar = true;
                 }
                 else if (spawnDirection.y > 0.5f) // South spawn -> heading North
@@ -548,28 +573,70 @@ public class CarAI : MonoBehaviour
         }
     }
 
+    // 북쪽 진입 차량의 교차로 통과 순서 보장을 위한 시퀀스 락
+    private bool hasClearedIntersection = false;
+
     private void CheckPubEntrance()
     {
         if (isCustomerCar && PubParkingManager.Instance != null && PubParkingManager.Instance.entranceNode != null)
         {
+            // 만약 차량이 북쪽에서 스폰되었는데 교차로를 아직 통과하지 않았다면 펍 진입 무조건 보류
+            if (spawnDirection.y < -0.5f && !hasClearedIntersection)
+            {
+                return;
+            }
+
+            // 스탑 사인(교차로) 관련 상태일 경우 펍 진입 보류 (우선순위 조정)
+            bool isWaitingAtStopSign = false;
+            
+            if (currentState == CarState.WaitIntersection || isWaitingAtIntersection)
+            {
+                isWaitingAtStopSign = true;
+            }
+            else if (!hasCrossed)
+            {
+                Vector2 toCenter = intersectionCenter - (Vector2)transform.position;
+                float forwardDistToCenter = Vector2.Dot(toCenter, currentDirection);
+                
+                if (forwardDistToCenter > 0f && forwardDistToCenter <= intersectionStopDistance + 1.25f + 3.0f)
+                {
+                    isWaitingAtStopSign = true;
+                }
+            }
+
+            if (isWaitingAtStopSign) return;
+
             float pubX = PubParkingManager.Instance.entranceNode.position.x;
+            float pubY = PubParkingManager.Instance.entranceNode.position.y;
 
             bool isWestboundHeadingToPub = currentDirection.x < -0.5f && transform.position.x > pubX - 0.5f;
             bool isEastboundHeadingToPub = currentDirection.x > 0.5f  && transform.position.x < pubX + 0.5f;
+            // 북쪽 차량은 스탑 사인 대기 후 펍 진입을 해야하므로, 이미 펍 Y좌표를 조금 지났더라도(pubY - 10.0f) 진입을 허용합니다.
+            bool isSouthboundHeadingToPub = currentDirection.y < -0.5f && transform.position.y > pubY - 10.0f;
 
-            if (isWestboundHeadingToPub || isEastboundHeadingToPub)
+            if (isWestboundHeadingToPub || isEastboundHeadingToPub || isSouthboundHeadingToPub)
             {
-                float distToEntrance = isWestboundHeadingToPub
-                    ? (transform.position.x - pubX)
-                    : (pubX - transform.position.x);
+                float distToEntrance;
+                if (isSouthboundHeadingToPub)
+                    distToEntrance = Mathf.Abs(transform.position.y - pubY);
+                else if (isWestboundHeadingToPub)
+                    distToEntrance = Mathf.Abs(transform.position.x - pubX);
+                else
+                    distToEntrance = Mathf.Abs(pubX - transform.position.x);
 
                 if (distToEntrance <= 3.0f && !hasTriggeredBlinker)
                 {
-                    StartBlinker(isWestboundHeadingToPub ? TurnIntent.TurnRight : TurnIntent.TurnLeft);
+                    TurnIntent intent = TurnIntent.Straight;
+                    if (isWestboundHeadingToPub) intent = TurnIntent.TurnRight;
+                    else if (isEastboundHeadingToPub) intent = TurnIntent.TurnLeft;
+                    
+                    StartBlinker(intent);
                     hasTriggeredBlinker = true;
                 }
 
-                if (distToEntrance <= pubEnterTriggerDistance)
+                float triggerThreshold = isSouthboundHeadingToPub ? pubEnterTriggerDistance + 5.0f : pubEnterTriggerDistance;
+
+                if (distToEntrance <= triggerThreshold)
                 {
                     if (isEastboundHeadingToPub && !IsPubEntranceClearToTurnLeft())
                     {
@@ -585,8 +652,8 @@ public class CarAI : MonoBehaviour
                         parkingSlotIndex  = idx;
                         currentTargetSpot = spot;
 
-                        // 차량 위치와 주행 방향을 넘겨 좌/우/북측 진입 웨이포인트 경로를 수신
-                        enterPath = PubParkingManager.Instance.GetEnterPath(transform.position, currentDirection, spot);
+                        // 차량 위치와 2D 기준 정확한 전방 방향(transform.up)을 넘겨 진입 궤적 수신
+                        enterPath = PubParkingManager.Instance.GetEnterPath(transform.position, transform.up, spot);
                         isEnterTweening = false;
                         enterTweenTimer  = 0f;
 

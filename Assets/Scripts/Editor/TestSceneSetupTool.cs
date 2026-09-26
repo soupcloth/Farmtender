@@ -129,6 +129,11 @@ public static class TestSceneSetupTool
         Transform[] rightWaypoints = FindWaypoints("EnterWaypoints_group_Right");
         Transform[] northWaypoints = FindWaypoints("EnterWaypoints_group_North");
 
+        if (northWaypoints == null)
+        {
+            Debug.LogError("[SetupTool] EnterWaypoints_group_North 폴더를 하이어라키에서 찾을 수 없습니다! 이름을 확인하세요.");
+        }
+
         pubManager.SetEnterWaypoints(leftWaypoints, rightWaypoints, northWaypoints);
         Debug.Log("PubParkingManager에 씬에 배치된 좌/우/북측 웨이포인트를 성공적으로 주입했습니다.");
     }
