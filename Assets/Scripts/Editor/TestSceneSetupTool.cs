@@ -2064,7 +2064,18 @@ public static class TestSceneSetupTool
         // 0. 현재 작업 중인 씬(농장 씬) 경로 저장
         string currentScenePath = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path;
         string currentSceneName = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name;
-        if (string.IsNullOrEmpty(currentScenePath))
+
+        // [Fix] 이 메뉴("Setup Main Menu Scene")를 MainMenuScene이 이미 열려있는
+        // 상태에서 다시 실행하면, "현재 활성 씬"이 MainMenuScene 자신이 되어버려서
+        // MainMenuController.gameSceneName에 "MainMenuScene"이 그대로 저장되는
+        // 문제가 있었음. 그 결과 "새 게임"을 눌러도 게임 씬이 아니라 메인메뉴
+        // 자기 자신을 다시 로드해서 눌러도 아무 반응이 없는 것처럼 보임
+        // (사용자 재현: "새게임 눌렀는데 안먹혀"). 현재 씬이 MainMenuScene 자신이면
+        // 무조건 기본 게임 씬(SampleScene)으로 대체한다.
+        bool isCurrentSceneMainMenuItself = currentSceneName == "MainMenuScene" ||
+            currentScenePath == "Assets/Scenes/MainMenuScene.unity";
+
+        if (string.IsNullOrEmpty(currentScenePath) || isCurrentSceneMainMenuItself)
         {
             currentScenePath = "Assets/Scenes/SampleScene.unity";
             currentSceneName = "SampleScene";
