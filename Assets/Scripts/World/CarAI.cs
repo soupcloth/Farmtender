@@ -1027,6 +1027,21 @@ public class CarAI : MonoBehaviour
                 // 동일하게 정지선/대기열 로직을 다시 타도록 한다.
                 hasCrossed = false;
 
+                // [Fix #3-2] hasCrossed만 리셋하니 이번엔 다른 버그가 드러남:
+                // 이 차가 나중에 실제 교차로에서 다시 대기하다 GiveRightOfWay()가
+                // 호출되면, intent/spawnDirection이 "펍에 들어가기 전" 상태(예:
+                // 남쪽에서 스폰해 좌회전했던 값)로 그대로 남아있어서, 그 옛
+                // spawnDirection을 기준으로 회전 커브(p0/p1/p2)를 계산해버림.
+                // 현재 위치·방향과 전혀 안 맞는 좌표가 나와 차가 잔디밭까지
+                // 날아가 버리는(U턴처럼 보이는) 문제로 이어짐(사용자 재현 확인).
+                // 출차 후에는 이 지점을 새로운 "직진 기준"으로 삼아, intent를
+                // Straight로 리셋하고 spawnDirection을 현재 진행 방향으로
+                // 갱신해서 GiveRightOfWay()가 항상 정상적인 직진 재개 분기만
+                // 타도록 한다(펍 출차 차량에 대해 실제 교차로에서의 추가 회전은
+                // 설계상 정의돼 있지 않으므로 직진이 안전한 기본값).
+                intent = TurnIntent.Straight;
+                spawnDirection = currentDirection;
+
                 pubPhase = 0;
                 ChangeState(CarState.Drive);
                 return;
