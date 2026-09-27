@@ -1013,12 +1013,19 @@ public class CarAI : MonoBehaviour
 
                 StopBlinker();
                 hasTriggeredBlinker = false;
-                // [Fix #3] 여기서 hasCrossed = true를 강제로 세팅하면, 펍에서 좌회전으로
-                // 나와 교차로 방향(동쪽)으로 합류하는 차량이 이후 실제 교차로에
-                // 진입해도 UpdateDrive()의 "!hasCrossed" 조건이 막혀서 정지선 대기/
-                // IntersectionManager 등록을 영원히 건너뛰게 됨(신호 무시 버그).
-                // hasCrossed는 기본값 false를 유지시켜, 이 차량도 다른 차와 동일하게
-                // 교차로에 접근하면 정상적으로 대기열에 등록되도록 함.
+
+                // [Fix #3 재수정] hasCrossed는 GiveRightOfWay()에서 한 번 true가 되면
+                // 다시는 false로 돌아오지 않는 필드다. 그런데 펍에 들어가는 손님 차는
+                // CheckPubEntrance()가 "실제 교차로를 먼저 통과해야만" 입차를 허용하므로,
+                // 펍에 들어가기 전 이미 GiveRightOfWay()를 거쳐 hasCrossed = true가
+                // 찍혀 있는 상태다. 이전 수정(주차 후 출차 시 true를 "다시" 강제하던
+                // 코드 제거)만으로는 이 기존 true 값이 그대로 남아있어서, 출차 후
+                // 본선에 합류한 뒤에도 실제 교차로에 재접근할 때 정지선을 계속
+                // 무시하는 문제가 그대로 남아 있었음(사용자 재현 확인).
+                // 본선 합류가 끝나는 이 시점에 hasCrossed를 명시적으로 false로
+                // 리셋해서, 이 차량이 앞으로 마주칠 교차로에 대해서는 다른 차와
+                // 동일하게 정지선/대기열 로직을 다시 타도록 한다.
+                hasCrossed = false;
 
                 pubPhase = 0;
                 ChangeState(CarState.Drive);
