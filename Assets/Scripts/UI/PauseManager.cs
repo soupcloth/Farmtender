@@ -2,6 +2,7 @@ using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
 using System.Collections.Generic;
+using UnityEngine.SceneManagement;
 
 public class PauseManager : MonoBehaviour
 {
@@ -75,6 +76,14 @@ public class PauseManager : MonoBehaviour
 
     private void Update()
     {
+        // [Fix - 메인메뉴 나가기 대응] PauseManager는 DontDestroyOnLoad라서 "메인메뉴로
+        // 나가기"로 MainMenuScene에 진입해도 계속 살아남아 매 프레임 이 Update()가
+        // 실행된다. pausePanel 등 UI 참조는 SampleScene과 함께 파괴돼 null이라 대부분
+        // 안전하게 무시되지만, PauseGame()은 참조와 무관하게 Time.timeScale = 0f를
+        // 그대로 실행하므로, 메인메뉴에서 ESC를 누르면 메뉴 화면인데 시간이 멈춰버리는
+        // 문제가 생김. 메인메뉴 씬에서는 이 Update()를 완전히 건너뛰도록 가드 추가.
+        if (SceneManager.GetActiveScene().name == "MainMenuScene") return;
+
         // 임시 로드 단축키 (나중에 타이틀 화면으로 이관)
         if (Input.GetKeyDown(KeyCode.F9))
         {
@@ -194,13 +203,13 @@ public class PauseManager : MonoBehaviour
 
         if (currentExitTarget == ExitTarget.MainMenu)
         {
-            Debug.Log("메인 메뉴로 이동합니다. (현재는 씬이 없어 에디터 플레이 모드를 종료합니다)");
-            #if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-            #else
-            // 실제 게임에서는 UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu"); 등을 사용하세요.
-            Application.Quit();
-            #endif
+            // [Fix] 이전에는 "메인메뉴로 나가기"를 눌러도 실제로 메인메뉴 씬으로
+            // 가지 않고, 에디터에서는 그냥 플레이 모드를 끄고 빌드에서는 게임을
+            // 종료해버렸음(메인메뉴 씬이 아직 없던 시절의 임시 코드). 이제
+            // MainMenuScene이 실제로 존재하고 Build Settings에도 등록되어 있으므로
+            // 에디터/빌드 모두 동일하게 그 씬으로 전환한다.
+            Debug.Log("메인 메뉴로 이동합니다.");
+            SceneManager.LoadScene("MainMenuScene");
         }
         else if (currentExitTarget == ExitTarget.QuitGame)
         {

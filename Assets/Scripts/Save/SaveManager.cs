@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.IO;
 using System.Collections.Generic;
+using UnityEngine.SceneManagement;
 
 public class SaveManager : MonoBehaviour
 {
@@ -22,13 +23,44 @@ public class SaveManager : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        // [Fix #1] "이어하기" 버튼을 누르면 MainMenuController가 PlayerPrefs["IsNewGame"]=0을
+        // 저장하고 게임 씬을 로드하지만, 그 값을 읽어서 실제로 LoadGame()을 호출하는 코드가
+        // 어디에도 없었음(기존에는 F9를 눌러야만 로드됨).
+        //
+        // [Fix - 메인메뉴 나가기 대응] 처음엔 이 처리를 Start()에서 한 번만 했는데,
+        // SaveManager는 DontDestroyOnLoad라서 Start()는 오브젝트 생애주기 동안 딱 한 번만
+        // 실행된다. "메인메뉴로 나가기"가 실제 씬 전환으로 구현된 지금은, 메인메뉴 →
+        // 이어하기 → 게임씬 → 메인메뉴로 나가기 → 다시 이어하기 처럼 같은 플레이 세션
+        // 안에서 게임 씬에 여러 번 재진입할 수 있는데, Start()는 그 두 번째부터는 전혀
+        // 호출되지 않아 "이어하기"가 먹통이 됨. 게임 씬이 로드될 때마다(재진입 포함)
+        // 검사하도록 SceneManager.sceneLoaded 이벤트로 옮긴다.
+        SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    // [Fix #1] "이어하기" 버튼을 누르면 MainMenuController가 PlayerPrefs["IsNewGame"]=0을
-    // 저장하고 게임 씬을 로드하지만, 그 값을 읽어서 실제로 LoadGame()을 호출하는 코드가
-    // 어디에도 없었음(기존에는 F9를 눌러야만 로드됨). 게임 씬이 로드된 뒤 모든 매니저의
-    // Awake()가 끝난 시점(Start)에 플래그를 확인해 이어하기일 때만 자동으로 불러온다.
+    private void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        // 메인메뉴 씬 자체로 돌아온 것은 "게임 씬 진입"이 아니므로 무시.
+        if (scene.name == "MainMenuScene") return;
+        CheckAndAutoLoad();
+    }
+
+    // 에디터에서 MainMenuScene을 거치지 않고 게임 씬을 바로 Play하는 경우, Unity의
+    // SceneManager.sceneLoaded가 "맨 처음 활성화된 씬"에 대해서는 호출되지 않는
+    // 경우가 있어(진입 시점이 SceneManager 이벤트 파이프라인이 준비되기 전일 수 있음)
+    // Start()에서도 한 번 더 검사한다. LoadGame()은 몇 번 호출돼도 같은 결과를
+    // 내는(idempotent) 안전한 동작이라 sceneLoaded와 겹쳐 두 번 불려도 문제없다.
     private void Start()
+    {
+        CheckAndAutoLoad();
+    }
+
+    private void CheckAndAutoLoad()
     {
         bool isNewGame = PlayerPrefs.GetInt("IsNewGame", 1) == 1;
         if (!isNewGame)

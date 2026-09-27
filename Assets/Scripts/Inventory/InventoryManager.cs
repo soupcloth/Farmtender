@@ -66,6 +66,27 @@ public class InventoryManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// [Fix - 메인메뉴 나가기 대응] InventoryManager는 DontDestroyOnLoad 싱글턴이라
+    /// "메인메뉴로 나가기" 후 "새 게임"을 다시 눌러도 이전 플레이의 아이템이 그대로
+    /// 남아있었다(오브젝트가 파괴되지 않아 Awake()가 다시 실행되지 않으므로). 진짜
+    /// 새 게임을 시작할 때 MainMenuController가 이 메서드를 호출해 인벤토리/퀵바를
+    /// 완전히 비운다.
+    /// </summary>
+    public void ResetInventory()
+    {
+        for (int i = 0; i < MaxSlots; i++)
+        {
+            slots[i].Clear();
+        }
+        for (int i = 0; i < QuickBarSlots; i++)
+        {
+            quickbarItems[i] = null;
+        }
+        SelectedSlotIndex = 0;
+        NotifyInventoryChanged();
+    }
+
     private void Update()
     {
         if (Time.timeScale == 0f) return;
