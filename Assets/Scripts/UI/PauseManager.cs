@@ -35,29 +35,27 @@ public class PauseManager : MonoBehaviour
             return;
         }
         Instance = this;
-        // [재수정] 원래 DontDestroyOnLoad였는데, 이게 진짜 원인이 된 버그가 있었음:
-        // "메인메뉴로 나가기 → 이어하기"로 게임 씬을 다시 로드하면 이 오브젝트는
-        // 살아남지만 pausePanel/settingsPanel/confirmPopupPanel 등 직렬화된 참조는
-        // 첫 번째(이미 파괴된) 씬의 UI를 가리키게 됨. 그 상태에서 ESC를 누르면
-        // PauseGame()이 Time.timeScale = 0f는 실행하는데 pausePanel이 죽은 참조라
-        // 패널이 안 보이고, 다음 ESC에서도 "pausePanel.activeSelf" 판정이 죽은
-        // 참조 때문에 항상 실패해 ResumeGame()이 절대 호출되지 않아 게임이 시간
-        // 0으로 멈춘 채 풀리지 않는 문제가 있었음(사용자 재현: "새게임→이어하기
-        // 후 ESC 누르면 게임이 멈춘다"). PauseManager는 메인메뉴 씬에서는 아예
-        // 쓰이지도 않으므로(설정/일시정지 UI는 게임 씬 전용), 씬이 바뀔 때마다
-        // 파괴되고 그 씬의 UI에 새로 연결된 인스턴스가 새로 생기도록 그냥 일반
-        // 씬 오브젝트로 되돌린다. (이전에 넣었던 "메인메뉴 씬이면 Update 스킵"
-        // 가드도 더 이상 필요 없어져서 같이 제거함.)
-
-        // [임시 진단용 로그] ESC 먹통 버그가 New Game/Continue 양쪽 다 재발한다는
-        // 보고가 있어, 다음 재현 시 정확히 어느 시점까지 실행됐는지 콘솔에서 바로
-        // 보이도록 [DIAG] 태그를 붙인 로그를 추가함. 원인 확정되면 제거할 것.
-        Debug.Log($"[DIAG] PauseManager.Awake() - Instance 할당 완료 (GameObject: {gameObject.name}, InstanceID: {GetInstanceID()})");
+        // [Fix] PauseManager는 DontDestroyOnLoad가 아니어야 한다 — 씬마다 다른
+        // pausePanel/settingsPanel/confirmPopupPanel UI를 참조하는 씬 전용
+        // 오브젝트이기 때문. 원래는 스크립트 자체에서 DontDestroyOnLoad를
+        // 호출했었는데 그것만 뺀다고 끝나는 문제가 아니었음: 씬 생성 도구
+        // (TestSceneSetupTool)가 PauseManager를 "GameManagers"라는, 진짜로
+        // DontDestroyOnLoad가 필요한 다른 매니저들(InventoryManager 등)과 같은
+        // 오브젝트에 붙이고 있어서, 그 매니저들이 오브젝트 전체를 살려버림.
+        // 그 결과 씬을 다시 로드하면 새 PauseManager.Awake()가 "Instance != null"
+        // (1차 세션 것이 아직 살아있음)을 보고 Instance를 갱신하지도 못한 채
+        // Destroy(gameObject); return;으로 빠져, Instance가 영원히 pausePanel이
+        // 이미 파괴된 낡은 인스턴스를 가리키게 됨 — ESC를 누르면 Time.timeScale=0f는
+        // 그대로 실행되지만 pausePanel은 null 체크에 걸려 조용히 무시되어(에러도
+        // 안 남음) 일시정지 메뉴가 전혀 안 뜨고 풀리지도 않는 문제로 이어짐
+        // (사용자 재현: 새게임/이어하기 양쪽 다 ESC 누르면 화면이 멈추고 키도
+        // 안 먹힘). 진짜 수정은 TestSceneSetupTool.SetupPauseMenu()에서
+        // PauseManager를 별도의 독립 오브젝트로 분리한 것 — 이 스크립트에서
+        // DontDestroyOnLoad를 안 부르는 것은 그 분리가 전제되어야 의미가 있음.
     }
 
     private void OnDestroy()
     {
-        Debug.Log($"[DIAG] PauseManager.OnDestroy() 호출됨 (InstanceID: {GetInstanceID()}, Instance==this: {Instance == this})");
         if (Instance == this)
         {
             Instance = null;
@@ -113,9 +111,6 @@ public class PauseManager : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            // [임시 진단용 로그]
-            Debug.Log($"[DIAG] ESC 입력 감지 (InstanceID: {GetInstanceID()}, pausePanel null: {pausePanel == null}, pausePanel.activeSelf: {pausePanel != null && pausePanel.activeSelf})");
-
             // [Fix #6] 예전에는 여기서 단순히 return만 해서 FullInventoryUI 자신의
             // Escape 처리에 맡겼는데, 두 스크립트의 Update() 실행 순서가 정해져 있지
             // 않아 "인벤토리 닫자마자 일시정지 메뉴도 열림" 같은 순서 의존 버그가
@@ -123,54 +118,43 @@ public class PauseManager : MonoBehaviour
             // 직접 SetOpen(false)으로 닫고 그 프레임에는 일시정지 메뉴를 열지 않음.
             if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
             {
-                Debug.Log("[DIAG] 인벤토리가 열려있어서 SetOpen(false)만 하고 리턴");
                 FullInventoryUI.Instance.SetOpen(false);
                 return;
             }
 
             if (confirmPopupPanel != null && confirmPopupPanel.activeSelf)
             {
-                Debug.Log("[DIAG] confirmPopupPanel 활성 상태 -> CancelConfirm()");
                 CancelConfirm();
             }
             else if (settingsPanel != null && settingsPanel.activeSelf)
             {
-                Debug.Log("[DIAG] settingsPanel 활성 상태 -> CloseSettings()");
                 CloseSettings();
             }
             else if (pausePanel != null && pausePanel.activeSelf)
             {
-                Debug.Log("[DIAG] pausePanel 활성 상태 -> ResumeGame() 호출 직전");
                 ResumeGame();
-                Debug.Log("[DIAG] ResumeGame() 호출 직후");
             }
             else
             {
-                Debug.Log("[DIAG] 아무 패널도 안 열려있음 -> PauseGame() 호출 직전");
                 PauseGame();
-                Debug.Log("[DIAG] PauseGame() 호출 직후");
             }
         }
     }
 
     public void PauseGame()
     {
-        Debug.Log($"[DIAG] PauseGame() 진입 (Time.timeScale 변경 전: {Time.timeScale})");
         Time.timeScale = 0f;
         if (pausePanel != null) pausePanel.SetActive(true);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (confirmPopupPanel != null) confirmPopupPanel.SetActive(false);
-        Debug.Log("[DIAG] PauseGame() 완료");
     }
 
     public void ResumeGame()
     {
-        Debug.Log($"[DIAG] ResumeGame() 진입 (Time.timeScale 변경 전: {Time.timeScale})");
         Time.timeScale = 1f;
         if (pausePanel != null) pausePanel.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (confirmPopupPanel != null) confirmPopupPanel.SetActive(false);
-        Debug.Log("[DIAG] ResumeGame() 완료");
     }
 
     public void OpenSettings()

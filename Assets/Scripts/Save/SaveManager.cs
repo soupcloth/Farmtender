@@ -45,7 +45,6 @@ public class SaveManager : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        Debug.Log($"[DIAG] SaveManager.OnSceneLoaded: {scene.name} (mode: {mode})");
         // 메인메뉴 씬 자체로 돌아온 것은 "게임 씬 진입"이 아니므로 무시.
         if (scene.name == "MainMenuScene") return;
         CheckAndAutoLoad();
@@ -64,12 +63,9 @@ public class SaveManager : MonoBehaviour
     private void CheckAndAutoLoad()
     {
         bool isNewGame = PlayerPrefs.GetInt("IsNewGame", 1) == 1;
-        Debug.Log($"[DIAG] CheckAndAutoLoad: isNewGame={isNewGame}");
         if (!isNewGame)
         {
-            Debug.Log("[DIAG] LoadGame() 호출 직전");
             LoadGame();
-            Debug.Log("[DIAG] LoadGame() 호출 직후 (정상 반환됨)");
 
             // [Fix] PlayerPrefs는 유니티 에디터를 완전히 재시작해도, 심지어 씬을
             // "Setup Test Scene" 도구로 통째로 재생성해도 그대로 남아있는 값이다.
@@ -187,7 +183,6 @@ public class SaveManager : MonoBehaviour
 
     public void LoadGame()
     {
-        Debug.Log("[DIAG] LoadGame() 진입");
         if (!File.Exists(SavePath))
         {
             Debug.LogWarning("LoadGame: 저장된 파일이 없습니다.");
@@ -201,8 +196,6 @@ public class SaveManager : MonoBehaviour
             Debug.LogError("LoadGame: 데이터 파싱 실패");
             return;
         }
-        Debug.Log($"[DIAG] LoadGame() JSON 파싱 완료. inventoryData={data.inventoryData?.Count}, fieldData={data.fieldData?.Count}, tilledDirtData={data.tilledDirtData?.Count}");
-
         // 1. 플레이어 위치 적용
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         if (player == null)
@@ -273,7 +266,6 @@ public class SaveManager : MonoBehaviour
         }
 
         // 4. 경작된 땅 복구
-        Debug.Log("[DIAG] 4. 경작된 땅 복구 시작");
         if (FarmingManager.Instance != null && data.tilledDirtData != null)
         {
             List<Vector3Int> tilledPos = new List<Vector3Int>();
@@ -283,14 +275,11 @@ public class SaveManager : MonoBehaviour
             }
             FarmingManager.Instance.RestoreTilledDirt(tilledPos);
         }
-        Debug.Log("[DIAG] 4. 경작된 땅 복구 완료");
 
         // 5. 밭(작물) 적용
-        Debug.Log($"[DIAG] 5. 작물 적용 시작 (FarmingManager.Instance null: {FarmingManager.Instance == null})");
         if (data.fieldData != null && FarmingManager.Instance != null)
         {
             FarmingManager.Instance.ClearAllCrops();
-            Debug.Log("[DIAG] ClearAllCrops() 완료, foreach 시작");
 
             foreach (var savedCrop in data.fieldData)
             {
@@ -322,7 +311,6 @@ public class SaveManager : MonoBehaviour
             }
         }
 
-        Debug.Log("[DIAG] 5. 작물 적용 완료");
         Debug.Log("불러오기 완료");
     }
 }
