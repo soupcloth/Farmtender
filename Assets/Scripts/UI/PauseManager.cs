@@ -35,7 +35,27 @@ public class PauseManager : MonoBehaviour
             return;
         }
         Instance = this;
-        DontDestroyOnLoad(gameObject);
+        // [재수정] 원래 DontDestroyOnLoad였는데, 이게 진짜 원인이 된 버그가 있었음:
+        // "메인메뉴로 나가기 → 이어하기"로 게임 씬을 다시 로드하면 이 오브젝트는
+        // 살아남지만 pausePanel/settingsPanel/confirmPopupPanel 등 직렬화된 참조는
+        // 첫 번째(이미 파괴된) 씬의 UI를 가리키게 됨. 그 상태에서 ESC를 누르면
+        // PauseGame()이 Time.timeScale = 0f는 실행하는데 pausePanel이 죽은 참조라
+        // 패널이 안 보이고, 다음 ESC에서도 "pausePanel.activeSelf" 판정이 죽은
+        // 참조 때문에 항상 실패해 ResumeGame()이 절대 호출되지 않아 게임이 시간
+        // 0으로 멈춘 채 풀리지 않는 문제가 있었음(사용자 재현: "새게임→이어하기
+        // 후 ESC 누르면 게임이 멈춘다"). PauseManager는 메인메뉴 씬에서는 아예
+        // 쓰이지도 않으므로(설정/일시정지 UI는 게임 씬 전용), 씬이 바뀔 때마다
+        // 파괴되고 그 씬의 UI에 새로 연결된 인스턴스가 새로 생기도록 그냥 일반
+        // 씬 오브젝트로 되돌린다. (이전에 넣었던 "메인메뉴 씬이면 Update 스킵"
+        // 가드도 더 이상 필요 없어져서 같이 제거함.)
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
     }
 
     private void Start()
@@ -76,14 +96,6 @@ public class PauseManager : MonoBehaviour
 
     private void Update()
     {
-        // [Fix - 메인메뉴 나가기 대응] PauseManager는 DontDestroyOnLoad라서 "메인메뉴로
-        // 나가기"로 MainMenuScene에 진입해도 계속 살아남아 매 프레임 이 Update()가
-        // 실행된다. pausePanel 등 UI 참조는 SampleScene과 함께 파괴돼 null이라 대부분
-        // 안전하게 무시되지만, PauseGame()은 참조와 무관하게 Time.timeScale = 0f를
-        // 그대로 실행하므로, 메인메뉴에서 ESC를 누르면 메뉴 화면인데 시간이 멈춰버리는
-        // 문제가 생김. 메인메뉴 씬에서는 이 Update()를 완전히 건너뛰도록 가드 추가.
-        if (SceneManager.GetActiveScene().name == "MainMenuScene") return;
-
         // 임시 로드 단축키 (나중에 타이틀 화면으로 이관)
         if (Input.GetKeyDown(KeyCode.F9))
         {
