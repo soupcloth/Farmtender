@@ -48,10 +48,16 @@ public class PauseManager : MonoBehaviour
         // 파괴되고 그 씬의 UI에 새로 연결된 인스턴스가 새로 생기도록 그냥 일반
         // 씬 오브젝트로 되돌린다. (이전에 넣었던 "메인메뉴 씬이면 Update 스킵"
         // 가드도 더 이상 필요 없어져서 같이 제거함.)
+
+        // [임시 진단용 로그] ESC 먹통 버그가 New Game/Continue 양쪽 다 재발한다는
+        // 보고가 있어, 다음 재현 시 정확히 어느 시점까지 실행됐는지 콘솔에서 바로
+        // 보이도록 [DIAG] 태그를 붙인 로그를 추가함. 원인 확정되면 제거할 것.
+        Debug.Log($"[DIAG] PauseManager.Awake() - Instance 할당 완료 (GameObject: {gameObject.name}, InstanceID: {GetInstanceID()})");
     }
 
     private void OnDestroy()
     {
+        Debug.Log($"[DIAG] PauseManager.OnDestroy() 호출됨 (InstanceID: {GetInstanceID()}, Instance==this: {Instance == this})");
         if (Instance == this)
         {
             Instance = null;
@@ -107,6 +113,9 @@ public class PauseManager : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            // [임시 진단용 로그]
+            Debug.Log($"[DIAG] ESC 입력 감지 (InstanceID: {GetInstanceID()}, pausePanel null: {pausePanel == null}, pausePanel.activeSelf: {pausePanel != null && pausePanel.activeSelf})");
+
             // [Fix #6] 예전에는 여기서 단순히 return만 해서 FullInventoryUI 자신의
             // Escape 처리에 맡겼는데, 두 스크립트의 Update() 실행 순서가 정해져 있지
             // 않아 "인벤토리 닫자마자 일시정지 메뉴도 열림" 같은 순서 의존 버그가
@@ -114,43 +123,54 @@ public class PauseManager : MonoBehaviour
             // 직접 SetOpen(false)으로 닫고 그 프레임에는 일시정지 메뉴를 열지 않음.
             if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
             {
+                Debug.Log("[DIAG] 인벤토리가 열려있어서 SetOpen(false)만 하고 리턴");
                 FullInventoryUI.Instance.SetOpen(false);
                 return;
             }
 
             if (confirmPopupPanel != null && confirmPopupPanel.activeSelf)
             {
+                Debug.Log("[DIAG] confirmPopupPanel 활성 상태 -> CancelConfirm()");
                 CancelConfirm();
             }
             else if (settingsPanel != null && settingsPanel.activeSelf)
             {
+                Debug.Log("[DIAG] settingsPanel 활성 상태 -> CloseSettings()");
                 CloseSettings();
             }
             else if (pausePanel != null && pausePanel.activeSelf)
             {
+                Debug.Log("[DIAG] pausePanel 활성 상태 -> ResumeGame() 호출 직전");
                 ResumeGame();
+                Debug.Log("[DIAG] ResumeGame() 호출 직후");
             }
             else
             {
+                Debug.Log("[DIAG] 아무 패널도 안 열려있음 -> PauseGame() 호출 직전");
                 PauseGame();
+                Debug.Log("[DIAG] PauseGame() 호출 직후");
             }
         }
     }
 
     public void PauseGame()
     {
+        Debug.Log($"[DIAG] PauseGame() 진입 (Time.timeScale 변경 전: {Time.timeScale})");
         Time.timeScale = 0f;
         if (pausePanel != null) pausePanel.SetActive(true);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (confirmPopupPanel != null) confirmPopupPanel.SetActive(false);
+        Debug.Log("[DIAG] PauseGame() 완료");
     }
 
     public void ResumeGame()
     {
+        Debug.Log($"[DIAG] ResumeGame() 진입 (Time.timeScale 변경 전: {Time.timeScale})");
         Time.timeScale = 1f;
         if (pausePanel != null) pausePanel.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (confirmPopupPanel != null) confirmPopupPanel.SetActive(false);
+        Debug.Log("[DIAG] ResumeGame() 완료");
     }
 
     public void OpenSettings()
