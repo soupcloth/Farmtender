@@ -6,7 +6,12 @@ public class SaveManager : MonoBehaviour
 {
     public static SaveManager Instance { get; private set; }
 
-    private string SavePath => Application.persistentDataPath + "/SaveData.json";
+    // [Fix #1] MainMenuController가 저장 파일 존재 여부를 확인할 때도 같은 경로를 쓰도록
+    // static 프로퍼티로 노출 (기존에는 MainMenuController가 "GameData.json"이라는
+    // 다른 파일명을 하드코딩해서 실제 저장 파일(SaveData.json)과 어긋나 있었음).
+    public static string SaveFilePath => Application.persistentDataPath + "/SaveData.json";
+
+    private string SavePath => SaveFilePath;
 
     private void Awake()
     {
@@ -17,6 +22,19 @@ public class SaveManager : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+    }
+
+    // [Fix #1] "이어하기" 버튼을 누르면 MainMenuController가 PlayerPrefs["IsNewGame"]=0을
+    // 저장하고 게임 씬을 로드하지만, 그 값을 읽어서 실제로 LoadGame()을 호출하는 코드가
+    // 어디에도 없었음(기존에는 F9를 눌러야만 로드됨). 게임 씬이 로드된 뒤 모든 매니저의
+    // Awake()가 끝난 시점(Start)에 플래그를 확인해 이어하기일 때만 자동으로 불러온다.
+    private void Start()
+    {
+        bool isNewGame = PlayerPrefs.GetInt("IsNewGame", 1) == 1;
+        if (!isNewGame)
+        {
+            LoadGame();
+        }
     }
 
     public void SaveGame()
@@ -236,17 +254,16 @@ public class SaveManager : MonoBehaviour
                     }
                     
                     // 작물 심기
-                    FarmingManager.Instance.PlantSeed(cellPos, seedItem);
-                    
-                    // 방금 생성된 CropNode 찾기 (위치로 매칭)
-                    CropNode[] newNodes = FindObjectsByType<CropNode>(FindObjectsInactive.Include);
-                    foreach (var node in newNodes)
+                    // [Fix #5] 이전에는 PlantSeed()가 아무것도 반환하지 않아서 방금 생성한
+                    // 노드를 다시 FindObjectsByType<CropNode>()로 셀 좌표 매칭해 찾아야
+                    // 했음. ClearAllCrops()의 Destroy()는 이번 프레임이 끝나야 실제로
+                    // 적용되므로, 같은 프레임에 검색하면 파괴 예정인 "옛" 노드가 같은
+                    // 셀 좌표로 먼저 걸려 RestoreState()가 잘못된 노드에 적용될 수 있었음.
+                    // PlantSeed()가 직접 반환하는 새 노드를 바로 사용하도록 수정.
+                    CropNode plantedNode = FarmingManager.Instance.PlantSeed(cellPos, seedItem);
+                    if (plantedNode != null)
                     {
-                        if (node.CellPosition == cellPos)
-                        {
-                            node.RestoreState(savedCrop.remainingHours);
-                            break;
-                        }
+                        plantedNode.RestoreState(savedCrop.remainingHours);
                     }
                 }
             }

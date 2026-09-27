@@ -74,7 +74,15 @@ public class FarmingManager : MonoBehaviour
     /// <summary>
     /// 특정 셀 좌표에 씨앗을 심습니다.
     /// </summary>
-    public void PlantSeed(Vector3Int cellPos, ItemData seedData)
+    /// <returns>
+    /// [Fix #5] 새로 생성된 CropNode를 반환하도록 변경. 기존에는 반환값이 없어서
+    /// SaveManager.LoadGame()이 "방금 생성된 노드"를 다시 FindObjectsByType으로 찾아야
+    /// 했는데, ClearAllCrops()의 Destroy()는 프레임이 끝날 때까지 실제로 사라지지
+    /// 않으므로 그 검색에서 파괴 예정인 옛 CropNode가 같은 셀 좌표로 먼저 잡혀
+    /// RestoreState()가 잘못된(곧 사라질) 노드에 적용될 위험이 있었음. 생성한
+    /// 노드를 직접 반환해 호출자가 검색 없이 바로 쓰도록 함.
+    /// </returns>
+    public CropNode PlantSeed(Vector3Int cellPos, ItemData seedData)
     {
         if (IsTilled(cellPos) && !HasCrop(cellPos))
         {
@@ -97,7 +105,11 @@ public class FarmingManager : MonoBehaviour
 
             plantedCrops.Add(cellPos, cropObj);
             Debug.Log($"씨앗 심기 완료: {cellPos}");
+
+            return cropNode;
         }
+
+        return null;
     }
 
     /// <summary>

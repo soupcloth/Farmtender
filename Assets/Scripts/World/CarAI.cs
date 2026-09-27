@@ -112,10 +112,15 @@ public class CarAI : MonoBehaviour
         audioSource.volume = 1.0f;
         audioSource.mute = false;
 
-        Sprite circleSprite = CreateCircleSprite();
+        // [Fix #7] 기존에는 차량 한 대가 생성될 때마다 CreateCircleSprite()가 새
+        // Texture2D를 만들었고, 차가 파괴돼도 그 텍스처는 해제되지 않아 차량이
+        // 스폰/소멸을 반복할수록 메모리가 계속 누적됐음(메모리 누수). 모든 차량이
+        // 어차피 똑같은 원형 스프라이트를 쓰므로, 게임 전체에서 딱 한 번만 생성해
+        // 공유하는 static 캐시로 변경.
+        Sprite circleSprite = GetSharedBlinkerSprite();
         blinkerLeftObj = CreateBlinker("Blinker_Left", circleSprite, new Vector3(-0.5f, 0.8f, 0f));
         blinkerRightObj = CreateBlinker("Blinker_Right", circleSprite, new Vector3(0.5f, 0.8f, 0f));
-        
+
         leftBlinker = blinkerLeftObj.GetComponent<SpriteRenderer>();
         rightBlinker = blinkerRightObj.GetComponent<SpriteRenderer>();
     }
@@ -125,7 +130,19 @@ public class CarAI : MonoBehaviour
         StartCoroutine(RadarTickRoutine());
     }
 
-    private Sprite CreateCircleSprite()
+    // [Fix #7] 모든 CarAI 인스턴스가 공유하는 깜빡이 스프라이트 캐시.
+    private static Sprite s_sharedBlinkerSprite;
+
+    private static Sprite GetSharedBlinkerSprite()
+    {
+        if (s_sharedBlinkerSprite == null)
+        {
+            s_sharedBlinkerSprite = CreateCircleSprite();
+        }
+        return s_sharedBlinkerSprite;
+    }
+
+    private static Sprite CreateCircleSprite()
     {
         int size = 32;
         Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -822,6 +839,12 @@ public class CarAI : MonoBehaviour
         parkedTimer -= Time.fixedDeltaTime;
         if (parkedTimer <= 0f)
         {
+            if (PubParkingManager.Instance == null)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
             PubParkingManager.Instance.ReleaseSlot(parkingSlotIndex);
 
             if (PubParkingManager.Instance.exitNode != null)
@@ -865,6 +888,13 @@ public class CarAI : MonoBehaviour
                 if (pubBezierLen < 0.1f) pubBezierLen = 0.1f;
                 pubBezierT = 0f;
                 pubPhase = 1; // Phase 1 = 내부 직진 (ExitPub에서 pubPhase 1=직진, 2=베지어)
+
+                // [Fix #4] isCustomerCar가 true로 남아있으면 UpdateDrive()에서 매 프레임
+                // 호출되는 CheckPubEntrance()가 이 차량을 여전히 "손님 차"로 취급해서,
+                // 출차 직후 도로에 합류한 차가 다시 같은 펍 입구 판정에 걸려 재입차하는
+                // 루프가 생길 수 있었음. 출차를 시작하는 시점에 손님 플래그를 꺼서
+                // 다시는 CheckPubEntrance 로직을 타지 않도록 함.
+                isCustomerCar = false;
 
                 hasTriggeredBlinker = false;
                 ChangeState(CarState.ExitPub);
@@ -983,7 +1013,12 @@ public class CarAI : MonoBehaviour
 
                 StopBlinker();
                 hasTriggeredBlinker = false;
-                hasCrossed = true;
+                // [Fix #3] 여기서 hasCrossed = true를 강제로 세팅하면, 펍에서 좌회전으로
+                // 나와 교차로 방향(동쪽)으로 합류하는 차량이 이후 실제 교차로에
+                // 진입해도 UpdateDrive()의 "!hasCrossed" 조건이 막혀서 정지선 대기/
+                // IntersectionManager 등록을 영원히 건너뛰게 됨(신호 무시 버그).
+                // hasCrossed는 기본값 false를 유지시켜, 이 차량도 다른 차와 동일하게
+                // 교차로에 접근하면 정상적으로 대기열에 등록되도록 함.
 
                 pubPhase = 0;
                 ChangeState(CarState.Drive);

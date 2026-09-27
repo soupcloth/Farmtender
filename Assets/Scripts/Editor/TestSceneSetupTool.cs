@@ -1131,8 +1131,15 @@ public static class TestSceneSetupTool
         addLine("우클릭 / Space : 괭이질 (땅 갈기)", "guide_hoe",              26, false);
         addLine("1 ~ 0 (1~10) : 퀵슬롯 직접 지정", "guide_quickslot_num",    26, false);
         addLine("마우스 스크롤 : 퀵슬롯 선택",   "guide_quickslot_scroll", 26, false);
-        addLine("좌클릭 / E : 상호작용 (문 열기/심기/수확)", "guide_interact",         26, false);
-        addLine("I / Tab : 인벤토리",            "guide_inventory",        26, false);
+        // [Fix #8] 실제 조작(F=심기, Tab 미매핑)에 맞춰 안내 패널 문구도 갱신.
+        // LocalizationManager의 guide_interact/guide_inventory 수정과 guide_plant
+        // 신설과 짝을 맞춘 것 - 여기서만 고치면 LocalizedText가 다시 원래 하드코딩된
+        // defaultTxt로 보이는 문제는 없지만(런타임에 LocalizationManager가 즉시
+        // 덮어씀), 에디터에서 텍스트를 미리 볼 때 혼동을 피하기 위해 default 문구도
+        // 함께 맞춰둔다.
+        addLine("좌클릭 / E : 상호작용 (문 열기/수확)", "guide_interact",         26, false);
+        addLine("F : 씨앗 심기",                 "guide_plant",            26, false);
+        addLine("I : 인벤토리",                  "guide_inventory",        26, false);
         addLine("F1 : 도움말 켜기/끄기",         "guide_help",             26, false);
 
         // KeyHelpPanel 컴포넌트 부착 (GameManagers에)

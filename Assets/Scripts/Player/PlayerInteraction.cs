@@ -156,7 +156,11 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         // 4. 입력 처리 (상호작용, 심기, 괭이질)
-        bool interactInput = Input.GetKey(KeyCode.E) || (Input.GetMouseButton(0) && !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject());
+        // [Fix #2] GetKey(누르고 있는 동안 계속 true)를 사용하면 E나 좌클릭을 누르고
+        // 있는 동안 매 프레임 TryInteract()가 호출되어 같은 상호작용이 계속 재실행됨
+        // (예: 거위가 매 프레임 Interacting 상태로 재진입해 공격/도망 판정이 계속 다시 뽑힘).
+        // 키를 누른 "순간"에 한 번만 반응하도록 GetKeyDown/GetMouseButtonDown으로 변경.
+        bool interactInput = Input.GetKeyDown(KeyCode.E) || (Input.GetMouseButtonDown(0) && !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject());
         
         if (interactInput)
         {

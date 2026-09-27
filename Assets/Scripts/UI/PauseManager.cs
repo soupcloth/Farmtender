@@ -86,8 +86,14 @@ public class PauseManager : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            // [Fix #6] 예전에는 여기서 단순히 return만 해서 FullInventoryUI 자신의
+            // Escape 처리에 맡겼는데, 두 스크립트의 Update() 실행 순서가 정해져 있지
+            // 않아 "인벤토리 닫자마자 일시정지 메뉴도 열림" 같은 순서 의존 버그가
+            // 있었음. ESC 처리를 이 한 곳으로 모아, 인벤토리가 열려있으면 여기서
+            // 직접 SetOpen(false)으로 닫고 그 프레임에는 일시정지 메뉴를 열지 않음.
             if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
             {
+                FullInventoryUI.Instance.SetOpen(false);
                 return;
             }
 

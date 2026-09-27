@@ -155,15 +155,25 @@ public class LocalizationManager : MonoBehaviour
             { Language.Korean, "마우스 스크롤 : 퀵슬롯 선택" },
             { Language.English, "MOUSE SCROLL : CHANGE QUICKSLOT" }
         };
+        // [Fix #8] 실제 심기 키는 F인데 안내에는 "좌클릭/E : ...심기"로 적혀 있어서
+        // 조작 안내와 실제 조작이 어긋나 있었음. "심기"를 이 문구에서 빼고,
+        // 아래 guide_plant 항목으로 F키 안내를 별도로 추가.
         localizationData["guide_interact"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "좌클릭 / E : 상호작용 (문열기/심기/수확)" },
-            { Language.English, "LEFT CLICK / E : INTERACT (DOOR/PLANT/HARVEST)" }
+            { Language.Korean, "좌클릭 / E : 상호작용 (문열기/수확)" },
+            { Language.English, "LEFT CLICK / E : INTERACT (DOOR/HARVEST)" }
         };
+        localizationData["guide_plant"] = new Dictionary<Language, string>
+        {
+            { Language.Korean, "F : 씨앗 심기" },
+            { Language.English, "F : PLANT SEED" }
+        };
+        // [Fix #8] Tab 키는 실제로 인벤토리 토글에 매핑되어 있지 않은데
+        // 안내 문구에는 "I / Tab"으로 적혀 있어서 수정.
         localizationData["guide_inventory"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "I / Tab : 인벤토리" },
-            { Language.English, "I / TAB : INVENTORY" }
+            { Language.Korean, "I : 인벤토리" },
+            { Language.English, "I : INVENTORY" }
         };
         localizationData["guide_help"] = new Dictionary<Language, string>
         {

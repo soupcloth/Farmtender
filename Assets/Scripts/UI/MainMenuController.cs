@@ -20,7 +20,10 @@ public class MainMenuController : MonoBehaviour
     private void Start()
     {
         // 1. 이어하기 버튼 활성화/비활성화 처리
-        string saveFilePath = Application.persistentDataPath + "/GameData.json";
+        // [Fix #1] 실제 저장 파일명은 SaveManager.SaveFilePath("SaveData.json")인데
+        // 기존 코드는 "GameData.json"이라는 존재하지 않는 파일명을 확인하고 있어서
+        // 이어하기 버튼이 항상 비활성화되던 문제를 수정.
+        string saveFilePath = SaveManager.SaveFilePath;
         if (File.Exists(saveFilePath))
         {
             if (btnContinue != null) btnContinue.interactable = true;

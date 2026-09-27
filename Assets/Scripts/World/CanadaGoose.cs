@@ -49,8 +49,7 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
     private float anchorDriftTimer = 0f;
 
     // Sense Tick cached variables
-    private GameObject cachedPlayer;
-    private bool isPlayerInRange = false;
+    // [Fix #2] cachedPlayer/isPlayerInRange는 자체 E키 처리(삭제됨)에서만 쓰였던 필드라 제거.
     private Vector2 cachedAvoidanceDir = Vector2.zero;
 
     void Start()
@@ -134,19 +133,13 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
                 }
             }
 
-            // 2. 플레이어 참조 캐싱 및 상호작용 거리 감지
-            if (cachedPlayer == null)
-            {
-                cachedPlayer = GameObject.FindGameObjectWithTag("Player");
-            }
-            if (cachedPlayer != null)
-            {
-                isPlayerInRange = Vector2.Distance(transform.position, cachedPlayer.transform.position) <= 1.5f;
-            }
-            else
-            {
-                isPlayerInRange = false;
-            }
+            // [Fix #2] 거위가 자체 Update()에서 E키를 감지해 Interact()를 직접 호출하는
+            // 로직이 있었는데, 이는 PlayerInteraction의 IInteractable 감지/호출 경로와
+            // 완전히 중복됨(거위는 IInteractable을 구현하고 있어 PlayerInteraction이
+            // 이미 감지 반경 안에서 E 입력을 처리함). 같은 프레임에 두 경로가 동시에
+            // Interact()를 호출하면 ChangeState가 중복 실행되는 문제가 있어,
+            // 자체 감지(cachedPlayer/isPlayerInRange)와 Update()의 E 처리를 제거하고
+            // PlayerInteraction의 단일 경로만 쓰도록 정리.
 
             // 3. 군집 앵커(Flock Anchor) 이동 갱신
             if (currentState == GooseState.Wander || currentState == GooseState.Rest)
@@ -438,13 +431,8 @@ public class CanadaGoose : MonoBehaviour, IHonkListener, IInteractable
         targetPosition = transform.position;
     }
 
-    void Update()
-    {
-        if (Input.GetKeyDown(KeyCode.E) && isPlayerInRange && cachedPlayer != null)
-        {
-            Interact(cachedPlayer);
-        }
-    }
+    // [Fix #2] E키 처리는 PlayerInteraction → IInteractable.Interact() 경로 하나로 통합.
+    // (이 Update()는 삭제됨 - 위 [Fix #2] 주석 참고)
 
     public string GetPromptText()
     {

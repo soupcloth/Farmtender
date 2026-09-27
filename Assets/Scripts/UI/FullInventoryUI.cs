@@ -111,28 +111,48 @@ public class FullInventoryUI : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// [Fix #6] 인벤토리를 열거나 닫습니다. I키 토글과 PauseManager의 ESC 처리가
+    /// 모두 이 메서드를 통해서만 상태를 바꾸도록 하여, 두 스크립트가 각자
+    /// Input.GetKeyDown(Escape)를 검사하던 실행 순서 의존 버그를 제거합니다.
+    /// </summary>
+    public void SetOpen(bool open)
+    {
+        isOpen = open;
+
+        if (inventoryPanel != null)
+        {
+            inventoryPanel.SetActive(isOpen);
+        }
+
+        if (isOpen)
+        {
+            if (hoverOutlineRect != null) hoverOutlineRect.gameObject.SetActive(true);
+            Canvas.ForceUpdateCanvases();
+            UpdateCursorPosition();
+            RefreshAllSlots();
+        }
+        else
+        {
+            if (hoverOutlineRect != null) hoverOutlineRect.gameObject.SetActive(false);
+        }
+    }
+
+    // [Fix #6] 기존에는 이 스크립트와 PauseManager가 각자 Input.GetKeyDown(Escape)를
+    // 독립적으로 검사했음. 인벤토리가 열린 상태에서 ESC를 누르면 "어느 스크립트의
+    // Update()가 이번 프레임에 먼저 실행되는가"(스크립트 실행 순서, 즉 정의되지 않은
+    // 순서)에 따라 결과가 달라졌음:
+    //  - FullInventoryUI가 먼저 실행되면: 인벤토리를 닫은 뒤, PauseManager가 그 시점의
+    //    isOpen(이미 false)을 보고 일시정지 메뉴까지 열어버림.
+    //  - PauseManager가 먼저 실행되면: isOpen이 아직 true이므로 조기 반환하고,
+    //    그 다음 FullInventoryUI가 인벤토리만 닫음(의도한 동작).
+    // ESC 처리를 PauseManager 한 곳으로 모으고, 여기서는 SetOpen()만 외부에 공개해
+    // 순서에 관계없이 항상 "인벤토리만 닫힘"이 보장되도록 함.
     private void Update()
     {
-        // I키나 ESC키로 토글
-        if (Input.GetKeyDown(KeyCode.I) || (isOpen && Input.GetKeyDown(KeyCode.Escape)))
+        if (Input.GetKeyDown(KeyCode.I))
         {
-            isOpen = !isOpen;
-            if (inventoryPanel != null)
-            {
-                inventoryPanel.SetActive(isOpen);
-            }
-            
-            if (isOpen)
-            {
-                if (hoverOutlineRect != null) hoverOutlineRect.gameObject.SetActive(true);
-                Canvas.ForceUpdateCanvases();
-                UpdateCursorPosition();
-                RefreshAllSlots();
-            }
-            else
-            {
-                if (hoverOutlineRect != null) hoverOutlineRect.gameObject.SetActive(false);
-            }
+            SetOpen(!isOpen);
         }
 
         if (isOpen)
