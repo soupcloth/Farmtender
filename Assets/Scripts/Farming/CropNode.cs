@@ -10,7 +10,12 @@ public class CropNode : MonoBehaviour, IInteractable
     private Vector3Int cellPosition;
     private bool isGrown = false;
     private int hoursGrown = 0;
-    private const int TARGET_GROWTH_HOURS = 10;
+    private const int HOURS_PER_DAY = 24;
+    private const int FALLBACK_GROWTH_HOURS = 10;
+
+    // 씨앗의 daysToGrow(일)를 게임 시간(시)으로 환산. 값이 없으면 기본값 사용.
+    private int TargetGrowthHours =>
+        (seedData != null && seedData.daysToGrow > 0) ? seedData.daysToGrow * HOURS_PER_DAY : FALLBACK_GROWTH_HOURS;
 
     public ItemData SeedData => seedData;
     public int HoursGrown => hoursGrown;
@@ -47,7 +52,7 @@ public class CropNode : MonoBehaviour, IInteractable
     private void HandleHourPassed()
     {
         hoursGrown++;
-        if (hoursGrown >= TARGET_GROWTH_HOURS)
+        if (hoursGrown >= TargetGrowthHours)
         {
             if (TimeManager.Instance != null)
             {
@@ -100,8 +105,8 @@ public class CropNode : MonoBehaviour, IInteractable
         }
     }
 
-    public bool IsFullyGrown => hoursGrown >= TARGET_GROWTH_HOURS;
-    public int RemainingHours => Mathf.Max(0, TARGET_GROWTH_HOURS - hoursGrown);
+    public bool IsFullyGrown => hoursGrown >= TargetGrowthHours;
+    public int RemainingHours => Mathf.Max(0, TargetGrowthHours - hoursGrown);
     public string CropName => seedData != null ? seedData.itemName : "작물";
 
     /// <summary>하단 HUD에 표시할 액션 프롬프트 (원래 동작 유지)</summary>
@@ -169,7 +174,7 @@ public class CropNode : MonoBehaviour, IInteractable
     public void RestoreState(int savedHours)
     {
         hoursGrown = savedHours;
-        if (hoursGrown >= TARGET_GROWTH_HOURS)
+        if (hoursGrown >= TargetGrowthHours)
         {
             if (TimeManager.Instance != null)
             {
