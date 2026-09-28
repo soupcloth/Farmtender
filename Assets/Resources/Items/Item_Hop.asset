@@ -20,7 +20,7 @@ MonoBehaviour:
   buyPrice: 15
   sellPrice: 40
   description: "\uB369\uAD74\uC5D0\uC11C \uC790\uB77C\uB294 \uC5F0\uCCAD\uC0C9 \uD649\uC785\uB2C8\uB2E4."
-  isSeed: 1
+  isPlantable: 1
   resultCrop: {fileID: 11400000}
   growthSpeed: 1
   hoursToGrow: 0

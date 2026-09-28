@@ -60,10 +60,11 @@ public class ItemData : ScriptableObject
     public string description;
 
     [Header("Farming")]
-    [Tooltip("이 아이템이 씨앗인지 여부")]
-    public bool isSeed;
+    [Tooltip("이 아이템을 밭에 심을 수 있는지 여부 (수확한 작물 자체를 심는 방식)")]
+    [UnityEngine.Serialization.FormerlySerializedAs("isSeed")]
+    public bool isPlantable;
 
-    [Tooltip("씨앗일 경우 다 자랐을 때 수확할 작물 아이템")]
+    [Tooltip("심었을 때 다 자라면 수확할 작물 아이템 (보통 자기 자신)")]
     public ItemData resultCrop;
 
     public const int FastGrowthHours = 6;
@@ -76,7 +77,7 @@ public class ItemData : ScriptableObject
     [Tooltip("0보다 크면 분류 프리셋 대신 이 값(인게임 시간)을 사용합니다.")]
     public int hoursToGrow;
 
-    [Tooltip("수확 시 최소 획득 수량 (씨앗/작물 아이템 기준)")]
+    [Tooltip("수확 시 최소 획득 수량")]
     [Min(1)] public int minHarvestAmount = 1;
 
     [Tooltip("수확 시 최대 획득 수량 (최소값 이상, 이 값도 포함)")]

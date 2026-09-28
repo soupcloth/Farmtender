@@ -21,7 +21,7 @@ MonoBehaviour:
   sellPrice: 25
   description: "\uBC14\uB78C\uC5D0 \uD769\uB0A0\uB9AC\uB294 \uAE08\uBE5B \uBC00\uC785\uB2C8\uB2E4.
     \uB545\uC5D0 \uB2E4\uC2DC \uC2EC\uC744 \uC218\uB3C4 \uC788\uC2B5\uB2C8\uB2E4."
-  isSeed: 1
+  isPlantable: 1
   resultCrop: {fileID: 11400000}
   growthSpeed: 0
   hoursToGrow: 0

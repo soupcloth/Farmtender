@@ -492,7 +492,7 @@ public static class TestSceneSetupTool
         wheat.description = "바람에 흩날리는 금빛 밀입니다. 땅에 다시 심을 수도 있습니다.";
         
         wheat.icon = GetOrCreateCircleSprite(); // 둥근 스프라이트 사용
-        wheat.isSeed = true;
+        wheat.isPlantable = true;
         wheat.resultCrop = wheat; // 씨앗이 자라 밀이 됨
         wheat.growthSpeed = CropGrowthSpeed.Fast;
 
@@ -526,7 +526,7 @@ public static class TestSceneSetupTool
             AssetDatabase.SaveAssets();
         }
 
-        hop.isSeed = true;
+        hop.isPlantable = true;
         hop.resultCrop = hop; // 심으면 그대로 홉
         hop.growthSpeed = CropGrowthSpeed.Normal;
         EditorUtility.SetDirty(hop);
@@ -1138,7 +1138,7 @@ public static class TestSceneSetupTool
         // 덮어씀), 에디터에서 텍스트를 미리 볼 때 혼동을 피하기 위해 default 문구도
         // 함께 맞춰둔다.
         addLine("좌클릭 / E : 상호작용 (문 열기/수확)", "guide_interact",         26, false);
-        addLine("F : 씨앗 심기",                 "guide_plant",            26, false);
+        addLine("F : 심기",                 "guide_plant",            26, false);
         addLine("I : 인벤토리",                  "guide_inventory",        26, false);
         addLine("F1 : 도움말 켜기/끄기",         "guide_help",             26, false);
 

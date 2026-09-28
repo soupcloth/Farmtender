@@ -106,7 +106,7 @@ public class PlayerInteraction : MonoBehaviour
                 if (FarmingManager.Instance.IsTilled(cellPos) && !FarmingManager.Instance.HasCrop(cellPos))
                 {
                     ItemData selectedItem = InventoryManager.Instance.GetSelectedItem();
-                    if (selectedItem != null && selectedItem.isSeed && InventoryManager.Instance.GetItemCount(selectedItem) > 0)
+                    if (selectedItem != null && selectedItem.isPlantable && InventoryManager.Instance.GetItemCount(selectedItem) > 0)
                     {
                         string locName = LocalizationManager.Instance != null ? LocalizationManager.Instance.GetText(selectedItem.itemID) : selectedItem.itemName;
                         string plantText = LocalizationManager.Instance != null && LocalizationManager.Instance.currentLanguage == LocalizationManager.Language.English ? "PLANT" : "심기";
@@ -220,7 +220,7 @@ public class PlayerInteraction : MonoBehaviour
         {
             ItemData selectedItem = InventoryManager.Instance.GetSelectedItem();
             
-            if (selectedItem == null || !selectedItem.isSeed)
+            if (selectedItem == null || !selectedItem.isPlantable)
             {
                 return;
             }

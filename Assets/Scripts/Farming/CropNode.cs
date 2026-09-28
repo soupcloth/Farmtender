@@ -152,21 +152,12 @@ public class CropNode : MonoBehaviour, IInteractable
     {
         if (!isGrown || seedData == null || seedData.resultCrop == null) return;
 
-        // 결과물 획득 (수량은 씨앗 ItemData의 min~max 범위에서 무작위)
+        // 결과물 획득 (수량은 심은 작물 ItemData의 min~max 범위에서 무작위)
         int harvestAmount = seedData.RollHarvestAmount();
         if (InventoryManager.Instance.CanAddItem(seedData.resultCrop, harvestAmount))
         {
             InventoryManager.Instance.AddItem(seedData.resultCrop, harvestAmount);
             
-            // 수확 시 30% 확률로 씨앗 반환 (다시 심을 수 있도록)
-            if (Random.value < 0.3f)
-            {
-                if (InventoryManager.Instance.CanAddItem(seedData, 1))
-                {
-                    InventoryManager.Instance.AddItem(seedData, 1);
-                }
-            }
-
             // FarmingManager에서 이 작물 추적 해제
             if (FarmingManager.Instance != null)
             {

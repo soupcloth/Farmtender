@@ -15,6 +15,13 @@ public class TimeManager : MonoBehaviour
     
     private float timer;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    // 테스트용 시간 가속 (F8로 순환): 1배 → 10배 → 60배(게임 1시간=현실 1초) → 360배 → 1배
+    private static readonly float[] DebugSpeedSteps = { 1f, 10f, 60f, 360f };
+    private int debugSpeedIndex = 0;
+    private float DebugSpeed => DebugSpeedSteps[debugSpeedIndex];
+#endif
+
     public event Action OnMinuteChanged;
     public event Action OnHourChanged;
 
@@ -49,11 +56,29 @@ public class TimeManager : MonoBehaviour
         Minute = 0;
     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    private void OnGUI()
+    {
+        if (debugSpeedIndex == 0) return;
+        GUI.Label(new Rect(10, 10, 300, 24), $"[DEBUG] Time x{DebugSpeed:0}");
+    }
+#endif
+
     private void Update()
     {
-        timer += Time.deltaTime;
+        float speed = 1f;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (Input.GetKeyDown(KeyCode.F8))
+        {
+            debugSpeedIndex = (debugSpeedIndex + 1) % DebugSpeedSteps.Length;
+            Debug.Log($"[TimeManager] 시간 배속 x{DebugSpeed:0}");
+        }
+        speed = DebugSpeed;
+#endif
+        timer += Time.deltaTime * speed;
 
-        if (timer >= realSecondsPerGameMinute)
+        // 배속이 높으면 한 프레임에 여러 분이 지날 수 있으므로 while로 처리
+        while (timer >= realSecondsPerGameMinute)
         {
             timer -= realSecondsPerGameMinute;
             
