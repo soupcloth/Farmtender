@@ -13,6 +13,16 @@ public enum ItemType
 }
 
 /// <summary>
+/// 작물 성장 속도 분류. 인게임 시간 기준 프리셋(빠름 6h / 보통 12h / 느림 24h)에 대응합니다.
+/// </summary>
+public enum CropGrowthSpeed
+{
+    Fast,   // 빠른 작물
+    Normal, // 보통 작물
+    Slow    // 느린 작물
+}
+
+/// <summary>
 /// 개별 아이템의 기본 데이터를 정의하는 ScriptableObject입니다.
 /// Unity 에디터에서 Assets > Create > Farmtender > Item 으로 생성할 수 있습니다.
 /// </summary>
@@ -56,6 +66,28 @@ public class ItemData : ScriptableObject
     [Tooltip("씨앗일 경우 다 자랐을 때 수확할 작물 아이템")]
     public ItemData resultCrop;
 
-    [Tooltip("씨앗이 다 자라기까지 필요한 일(Days) 수")]
-    public int daysToGrow;
+    public const int FastGrowthHours = 6;
+    public const int NormalGrowthHours = 12;
+    public const int SlowGrowthHours = 24;
+
+    [Tooltip("성장 속도 분류 (빠름 6h / 보통 12h / 느림 24h)")]
+    public CropGrowthSpeed growthSpeed = CropGrowthSpeed.Normal;
+
+    [Tooltip("0보다 크면 분류 프리셋 대신 이 값(인게임 시간)을 사용합니다.")]
+    public int hoursToGrow;
+
+    /// <summary>실제 적용되는 성장 시간(인게임 시간 단위)</summary>
+    public int GrowthHours
+    {
+        get
+        {
+            if (hoursToGrow > 0) return hoursToGrow;
+            switch (growthSpeed)
+            {
+                case CropGrowthSpeed.Fast: return FastGrowthHours;
+                case CropGrowthSpeed.Slow: return SlowGrowthHours;
+                default: return NormalGrowthHours;
+            }
+        }
+    }
 }

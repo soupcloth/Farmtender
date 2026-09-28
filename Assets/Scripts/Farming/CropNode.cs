@@ -10,12 +10,7 @@ public class CropNode : MonoBehaviour, IInteractable
     private Vector3Int cellPosition;
     private bool isGrown = false;
     private int hoursGrown = 0;
-    private const int HOURS_PER_DAY = 24;
-    private const int FALLBACK_GROWTH_HOURS = 10;
-
-    // 씨앗의 daysToGrow(일)를 게임 시간(시)으로 환산. 값이 없으면 기본값 사용.
-    private int TargetGrowthHours =>
-        (seedData != null && seedData.daysToGrow > 0) ? seedData.daysToGrow * HOURS_PER_DAY : FALLBACK_GROWTH_HOURS;
+    private int TargetGrowthHours => seedData != null ? seedData.GrowthHours : ItemData.NormalGrowthHours;
 
     public ItemData SeedData => seedData;
     public int HoursGrown => hoursGrown;

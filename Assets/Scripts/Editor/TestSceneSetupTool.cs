@@ -494,7 +494,7 @@ public static class TestSceneSetupTool
         wheat.icon = GetOrCreateCircleSprite(); // 둥근 스프라이트 사용
         wheat.isSeed = true;
         wheat.resultCrop = wheat; // 씨앗이 자라 밀이 됨
-        wheat.daysToGrow = 3;
+        wheat.growthSpeed = CropGrowthSpeed.Fast;
 
         EditorUtility.SetDirty(wheat);
         AssetDatabase.SaveAssets();
@@ -528,7 +528,7 @@ public static class TestSceneSetupTool
 
         hop.isSeed = true;
         hop.resultCrop = hop; // 심으면 그대로 홉
-        hop.daysToGrow = 3;   // 자라는 로직 동일
+        hop.growthSpeed = CropGrowthSpeed.Normal;
         EditorUtility.SetDirty(hop);
         AssetDatabase.SaveAssets();
 
