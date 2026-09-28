@@ -76,6 +76,20 @@ public class ItemData : ScriptableObject
     [Tooltip("0보다 크면 분류 프리셋 대신 이 값(인게임 시간)을 사용합니다.")]
     public int hoursToGrow;
 
+    [Tooltip("수확 시 최소 획득 수량 (씨앗/작물 아이템 기준)")]
+    [Min(1)] public int minHarvestAmount = 1;
+
+    [Tooltip("수확 시 최대 획득 수량 (최소값 이상, 이 값도 포함)")]
+    [Min(1)] public int maxHarvestAmount = 1;
+
+    /// <summary>수확 시 획득할 수량을 min~max(포함) 범위에서 무작위로 결정</summary>
+    public int RollHarvestAmount()
+    {
+        int min = Mathf.Max(1, minHarvestAmount);
+        int max = Mathf.Max(min, maxHarvestAmount);
+        return Random.Range(min, max + 1);
+    }
+
     /// <summary>실제 적용되는 성장 시간(인게임 시간 단위)</summary>
     public int GrowthHours
     {

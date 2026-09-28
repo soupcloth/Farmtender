@@ -155,6 +155,15 @@ public class PlayerInteraction : MonoBehaviour
             }
         }
 
+        // 성장 진행도 바 (성장 중인 작물일 때만, 매 프레임 갱신)
+        if (FloatingTooltip.Instance != null)
+        {
+            if (cropNode != null && !cropNode.IsFullyGrown)
+                FloatingTooltip.Instance.SetProgress(cropNode.GrowthProgress);
+            else
+                FloatingTooltip.Instance.SetProgress(-1f);
+        }
+
         // 4. 입력 처리 (상호작용, 심기, 괭이질)
         // [Fix #2] GetKey(누르고 있는 동안 계속 true)를 사용하면 E나 좌클릭을 누르고
         // 있는 동안 매 프레임 TryInteract()가 호출되어 같은 상호작용이 계속 재실행됨

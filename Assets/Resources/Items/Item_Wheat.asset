@@ -25,3 +25,5 @@ MonoBehaviour:
   resultCrop: {fileID: 11400000}
   growthSpeed: 0
   hoursToGrow: 0
+  minHarvestAmount: 2
+  maxHarvestAmount: 4

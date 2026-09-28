@@ -100,6 +100,17 @@ public class CropNode : MonoBehaviour, IInteractable
         }
     }
 
+    /// <summary>성장 진행도 0~1 (분 단위로 부드럽게 증가)</summary>
+    public float GrowthProgress
+    {
+        get
+        {
+            if (IsFullyGrown) return 1f;
+            int minute = TimeManager.Instance != null ? TimeManager.Instance.Minute : 0;
+            return Mathf.Clamp01((hoursGrown * 60f + minute) / (TargetGrowthHours * 60f));
+        }
+    }
+
     public bool IsFullyGrown => hoursGrown >= TargetGrowthHours;
     public int RemainingHours => Mathf.Max(0, TargetGrowthHours - hoursGrown);
     public string CropName => seedData != null ? seedData.itemName : "작물";
@@ -141,10 +152,11 @@ public class CropNode : MonoBehaviour, IInteractable
     {
         if (!isGrown || seedData == null || seedData.resultCrop == null) return;
 
-        // 결과물(밀) 획득
-        if (InventoryManager.Instance.CanAddItem(seedData.resultCrop, 1))
+        // 결과물 획득 (수량은 씨앗 ItemData의 min~max 범위에서 무작위)
+        int harvestAmount = seedData.RollHarvestAmount();
+        if (InventoryManager.Instance.CanAddItem(seedData.resultCrop, harvestAmount))
         {
-            InventoryManager.Instance.AddItem(seedData.resultCrop, 1);
+            InventoryManager.Instance.AddItem(seedData.resultCrop, harvestAmount);
             
             // 수확 시 30% 확률로 씨앗 반환 (다시 심을 수 있도록)
             if (Random.value < 0.3f)
