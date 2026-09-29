@@ -834,7 +834,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 40c1f18e707ff5949ac6a3f469d9c921, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
-  gameSceneName: SampleScene
+  gameSceneName: TestScene
   btnNewGame: {fileID: 1561670656}
   btnContinue: {fileID: 1742961482}
   btnSettings: {fileID: 1984942249}
