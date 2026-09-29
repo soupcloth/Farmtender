@@ -165,8 +165,8 @@ public class LocalizationManager : MonoBehaviour
         };
         localizationData["guide_plant"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "F : 씨앗 심기" },
-            { Language.English, "F : PLANT SEED" }
+            { Language.Korean, "F : 심기" },
+            { Language.English, "F : PLANT" }
         };
         // [Fix #8] Tab 키는 실제로 인벤토리 토글에 매핑되어 있지 않은데
         // 안내 문구에는 "I / Tab"으로 적혀 있어서 수정.

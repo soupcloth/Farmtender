@@ -106,7 +106,7 @@ public class PlayerInteraction : MonoBehaviour
                 if (FarmingManager.Instance.IsTilled(cellPos) && !FarmingManager.Instance.HasCrop(cellPos))
                 {
                     ItemData selectedItem = InventoryManager.Instance.GetSelectedItem();
-                    if (selectedItem != null && selectedItem.isSeed && InventoryManager.Instance.GetItemCount(selectedItem) > 0)
+                    if (selectedItem != null && selectedItem.isPlantable && InventoryManager.Instance.GetItemCount(selectedItem) > 0)
                     {
                         string locName = LocalizationManager.Instance != null ? LocalizationManager.Instance.GetText(selectedItem.itemID) : selectedItem.itemName;
                         string plantText = LocalizationManager.Instance != null && LocalizationManager.Instance.currentLanguage == LocalizationManager.Language.English ? "PLANT" : "심기";
@@ -153,6 +153,15 @@ public class PlayerInteraction : MonoBehaviour
                     FloatingTooltip.Instance.ShowTooltip(targetTransform, newTooltipText);
                 }
             }
+        }
+
+        // 성장 진행도 바 (성장 중인 작물일 때만, 매 프레임 갱신)
+        if (FloatingTooltip.Instance != null)
+        {
+            if (cropNode != null && !cropNode.IsFullyGrown)
+                FloatingTooltip.Instance.SetProgress(cropNode.GrowthProgress);
+            else
+                FloatingTooltip.Instance.SetProgress(-1f);
         }
 
         // 4. 입력 처리 (상호작용, 심기, 괭이질)
@@ -211,7 +220,7 @@ public class PlayerInteraction : MonoBehaviour
         {
             ItemData selectedItem = InventoryManager.Instance.GetSelectedItem();
             
-            if (selectedItem == null || !selectedItem.isSeed)
+            if (selectedItem == null || !selectedItem.isPlantable)
             {
                 return;
             }

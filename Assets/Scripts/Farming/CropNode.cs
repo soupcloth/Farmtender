@@ -10,7 +10,7 @@ public class CropNode : MonoBehaviour, IInteractable
     private Vector3Int cellPosition;
     private bool isGrown = false;
     private int hoursGrown = 0;
-    private const int TARGET_GROWTH_HOURS = 10;
+    private int TargetGrowthHours => seedData != null ? seedData.GrowthHours : ItemData.NormalGrowthHours;
 
     public ItemData SeedData => seedData;
     public int HoursGrown => hoursGrown;
@@ -47,7 +47,7 @@ public class CropNode : MonoBehaviour, IInteractable
     private void HandleHourPassed()
     {
         hoursGrown++;
-        if (hoursGrown >= TARGET_GROWTH_HOURS)
+        if (hoursGrown >= TargetGrowthHours)
         {
             if (TimeManager.Instance != null)
             {
@@ -100,8 +100,19 @@ public class CropNode : MonoBehaviour, IInteractable
         }
     }
 
-    public bool IsFullyGrown => hoursGrown >= TARGET_GROWTH_HOURS;
-    public int RemainingHours => Mathf.Max(0, TARGET_GROWTH_HOURS - hoursGrown);
+    /// <summary>성장 진행도 0~1 (분 단위로 부드럽게 증가)</summary>
+    public float GrowthProgress
+    {
+        get
+        {
+            if (IsFullyGrown) return 1f;
+            int minute = TimeManager.Instance != null ? TimeManager.Instance.Minute : 0;
+            return Mathf.Clamp01((hoursGrown * 60f + minute) / (TargetGrowthHours * 60f));
+        }
+    }
+
+    public bool IsFullyGrown => hoursGrown >= TargetGrowthHours;
+    public int RemainingHours => Mathf.Max(0, TargetGrowthHours - hoursGrown);
     public string CropName => seedData != null ? seedData.itemName : "작물";
 
     /// <summary>하단 HUD에 표시할 액션 프롬프트 (원래 동작 유지)</summary>
@@ -141,20 +152,12 @@ public class CropNode : MonoBehaviour, IInteractable
     {
         if (!isGrown || seedData == null || seedData.resultCrop == null) return;
 
-        // 결과물(밀) 획득
-        if (InventoryManager.Instance.CanAddItem(seedData.resultCrop, 1))
+        // 결과물 획득 (수량은 심은 작물 ItemData의 min~max 범위에서 무작위)
+        int harvestAmount = seedData.RollHarvestAmount();
+        if (InventoryManager.Instance.CanAddItem(seedData.resultCrop, harvestAmount))
         {
-            InventoryManager.Instance.AddItem(seedData.resultCrop, 1);
+            InventoryManager.Instance.AddItem(seedData.resultCrop, harvestAmount);
             
-            // 수확 시 30% 확률로 씨앗 반환 (다시 심을 수 있도록)
-            if (Random.value < 0.3f)
-            {
-                if (InventoryManager.Instance.CanAddItem(seedData, 1))
-                {
-                    InventoryManager.Instance.AddItem(seedData, 1);
-                }
-            }
-
             // FarmingManager에서 이 작물 추적 해제
             if (FarmingManager.Instance != null)
             {
@@ -169,7 +172,7 @@ public class CropNode : MonoBehaviour, IInteractable
     public void RestoreState(int savedHours)
     {
         hoursGrown = savedHours;
-        if (hoursGrown >= TARGET_GROWTH_HOURS)
+        if (hoursGrown >= TargetGrowthHours)
         {
             if (TimeManager.Instance != null)
             {
