@@ -66,6 +66,17 @@ public class SaveManager : MonoBehaviour
         if (!isNewGame)
         {
             LoadGame();
+
+            // [Fix] PlayerPrefs는 유니티 에디터를 완전히 재시작해도, 심지어 씬을
+            // "Setup Test Scene" 도구로 통째로 재생성해도 그대로 남아있는 값이다.
+            // "이어하기"를 한 번이라도 누르면 IsNewGame이 0으로 계속 박혀 있어서,
+            // 그 뒤로 메인메뉴를 전혀 거치지 않고 그냥 테스트 씬을 다시 만들어
+            // Play만 눌러도 매번 예전 세이브를 자동으로 덮어써버리는 문제가 있었음
+            // (사용자 재현: "setup test scene을 해도 이전에 저장했던 내용이
+            // 남아있어"). 이어하기는 "1회성" 동작이어야 하므로, 로드가 끝나면
+            // 곧바로 새 게임 상태로 되돌려 이 플래그를 소비(consume)한다.
+            PlayerPrefs.SetInt("IsNewGame", 1);
+            PlayerPrefs.Save();
         }
     }
 
@@ -185,7 +196,6 @@ public class SaveManager : MonoBehaviour
             Debug.LogError("LoadGame: 데이터 파싱 실패");
             return;
         }
-
         // 1. 플레이어 위치 적용
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         if (player == null)

@@ -14,7 +14,7 @@ public static class TestSceneSetupTool
     private const string InteractableLayerName = "Interactable";
     private const string WheatAssetPath = "Assets/Resources/Items/Item_Wheat.asset";
 
-    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem", "CanadaGeese_Flock" };
+    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "PauseManager", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem", "CanadaGeese_Flock" };
 
     [MenuItem("Tools/Farmtender/Setup Test Scene (전체)")]
     public static void SetupTestScene()
@@ -1177,8 +1177,27 @@ public static class TestSceneSetupTool
         GameObject gm = GameObject.Find("GameManagers");
         if (gm == null) gm = new GameObject("GameManagers");
 
-        PauseManager pauseManager = gm.GetComponent<PauseManager>();
-        if (pauseManager == null) pauseManager = gm.AddComponent<PauseManager>();
+        // [Fix] PauseManager를 예전에는 "GameManagers"에 붙였는데, 그 오브젝트에는
+        // InventoryManager/TimeManager처럼 DontDestroyOnLoad로 진짜 씬을 넘어 살아야
+        // 하는 매니저들도 같이 붙어있음. DontDestroyOnLoad는 "오브젝트 전체"(그 위의
+        // 모든 컴포넌트)를 살리는 것이라서, PauseManager 스크립트 자체에서
+        // DontDestroyOnLoad 호출을 뺀 것과 무관하게 GameManagers는 여전히 살아남음.
+        // 그 결과 씬을 다시 로드하면: 새로 생기는 GameManagers의 PauseManager.Awake()가
+        // "Instance != null"(1차 세션의 것이 아직 살아있음)을 보고
+        // Destroy(gameObject); return;으로 Instance를 갱신하지도 못한 채 빠져버려서,
+        // PauseManager.Instance가 영원히 "1차 세션의, pausePanel 등이 이미 파괴된"
+        // 낡은 인스턴스를 가리키게 됨. ESC를 누르면 Time.timeScale=0f는 무조건
+        // 실행되지만 pausePanel은 null 체크에 걸려 조용히 무시되어(SetActive 호출
+        // 자체가 안 됨, 에러도 안 남) 일시정지 메뉴가 전혀 안 뜨고 풀리지도 않는
+        // 문제로 이어짐(사용자 재현: "이어하기/새게임 후 ESC 누르면 화면이 멈추고
+        // 키도 안 먹힌다"). PauseManager는 GameManagers와 라이프사이클이 완전히
+        // 달라야 하므로(씬 전용 UI 참조를 들고 있어 씬이 바뀔 때마다 새로 만들어져야
+        // 함) 별도의 독립 오브젝트로 분리한다.
+        GameObject pmObj = GameObject.Find("PauseManager");
+        if (pmObj == null) pmObj = new GameObject("PauseManager");
+
+        PauseManager pauseManager = pmObj.GetComponent<PauseManager>();
+        if (pauseManager == null) pauseManager = pmObj.AddComponent<PauseManager>();
 
         SaveManager saveManager = gm.GetComponent<SaveManager>();
         if (saveManager == null) saveManager = gm.AddComponent<SaveManager>();

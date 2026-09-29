@@ -35,7 +35,31 @@ public class PauseManager : MonoBehaviour
             return;
         }
         Instance = this;
-        DontDestroyOnLoad(gameObject);
+        // [Fix] PauseManager는 DontDestroyOnLoad가 아니어야 한다 — 씬마다 다른
+        // pausePanel/settingsPanel/confirmPopupPanel UI를 참조하는 씬 전용
+        // 오브젝트이기 때문. 원래는 스크립트 자체에서 DontDestroyOnLoad를
+        // 호출했었는데 그것만 뺀다고 끝나는 문제가 아니었음: 씬 생성 도구
+        // (TestSceneSetupTool)가 PauseManager를 "GameManagers"라는, 진짜로
+        // DontDestroyOnLoad가 필요한 다른 매니저들(InventoryManager 등)과 같은
+        // 오브젝트에 붙이고 있어서, 그 매니저들이 오브젝트 전체를 살려버림.
+        // 그 결과 씬을 다시 로드하면 새 PauseManager.Awake()가 "Instance != null"
+        // (1차 세션 것이 아직 살아있음)을 보고 Instance를 갱신하지도 못한 채
+        // Destroy(gameObject); return;으로 빠져, Instance가 영원히 pausePanel이
+        // 이미 파괴된 낡은 인스턴스를 가리키게 됨 — ESC를 누르면 Time.timeScale=0f는
+        // 그대로 실행되지만 pausePanel은 null 체크에 걸려 조용히 무시되어(에러도
+        // 안 남음) 일시정지 메뉴가 전혀 안 뜨고 풀리지도 않는 문제로 이어짐
+        // (사용자 재현: 새게임/이어하기 양쪽 다 ESC 누르면 화면이 멈추고 키도
+        // 안 먹힘). 진짜 수정은 TestSceneSetupTool.SetupPauseMenu()에서
+        // PauseManager를 별도의 독립 오브젝트로 분리한 것 — 이 스크립트에서
+        // DontDestroyOnLoad를 안 부르는 것은 그 분리가 전제되어야 의미가 있음.
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
     }
 
     private void Start()
@@ -76,14 +100,6 @@ public class PauseManager : MonoBehaviour
 
     private void Update()
     {
-        // [Fix - 메인메뉴 나가기 대응] PauseManager는 DontDestroyOnLoad라서 "메인메뉴로
-        // 나가기"로 MainMenuScene에 진입해도 계속 살아남아 매 프레임 이 Update()가
-        // 실행된다. pausePanel 등 UI 참조는 SampleScene과 함께 파괴돼 null이라 대부분
-        // 안전하게 무시되지만, PauseGame()은 참조와 무관하게 Time.timeScale = 0f를
-        // 그대로 실행하므로, 메인메뉴에서 ESC를 누르면 메뉴 화면인데 시간이 멈춰버리는
-        // 문제가 생김. 메인메뉴 씬에서는 이 Update()를 완전히 건너뛰도록 가드 추가.
-        if (SceneManager.GetActiveScene().name == "MainMenuScene") return;
-
         // 임시 로드 단축키 (나중에 타이틀 화면으로 이관)
         if (Input.GetKeyDown(KeyCode.F9))
         {
