@@ -16,26 +16,31 @@ public static class TestSceneSetupTool
 
     private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "PauseManager", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem", "CanadaGeese_Flock" };
 
+    // ── 생성형 테스트 씬 ────────────────────────────────────────────
+    // [변경] 예전에는 "Setup Test Scene (전체)"가 git에 올라가는 SampleScene.unity를 열어
+    // 그 안의 오브젝트를 지우고 다시 만든 뒤 그 파일에 저장했다. 이 방식은 실행할 때마다
+    // 모든 오브젝트의 fileID가 새로 정해져 씬 파일 전체가 바뀌는 탓에, 컴퓨터 두 대에서
+    // 각각 돌리면 병합 때마다 SampleScene.unity가 통째로 충돌했다.
+    // 이제 이 도구는 항상 아래 경로에 "새 씬"을 만들어 저장한다. 이 폴더는 .gitignore
+    // 대상이므로(코드로 언제든 다시 만들 수 있는 결과물) 커밋/충돌 대상에서 빠진다.
+    public const string GeneratedSceneDir = "Assets/Scenes/Generated";
+    public const string TestSceneName = "TestScene";
+    public const string TestScenePath = GeneratedSceneDir + "/" + TestSceneName + ".unity";
+
+    // 생성 씬의 .meta guid를 고정해 두면 Build Settings(ProjectSettings/EditorBuildSettings.asset,
+    // git 추적 대상)에 기록되는 guid가 모든 컴퓨터에서 같아져 그 파일도 충돌하지 않는다.
+    private const string TestSceneMetaGuid = "5e7b3c1a9d4f4e28a6c0b1d2e3f40516";
+
     [MenuItem("Tools/Farmtender/Setup Test Scene (전체)")]
     public static void SetupTestScene()
     {
-        // 현재 씬이 MainMenuScene일 경우, 게임 씬으로 자동 전환 후 셋업 실행
-        if (UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name.Contains("MainMenu"))
-        {
-            if (UnityEditor.EditorBuildSettings.scenes.Length > 1)
-            {
-                string gameScenePath = UnityEditor.EditorBuildSettings.scenes[1].path;
-                UnityEditor.SceneManagement.EditorSceneManager.OpenScene(gameScenePath);
-                Debug.Log($"MainMenuScene에서 게임 씬({gameScenePath})으로 자동 전환되었습니다.");
-            }
-            else
-            {
-                Debug.LogError("게임 씬을 찾을 수 없습니다. 게임 씬을 먼저 열어주세요.");
-                return;
-            }
-        }
+        // 열려 있는 씬에 저장 안 된 변경이 있으면 먼저 물어본다.
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
 
-        DeleteTestScene();
+        // 어떤 씬이 열려 있든(메인메뉴, 실제 게임 씬 등) 그 씬은 건드리지 않고,
+        // 카메라/조명만 있는 빈 새 씬에서 처음부터 생성한다.
+        EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
         int interactableLayer = RegisterLayerIfMissing(InteractableLayerName);
         if (interactableLayer == -1)
@@ -60,8 +65,62 @@ public static class TestSceneSetupTool
 
         InjectWaypointsToPubManager();
 
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("테스트 씬 자동 세팅 완료! Play 버튼을 눌러 테스트하세요.");
+        // 생성한 씬을 git 추적 대상이 아닌 Generated 폴더에 저장하고 Build Settings에 등록한다.
+        SaveGeneratedTestScene();
+        RegisterTestSceneInBuildSettings();
+
+        Debug.Log($"테스트 씬 자동 세팅 완료! ({TestScenePath}) Play 버튼을 눌러 테스트하세요. 이 씬은 git에 올라가지 않습니다.");
+    }
+
+    /// <summary>
+    /// 현재 열려 있는(방금 생성한) 씬을 Generated 폴더의 TestScene.unity로 저장합니다.
+    /// .meta guid를 고정값으로 먼저 만들어 두어 컴퓨터마다 Build Settings의 guid가 달라지지 않게 합니다.
+    /// </summary>
+    private static void SaveGeneratedTestScene()
+    {
+        if (!AssetDatabase.IsValidFolder(GeneratedSceneDir))
+        {
+            AssetDatabase.CreateFolder("Assets/Scenes", "Generated");
+        }
+
+        string metaPath = TestScenePath + ".meta";
+        if (!System.IO.File.Exists(metaPath))
+        {
+            System.IO.File.WriteAllText(metaPath,
+                "fileFormatVersion: 2\n" +
+                "guid: " + TestSceneMetaGuid + "\n" +
+                "DefaultImporter:\n" +
+                "  externalObjects: {}\n" +
+                "  userData: \n" +
+                "  assetBundleName: \n" +
+                "  assetBundleVariant: \n");
+        }
+
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), TestScenePath);
+    }
+
+    /// <summary>
+    /// Build Settings를 [MainMenuScene, TestScene] 순서로 맞춥니다.
+    /// 옛 SampleScene 항목과 중복 항목은 제거합니다.
+    /// </summary>
+    private static void RegisterTestSceneInBuildSettings()
+    {
+        const string mainMenuPath = "Assets/Scenes/MainMenuScene.unity";
+        const string legacyGameScenePath = "Assets/Scenes/SampleScene.unity";
+
+        var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
+
+        if (System.IO.File.Exists(mainMenuPath))
+            scenes.Add(new EditorBuildSettingsScene(mainMenuPath, true));
+
+        foreach (var s in EditorBuildSettings.scenes)
+        {
+            if (s.path == mainMenuPath || s.path == legacyGameScenePath || s.path == TestScenePath) continue;
+            scenes.Add(s);
+        }
+
+        scenes.Add(new EditorBuildSettingsScene(TestScenePath, true));
+        EditorBuildSettings.scenes = scenes.ToArray();
     }
 
     [MenuItem("Tools/Farmtender/Create Test Scene")]
@@ -2090,14 +2149,15 @@ public static class TestSceneSetupTool
         // 문제가 있었음. 그 결과 "새 게임"을 눌러도 게임 씬이 아니라 메인메뉴
         // 자기 자신을 다시 로드해서 눌러도 아무 반응이 없는 것처럼 보임
         // (사용자 재현: "새게임 눌렀는데 안먹혀"). 현재 씬이 MainMenuScene 자신이면
-        // 무조건 기본 게임 씬(SampleScene)으로 대체한다.
+        // 무조건 기본 게임 씬으로 대체한다.
+        // [변경] 기본 게임 씬을 SampleScene에서 생성형 테스트 씬(TestScene)으로 변경.
         bool isCurrentSceneMainMenuItself = currentSceneName == "MainMenuScene" ||
             currentScenePath == "Assets/Scenes/MainMenuScene.unity";
 
         if (string.IsNullOrEmpty(currentScenePath) || isCurrentSceneMainMenuItself)
         {
-            currentScenePath = "Assets/Scenes/SampleScene.unity";
-            currentSceneName = "SampleScene";
+            currentScenePath = TestScenePath;
+            currentSceneName = TestSceneName;
         }
 
         // 1. 현재 씬 저장 여부 확인

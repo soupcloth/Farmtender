@@ -7,7 +7,7 @@ public class MainMenuController : MonoBehaviour
 {
     [Header("Scene Transition")]
     [Tooltip("진입할 메인 농장 씬 이름")]
-    public string gameSceneName = "SampleScene";
+    public string gameSceneName = "TestScene"; // 생성형 테스트 씬 (Assets/Scenes/Generated/TestScene.unity)
 
     [Header("UI References")]
     public Button btnNewGame;
