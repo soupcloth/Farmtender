@@ -24,7 +24,7 @@ public static class PlayerAnimationSetupTool
 
     private const int CellSize = 32;
     private const int PixelsPerUnit = 16;
-    private const float WalkFps = 6f; // 약 150~170ms 간격
+    private const float WalkFps = 10f; // 걷기 기준 프레임레이트: 4프레임 한 바퀴 0.4초 (달리기는 Animator 속도 배율로 더 빠르게)
 
     [MenuItem("Tools/Farmtender/Setup Player Animation")]
     public static void SetupPlayerAnimation()
@@ -206,6 +206,13 @@ public static class PlayerAnimationSetupTool
         controller.AddParameter("MoveX", AnimatorControllerParameterType.Float);
         controller.AddParameter("MoveY", AnimatorControllerParameterType.Float);
         controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
+        // 걷기/달리기 재생 속도 배율 (걷기 1, 달리기는 PlayerController가 더 큰 값을 전달)
+        controller.AddParameter(new AnimatorControllerParameter
+        {
+            name = "AnimSpeed",
+            type = AnimatorControllerParameterType.Float,
+            defaultFloat = 1f
+        });
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
@@ -214,6 +221,8 @@ public static class PlayerAnimationSetupTool
         idle.motion = idleClip;
         AnimatorState walk = sm.AddState("Walk_Down");
         walk.motion = walkClip;
+        walk.speedParameterActive = true;
+        walk.speedParameter = "AnimSpeed";
         sm.defaultState = idle;
 
         AnimatorStateTransition toWalk = idle.AddTransition(walk);

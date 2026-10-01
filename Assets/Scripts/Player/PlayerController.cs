@@ -8,6 +8,8 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float moveSpeed = 4f;
     [Tooltip("쉬프트를 누르고 있을 때의 달리기 속도")]
     [SerializeField] private float runSpeed = 7f;
+    [Tooltip("달리는 동안 걷기 애니메이션 재생 속도 배율 (걷기는 1)")]
+    [SerializeField] private float runAnimSpeed = 1.7f;
 
     [Header("Smoothness")]
     [Tooltip("버튼을 누를 때 목표 속도에 도달하는 가속도")]
@@ -26,6 +28,7 @@ public class PlayerController : MonoBehaviour
     private static readonly int MoveXHash = Animator.StringToHash("MoveX");
     private static readonly int MoveYHash = Animator.StringToHash("MoveY");
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
+    private static readonly int AnimSpeedHash = Animator.StringToHash("AnimSpeed");
     private Animator animator;
 
     private void Awake()
@@ -68,6 +71,10 @@ public class PlayerController : MonoBehaviour
         // 멈춰 있어도 마지막으로 바라본 방향을 유지해야 대기 모션이 방향을 따른다
         animator.SetFloat(MoveXHash, lastFacingDirection.x);
         animator.SetFloat(MoveYHash, lastFacingDirection.y);
+
+        // 달리기(Shift)는 걷기보다 애니메이션도 더 빠르게 재생한다
+        bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        animator.SetFloat(AnimSpeedHash, running ? runAnimSpeed : 1f);
     }
 
     private void FixedUpdate()
