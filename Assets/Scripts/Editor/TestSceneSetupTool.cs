@@ -519,6 +519,8 @@ public static class TestSceneSetupTool
 
         SpriteRenderer sr = player.GetComponent<SpriteRenderer>();
         sr.sortingOrder = 5;
+        // Y정렬 기준점을 스프라이트 중앙이 아니라 피벗(발바닥)으로: 차량 등과 앞뒤를 발 위치로 비교한다.
+        sr.spriteSortPoint = SpriteSortPoint.Pivot;
 
         // 대기(Idle) 스프라이트가 있으면 적용, 없으면 기존 파란 사각형 유지
         Sprite idleSprite = LoadPixelSprite(PlayerIdleSpritePath, 16, pivotBottom: true); // 16 PPU: 32px 캔버스 = 2유닛, 피벗=발바닥
