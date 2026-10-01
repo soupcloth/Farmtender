@@ -68,6 +68,7 @@ public class CarAI : MonoBehaviour
     private float pubBezierT = 0f;
     private float pubBezierLen = 1f;
     private Vector2 pubP0, pubP1, pubP2;
+    private float pubExitX = -21f; // 출차 정지선의 x좌표 (출구 통로 x, 또는 탈취 후 내린 위치에 따라 입구 쪽 통로 x)
 
     [Header("Blinkers")]
     [SerializeField] private SpriteRenderer leftBlinker;
@@ -852,61 +853,70 @@ public class CarAI : MonoBehaviour
 
             if (PubParkingManager.Instance.exitNode != null)
             {
-                Vector2 exitNodePos = PubParkingManager.Instance.exitNode.position;
-                float exitX = exitNodePos.x;
-
-                // ── Phase 1: 내부 직진 탈출 (슬롯 → 통로 → ExitNode 직전 정지선) ──────
                 // 주차칸 → 레인 → 출구 통로 → 정지선. 다른 주차칸을 밟지 않는 경로는 PubParkingManager가 만든다.
-                parkingPath.Clear();
-                foreach (Vector2 p in PubParkingManager.Instance.GetExitPath(parkingSlotIndex))
-                    parkingPath.Enqueue(p);
-
-                hasStoppedAtPubExit = false;
-                exitStopWaitTimer = 0.5f;
-
-                // ── Phase 2 베지어 제어점 미리 계산 ──────────────────────────────────
-                // P0: 정지선 (4.5f) - 베지어 시작점
-                // P1: 코너 모서리 (exitX, 도로 차선 y)
-                // P2: 본선 차선 합류 완료 지점 (차선 방향으로 3.5f 전진)
-                bool turnLeft = Random.value > 0.5f;
-                if (turnLeft)
-                {
-                    exitTurnIntent = TurnIntent.TurnLeft;
-                    exitLaneDirection = Vector2.right;
-                    // 동행 차선 y = -0.75f 로 좌회전
-                    pubP0 = new Vector2(exitX, 4.5f);
-                    pubP1 = new Vector2(exitX, -0.75f);         // 직각 코너 모서리
-                    pubP2 = new Vector2(exitX + 3.5f, -0.75f);  // 차선 합류 완료
-                }
-                else
-                {
-                    exitTurnIntent = TurnIntent.TurnRight;
-                    exitLaneDirection = Vector2.left;
-                    // 서행 차선 y = 1.75f 로 우회전
-                    pubP0 = new Vector2(exitX, 4.5f);
-                    pubP1 = new Vector2(exitX, 1.75f);          // 직각 코너 모서리
-                    pubP2 = new Vector2(exitX - 3.5f, 1.75f);   // 차선 합류 완료
-                }
-                pubBezierLen = (Vector2.Distance(pubP0, pubP1) + Vector2.Distance(pubP1, pubP2)) * 0.85f;
-                if (pubBezierLen < 0.1f) pubBezierLen = 0.1f;
-                pubBezierT = 0f;
-                pubPhase = 1; // Phase 1 = 내부 직진 (ExitPub에서 pubPhase 1=직진, 2=베지어)
-
-                // [Fix #4] isCustomerCar가 true로 남아있으면 UpdateDrive()에서 매 프레임
-                // 호출되는 CheckPubEntrance()가 이 차량을 여전히 "손님 차"로 취급해서,
-                // 출차 직후 도로에 합류한 차가 다시 같은 펍 입구 판정에 걸려 재입차하는
-                // 루프가 생길 수 있었음. 출차를 시작하는 시점에 손님 플래그를 꺼서
-                // 다시는 CheckPubEntrance 로직을 타지 않도록 함.
-                isCustomerCar = false;
-
-                hasTriggeredBlinker = false;
-                ChangeState(CarState.ExitPub);
+                BeginPubExit(PubParkingManager.Instance.GetExitPath(parkingSlotIndex), PubParkingManager.Instance.exitNode.position.x);
             }
             else
             {
                 ChangeState(CarState.Drive);
             }
         }
+    }
+
+    /// <summary>
+    /// 주차장 출차(ExitPub)를 시작한다. path는 정지선(마지막 점, y=4.5)까지의 주차장 내부 경로,
+    /// stopX는 정지선의 x좌표(출구 통로 x). 주차 중 출차와 "탈취 후 주차장에서 내림" 모두 이 함수를 쓴다.
+    /// </summary>
+    private void BeginPubExit(List<Vector2> path, float stopX)
+    {
+        float exitX = stopX;
+
+        // ── Phase 1: 내부 이동 (현재 위치 → 레인 → 출구 통로 → 정지선) ──────
+        parkingPath.Clear();
+        foreach (Vector2 p in path)
+            parkingPath.Enqueue(p);
+
+        hasStoppedAtPubExit = false;
+        exitStopWaitTimer = 0.5f;
+        pubExitX = exitX;
+
+        // ── Phase 2 베지어 제어점 미리 계산 ──────────────────────────────────
+        // P0: 정지선 (4.5f) - 베지어 시작점
+        // P1: 코너 모서리 (exitX, 도로 차선 y)
+        // P2: 본선 차선 합류 완료 지점 (차선 방향으로 3.5f 전진)
+        bool turnLeft = Random.value > 0.5f;
+        if (turnLeft)
+        {
+            exitTurnIntent = TurnIntent.TurnLeft;
+            exitLaneDirection = Vector2.right;
+            // 동행 차선 y = -0.75f 로 좌회전
+            pubP0 = new Vector2(exitX, 4.5f);
+            pubP1 = new Vector2(exitX, -0.75f);         // 직각 코너 모서리
+            pubP2 = new Vector2(exitX + 3.5f, -0.75f);  // 차선 합류 완료
+        }
+        else
+        {
+            exitTurnIntent = TurnIntent.TurnRight;
+            exitLaneDirection = Vector2.left;
+            // 서행 차선 y = 1.75f 로 우회전
+            pubP0 = new Vector2(exitX, 4.5f);
+            pubP1 = new Vector2(exitX, 1.75f);          // 직각 코너 모서리
+            pubP2 = new Vector2(exitX - 3.5f, 1.75f);   // 차선 합류 완료
+        }
+        pubBezierLen = (Vector2.Distance(pubP0, pubP1) + Vector2.Distance(pubP1, pubP2)) * 0.85f;
+        if (pubBezierLen < 0.1f) pubBezierLen = 0.1f;
+        pubBezierT = 0f;
+        pubPhase = 1; // Phase 1 = 내부 직진 (ExitPub에서 pubPhase 1=직진, 2=베지어)
+
+        // [Fix #4] isCustomerCar가 true로 남아있으면 UpdateDrive()에서 매 프레임
+        // 호출되는 CheckPubEntrance()가 이 차량을 여전히 "손님 차"로 취급해서,
+        // 출차 직후 도로에 합류한 차가 다시 같은 펍 입구 판정에 걸려 재입차하는
+        // 루프가 생길 수 있었음. 출차를 시작하는 시점에 손님 플래그를 꺼서
+        // 다시는 CheckPubEntrance 로직을 타지 않도록 함.
+        isCustomerCar = false;
+
+        hasTriggeredBlinker = false;
+        ChangeState(CarState.ExitPub);
     }
 
     private void UpdateExitPub()
@@ -1068,9 +1078,7 @@ public class CarAI : MonoBehaviour
 
     private bool IsPubExitClearToMerge(TurnIntent exitIntent)
     {
-        float exitX = PubParkingManager.Instance != null && PubParkingManager.Instance.exitNode != null
-            ? PubParkingManager.Instance.exitNode.position.x
-            : -21.0f;
+        float exitX = pubExitX;
 
         float scanDistance = 12.0f; // 본선 도로 접근 차량 감지 거리 (12m)
 
@@ -1253,8 +1261,21 @@ public class CarAI : MonoBehaviour
 
         currentSpeed = 0f;
         if (rb != null) rb.linearVelocity = Vector2.zero;
-        ChangeState(CarState.RejoinRoute);
         StartCoroutine(RadarTickRoutine());
+
+        // 주차장 안(진입로/출구 통로 포함)에서 내렸다면, 도로로 가로질러 가지 않고
+        // 주차 차량의 출차와 똑같이 레인과 출구 통로를 따라 정지선까지 나간 뒤 도로에 합류한다.
+        List<Vector2> lotPath;
+        float stopX;
+        if (PubParkingManager.Instance != null
+            && PubParkingManager.Instance.TryGetLotExitPath(transform.position, out lotPath, out stopX))
+        {
+            currentDirection = transform.up;
+            BeginPubExit(lotPath, stopX);
+            return;
+        }
+
+        ChangeState(CarState.RejoinRoute);
     }
 
     private void UpdateRejoinRoute()
