@@ -2002,22 +2002,108 @@ public static class TestSceneSetupTool
 
         GameObject exitNode = new GameObject("Exit_Node");
         exitNode.transform.SetParent(parkingMgrObj.transform);
-        exitNode.transform.localPosition = new Vector3(-8f, 0f, 0f);
+        exitNode.transform.localPosition = new Vector3(-9f, 0f, 0f); // 서쪽 출구 통로 (월드 x = -22)
         parkingMgr.exitNode = exitNode.transform;
 
-        // Parking Slots
-        for (int i = 1; i <= 3; i++)
+        BuildParkingLot(parkingMgrObj.transform, parkingMgr);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  주차장 (17칸) - 아래 줄 5 + 가운데 줄 5 + 맨 위 줄 7
+    //  좌표는 모두 월드 좌표. 칸 폭 3, 차는 칸 중앙에 주차.
+    //
+    //   y 32.4 ┌──┬──┬──┬──┬──┬──┬──┐
+    //          │T1│T2│T3│T4│T5│T6│T7│  맨 위 줄 (위를 보며 주차, 북측 레인에서 진입)
+    //   y 28.2 ├──┴──┴──┴──┴──┴──┴──┤
+    //          │   북측 레인 y=26.75  │
+    //   y 25.3 │  ┌──┬──┬──┬──┬──┐  │
+    //          │  │A1│A2│A3│A4│A5│  │  가운데 줄 (아래를 보며 주차, 북측 레인에서 진입)
+    //   y 21.7 │  ├──┼──┼──┼──┼──┤  │
+    //          │  │B1│B2│B3│B4│B5│  │  아래 줄 (위를 보며 주차, 남측 레인에서 진입)
+    //   y 18.1 │  └──┴──┴──┴──┴──┘  │
+    //          │   남측 레인 y=16.05  │
+    //   y 14   │      [ 펍 건물 ]     │
+    // ═══════════════════════════════════════════════════════════
+    private static void BuildParkingLot(Transform lotParent, PubParkingManager mgr)
+    {
+        const float LotLeft = -23.5f, LotRight = -2.5f, LotBottom = 4.0f, LotTop = 32.4f;
+        const float TopRowBottom = 28.2f, MidBlockBottom = 18.1f, MidBlockTop = 25.3f, MidDivideY = 21.7f;
+        const float LaneSouthY = 16.05f, LaneNorthY = 26.75f;
+        const float RowBY = 19.9f, RowAY = 23.5f, TopRowY = 30.3f;
+
+        // 바닥 (회색)
+        GameObject ground = CreateQuadSprite("Parking_Lot_Ground");
+        ground.transform.SetParent(lotParent, true);
+        ground.transform.position = new Vector3((LotLeft + LotRight) * 0.5f, (LotBottom + LotTop) * 0.5f, 0f);
+        ground.transform.localScale = new Vector3(LotRight - LotLeft, LotTop - LotBottom, 1f);
+        SpriteRenderer groundSr = ground.GetComponent<SpriteRenderer>();
+        groundSr.color = new Color(0.77f, 0.77f, 0.77f);
+        groundSr.sortingOrder = -8; // 풀밭(-10) 위, 선/차량 아래
+
+        // 흰색 구분선 (건물 쪽 아래변은 입출구가 이어지므로 그리지 않음)
+        Transform lines = new GameObject("Parking_Lines").transform;
+        lines.SetParent(lotParent, true);
+        float midHeight = MidBlockTop - MidBlockBottom;
+
+        CreateLotLine(lines, "Border_Top", new Vector2((LotLeft + LotRight) * 0.5f, LotTop), new Vector2(LotRight - LotLeft, 1f), true);
+        CreateLotLine(lines, "Border_Left", new Vector2(LotLeft, (LotBottom + LotTop) * 0.5f), new Vector2(1f, LotTop - LotBottom), false);
+        CreateLotLine(lines, "Border_Right", new Vector2(LotRight, (LotBottom + LotTop) * 0.5f), new Vector2(1f, LotTop - LotBottom), false);
+
+        for (int k = 1; k <= 6; k++) // 맨 위 줄 세로 구분선
         {
-            GameObject slotObj = new GameObject($"Slot_0{i}");
-            slotObj.transform.SetParent(parkingMgrObj.transform);
-            slotObj.transform.localPosition = new Vector3(-6f + (i * 3f), 4f, 0f); 
-            // 위쪽 방향을 바라보게 회전 (자동차가 위를 보며 주차)
-            slotObj.transform.localRotation = Quaternion.Euler(0, 0, 0); 
-            
-            ParkingSlot pSlot = new ParkingSlot();
-            pSlot.spot = slotObj.transform;
-            parkingMgr.slots.Add(pSlot);
+            CreateLotLine(lines, $"Top_Divider_{k}", new Vector2(LotLeft + 3f * k, (TopRowBottom + LotTop) * 0.5f),
+                new Vector2(1f, LotTop - TopRowBottom), false);
         }
+        for (int k = 0; k <= 5; k++) // 가운데 블록 세로 구분선 (A/B 줄 공통)
+        {
+            CreateLotLine(lines, $"Mid_Divider_{k}", new Vector2(-20.5f + 3f * k, (MidBlockBottom + MidBlockTop) * 0.5f),
+                new Vector2(1f, midHeight), false);
+        }
+        CreateLotLine(lines, "Mid_Horizontal", new Vector2(-13f, MidDivideY), new Vector2(15f, 1f), true);
+
+        // 진입/진출 레인 중심선
+        GameObject laneSouth = new GameObject("Lane_South");
+        laneSouth.transform.SetParent(lotParent, true);
+        laneSouth.transform.position = new Vector3(-5f, LaneSouthY, 0f);
+        mgr.laneSouthNode = laneSouth.transform;
+
+        GameObject laneNorth = new GameObject("Lane_North");
+        laneNorth.transform.SetParent(lotParent, true);
+        laneNorth.transform.position = new Vector3(-5f, LaneNorthY, 0f);
+        mgr.laneNorthNode = laneNorth.transform;
+
+        // 주차칸 17개. 입구(동쪽)에서 가까운 칸부터 번호를 매겨 먼저 채운다.
+        int n = 1;
+        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, -7f - 3f * k, RowBY, 0f, ParkingLane.South);   // 아래 줄 B
+        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, -7f - 3f * k, RowAY, 180f, ParkingLane.North); // 가운데 줄 A
+        for (int k = 0; k < 7; k++) AddParkingSlot(lotParent, mgr, ref n, -4f - 3f * k, TopRowY, 0f, ParkingLane.North); // 맨 위 줄
+    }
+
+    private static void AddParkingSlot(Transform parent, PubParkingManager mgr, ref int number, float x, float y, float zRot, ParkingLane lane)
+    {
+        GameObject slotObj = new GameObject($"Slot_{number:00}");
+        slotObj.transform.SetParent(parent, true);
+        slotObj.transform.position = new Vector3(x, y, 0f);
+        slotObj.transform.rotation = Quaternion.Euler(0f, 0f, zRot); // 0=위를 보며, 180=아래를 보며 주차
+        number++;
+
+        ParkingSlot pSlot = new ParkingSlot();
+        pSlot.spot = slotObj.transform;
+        pSlot.lane = lane;
+        mgr.slots.Add(pSlot);
+    }
+
+    /// <summary>흰색 주차선 한 줄. horizontal이면 size.x가 길이, 아니면 size.y가 길이이고 반대쪽 두께는 0.12로 고정.</summary>
+    private static void CreateLotLine(Transform parent, string name, Vector2 center, Vector2 size, bool horizontal)
+    {
+        const float Thickness = 0.12f;
+        GameObject line = CreateQuadSprite(name);
+        line.transform.SetParent(parent, true);
+        line.transform.position = new Vector3(center.x, center.y, 0f);
+        line.transform.localScale = horizontal ? new Vector3(size.x, Thickness, 1f) : new Vector3(Thickness, size.y, 1f);
+        SpriteRenderer sr = line.GetComponent<SpriteRenderer>();
+        sr.color = Color.white;
+        sr.sortingOrder = -7; // 바닥 위
     }
 
     private static void CreateWall(Transform parent, string name, Vector3 localPos, Vector2 size)

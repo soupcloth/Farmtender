@@ -1,10 +1,14 @@
 using UnityEngine;
 using System.Collections.Generic;
 
+/// <summary>슬롯이 어느 통로(레인)에서 진입하는지. South=건물 쪽(아래) 통로, North=위쪽 통로.</summary>
+public enum ParkingLane { South, North }
+
 [System.Serializable]
-public class ParkingSlot 
+public class ParkingSlot
 {
     public Transform spot;
+    public ParkingLane lane;
     public bool isOccupied;
     public bool isReserved; // 다른 차가 찜했는지 여부
 }
@@ -16,6 +20,18 @@ public class PubParkingManager : MonoBehaviour
     public Transform entranceNode; // 도로에서 공터로 진입하는 경유점
     public Transform exitNode;     // 공터에서 도로로 나가는 출구점
     public List<ParkingSlot> slots = new List<ParkingSlot>();
+
+    [Header("Parking Lanes")]
+    [Tooltip("건물 쪽(아래) 통로의 중심선. 이 Transform의 y 좌표만 사용한다.")]
+    public Transform laneSouthNode;
+    [Tooltip("위쪽 통로의 중심선. 이 Transform의 y 좌표만 사용한다.")]
+    public Transform laneNorthNode;
+
+    // 출구 정지선 Y (CarAI의 출차 정지선 판정과 같은 값)
+    public const float ExitStopLineY = 4.5f;
+    // 통로에서 주차칸 쪽으로 꺾기 시작하는 지점의 오프셋 / 코너 앞 직선 거리
+    private const float TurnOffset = 0.9f;
+    private const float StraightRun = 2.5f;
 
     [Header("Enter Waypoints")]
     [Tooltip("서행 차선(서쪽 이동)에서 좌회전으로 진입하는 차량용 웨이포인트. 진입 순서대로 배치.")]
@@ -106,14 +122,88 @@ public class PubParkingManager : MonoBehaviour
             }
         }
 
-        // 슬롯 앞 통로(Aisle) + 최종 슬롯 추가 (공통, 직선 구간)
-        if (targetSpot != null && entranceNode != null)
+        // 주차장 내부 구간: 다른 주차칸을 밟지 않도록 통로(레인)만 따라가서 목표 칸으로 들어간다.
+        if (targetSpot != null)
         {
-            path.Enqueue(new Vector2(targetSpot.position.x, entranceNode.position.y));
-            path.Enqueue(targetSpot.position);
+            foreach (Vector2 p in BuildLotEnterPoints(targetSpot))
+                path.Enqueue(p);
         }
 
         return path;
+    }
+
+    private int FindSlotIndex(Transform spot)
+    {
+        for (int i = 0; i < slots.Count; i++)
+            if (slots[i].spot == spot) return i;
+        return -1;
+    }
+
+    private bool TryGetLaneY(ParkingSlot slot, out float laneY)
+    {
+        Transform lane = slot.lane == ParkingLane.South ? laneSouthNode : laneNorthNode;
+        laneY = lane != null ? lane.position.y : 0f;
+        return lane != null;
+    }
+
+    /// <summary>
+    /// 입구 통로(entranceNode.x)에서 출발해 슬롯의 레인을 따라 이동한 뒤 주차칸으로 꺾어 들어가는 점들.
+    /// 레인 밖(=다른 주차칸 위)으로는 나가지 않는다.
+    /// </summary>
+    private List<Vector2> BuildLotEnterPoints(Transform targetSpot)
+    {
+        var pts = new List<Vector2>();
+        int idx = FindSlotIndex(targetSpot);
+        Vector2 spotPos = targetSpot.position;
+        float laneY = 0f;
+
+        if (idx < 0 || entranceNode == null || !TryGetLaneY(slots[idx], out laneY))
+        {
+            // 레인 정보가 없으면 예전 방식(통로 y → 슬롯)으로 폴백
+            if (entranceNode != null) pts.Add(new Vector2(spotPos.x, entranceNode.position.y));
+            pts.Add(spotPos);
+            return pts;
+        }
+
+        float corridorX = entranceNode.position.x;
+        float toward = Mathf.Sign(spotPos.y - laneY); // 레인에서 주차칸이 있는 쪽
+
+        pts.Add(new Vector2(corridorX, laneY));
+        if (spotPos.x < corridorX - StraightRun)
+            pts.Add(new Vector2(spotPos.x + StraightRun, laneY));     // 코너 앞 직선
+        pts.Add(new Vector2(spotPos.x, laneY + toward * TurnOffset)); // 주차칸 쪽으로 꺾는 지점
+        pts.Add(spotPos);
+        return pts;
+    }
+
+    /// <summary>
+    /// 주차칸 → 레인 → 출구 통로(exitNode.x) → 출구 정지선까지의 출차 경로.
+    /// 마지막 점은 항상 (exitNode.x, ExitStopLineY) 이다.
+    /// </summary>
+    public List<Vector2> GetExitPath(int slotIndex)
+    {
+        var pts = new List<Vector2>();
+        float exitX = exitNode != null ? exitNode.position.x : -21f;
+        float laneY = 0f;
+
+        if (slotIndex >= 0 && slotIndex < slots.Count && slots[slotIndex].spot != null
+            && TryGetLaneY(slots[slotIndex], out laneY))
+        {
+            Vector2 spotPos = slots[slotIndex].spot.position;
+            float toward = Mathf.Sign(spotPos.y - laneY);
+
+            pts.Add(new Vector2(spotPos.x, laneY + toward * TurnOffset)); // 칸에서 레인으로 나오는 지점
+            if (spotPos.x - exitX > StraightRun)
+                pts.Add(new Vector2(exitX + StraightRun, laneY));         // 레인을 따라 서쪽으로
+            pts.Add(new Vector2(exitX, laneY - toward * TurnOffset));     // 출구 통로로 꺾기
+        }
+        else if (exitNode != null)
+        {
+            pts.Add(exitNode.position); // 레인 정보가 없으면 예전 방식
+        }
+
+        pts.Add(new Vector2(exitX, ExitStopLineY));
+        return pts;
     }
 
     private Vector2 GetCatmullRomPosition(float t, Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)

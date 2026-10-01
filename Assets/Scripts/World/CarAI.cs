@@ -853,10 +853,10 @@ public class CarAI : MonoBehaviour
                 float exitX = exitNodePos.x;
 
                 // ── Phase 1: 내부 직진 탈출 (슬롯 → 통로 → ExitNode 직전 정지선) ──────
+                // 주차칸 → 레인 → 출구 통로 → 정지선. 다른 주차칸을 밟지 않는 경로는 PubParkingManager가 만든다.
                 parkingPath.Clear();
-                parkingPath.Enqueue(new Vector2(transform.position.x, exitNodePos.y)); // 슬롯 앞 통로
-                parkingPath.Enqueue(exitNodePos);                                       // ExitNode
-                parkingPath.Enqueue(new Vector2(exitX, 4.5f));                         // 정지선
+                foreach (Vector2 p in PubParkingManager.Instance.GetExitPath(parkingSlotIndex))
+                    parkingPath.Enqueue(p);
 
                 hasStoppedAtPubExit = false;
                 exitStopWaitTimer = 0.5f;
