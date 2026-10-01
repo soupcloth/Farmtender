@@ -2031,27 +2031,92 @@ public static class TestSceneSetupTool
         // Entrance & Exit Nodes
         GameObject entranceNode = new GameObject("Entrance_Node");
         entranceNode.transform.SetParent(parkingMgrObj.transform);
-        entranceNode.transform.localPosition = new Vector3(8f, 0f, 0f); // 도로 쪽에 가깝게
+        entranceNode.transform.localPosition = new Vector3(8.75f, 0f, 0f); // 동쪽 입구 통로 (월드 x = -4.25)
         parkingMgr.entranceNode = entranceNode.transform;
 
         GameObject exitNode = new GameObject("Exit_Node");
         exitNode.transform.SetParent(parkingMgrObj.transform);
-        exitNode.transform.localPosition = new Vector3(-8f, 0f, 0f);
+        exitNode.transform.localPosition = new Vector3(-8.75f, 0f, 0f); // 서쪽 출구 통로 (월드 x = -21.75)
         parkingMgr.exitNode = exitNode.transform;
 
-        // Parking Slots
-        for (int i = 1; i <= 3; i++)
+        BuildParkingLot(parkingMgrObj.transform, parkingMgr);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  주차장 (10칸) - 아래 줄 5 + 가운데 줄 5
+    //  좌표는 모두 월드 좌표. 칸 폭 3, 차는 칸 중앙에 주차.
+    //
+    //          │   북측 레인 y=26.75  │
+    //   y 25.3 │  ┌──┬──┬──┬──┬──┐  │
+    //          │  │A1│A2│A3│A4│A5│  │  가운데 줄 (아래를 보며 주차, 북측 레인에서 진입)
+    //   y 21.7 │  ├──┼──┼──┼──┼──┤  │
+    //          │  │B1│B2│B3│B4│B5│  │  아래 줄 (위를 보며 주차, 남측 레인에서 진입)
+    //   y 18.1 │  └──┴──┴──┴──┴──┘  │
+    //          │   남측 레인 y=16.05  │
+    //   y 14   │      [ 펍 건물 ]     │
+    // ═══════════════════════════════════════════════════════════
+    private static void BuildParkingLot(Transform lotParent, PubParkingManager mgr)
+    {
+        const float MidBlockBottom = 18.1f, MidBlockTop = 25.3f, MidDivideY = 21.7f;
+        const float LaneSouthY = 16.05f, LaneNorthY = 26.75f;
+        const float RowBY = 19.9f, RowAY = 23.5f;
+        // 입/출구 통로 x: 주차 블록 바깥 선(-20.5 / -5.5)과 주차장 경계(-23 / -3)의 한가운데
+        const float EnterCorridorX = -4.25f;
+
+        // 흰색 칸 구분선만 그린다 (바닥 색, 주차장 바깥 테두리는 그리지 않음)
+        Transform lines = new GameObject("Parking_Lines").transform;
+        lines.SetParent(lotParent, true);
+        float midHeight = MidBlockTop - MidBlockBottom;
+
+        for (int k = 0; k <= 5; k++) // 가운데 블록 세로 구분선 (A/B 줄 공통)
         {
-            GameObject slotObj = new GameObject($"Slot_0{i}");
-            slotObj.transform.SetParent(parkingMgrObj.transform);
-            slotObj.transform.localPosition = new Vector3(-6f + (i * 3f), 4f, 0f); 
-            // 위쪽 방향을 바라보게 회전 (자동차가 위를 보며 주차)
-            slotObj.transform.localRotation = Quaternion.Euler(0, 0, 0); 
-            
-            ParkingSlot pSlot = new ParkingSlot();
-            pSlot.spot = slotObj.transform;
-            parkingMgr.slots.Add(pSlot);
+            CreateLotLine(lines, $"Mid_Divider_{k}", new Vector2(-20.5f + 3f * k, (MidBlockBottom + MidBlockTop) * 0.5f),
+                new Vector2(1f, midHeight), false);
         }
+        CreateLotLine(lines, "Mid_Horizontal", new Vector2(-13f, MidDivideY), new Vector2(15f, 1f), true);
+
+        // 진입/진출 레인 중심선
+        GameObject laneSouth = new GameObject("Lane_South");
+        laneSouth.transform.SetParent(lotParent, true);
+        laneSouth.transform.position = new Vector3(EnterCorridorX, LaneSouthY, 0f);
+        mgr.laneSouthNode = laneSouth.transform;
+
+        GameObject laneNorth = new GameObject("Lane_North");
+        laneNorth.transform.SetParent(lotParent, true);
+        laneNorth.transform.position = new Vector3(EnterCorridorX, LaneNorthY, 0f);
+        mgr.laneNorthNode = laneNorth.transform;
+
+        // 주차칸 10개. 입구(동쪽)에서 가까운 칸부터 번호를 매겨 먼저 채운다.
+        int n = 1;
+        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, -7f - 3f * k, RowBY, 0f, ParkingLane.South);   // 아래 줄 B
+        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, -7f - 3f * k, RowAY, 180f, ParkingLane.North); // 가운데 줄 A
+    }
+
+    private static void AddParkingSlot(Transform parent, PubParkingManager mgr, ref int number, float x, float y, float zRot, ParkingLane lane)
+    {
+        GameObject slotObj = new GameObject($"Slot_{number:00}");
+        slotObj.transform.SetParent(parent, true);
+        slotObj.transform.position = new Vector3(x, y, 0f);
+        slotObj.transform.rotation = Quaternion.Euler(0f, 0f, zRot); // 0=위를 보며, 180=아래를 보며 주차
+        number++;
+
+        ParkingSlot pSlot = new ParkingSlot();
+        pSlot.spot = slotObj.transform;
+        pSlot.lane = lane;
+        mgr.slots.Add(pSlot);
+    }
+
+    /// <summary>흰색 주차선 한 줄. horizontal이면 size.x가 길이, 아니면 size.y가 길이이고 반대쪽 두께는 0.12로 고정.</summary>
+    private static void CreateLotLine(Transform parent, string name, Vector2 center, Vector2 size, bool horizontal)
+    {
+        const float Thickness = 0.12f;
+        GameObject line = CreateQuadSprite(name);
+        line.transform.SetParent(parent, true);
+        line.transform.position = new Vector3(center.x, center.y, 0f);
+        line.transform.localScale = horizontal ? new Vector3(size.x, Thickness, 1f) : new Vector3(Thickness, size.y, 1f);
+        SpriteRenderer sr = line.GetComponent<SpriteRenderer>();
+        sr.color = Color.white;
+        sr.sortingOrder = -7; // 바닥 위
     }
 
     private static void CreateWall(Transform parent, string name, Vector3 localPos, Vector2 size)
@@ -2086,6 +2151,10 @@ public static class TestSceneSetupTool
 
         CarAI ai = carTemplate.AddComponent<CarAI>();
         ai.normalSpeed = 6f;
+        // [TEMP] 주차장 테스트용: 모든 차가 손님 차. 확인 끝나면 이 두 줄을 지워 기본값(0.35)으로 되돌릴 것.
+        SerializedObject carAiSo = new SerializedObject(ai);
+        carAiSo.FindProperty("customerChance").floatValue = 1f;
+        carAiSo.ApplyModifiedProperties();
 
         // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
         // --- NPC 태그 추가 ---
@@ -2234,8 +2303,9 @@ public static class TestSceneSetupTool
         CarSpawner cs = spawner.AddComponent<CarSpawner>();
         cs.carPrefab = prefab;
         cs.spawnDirection = dir;
-        cs.minSpawnInterval = 8f; // 차량 생성 빈도 감소 (최소 대기시간 늘림)
-        cs.maxSpawnInterval = 15f; // 최대 대기시간 늘림
+        // [TEMP] 주차장 테스트용으로 생성 빈도를 크게 올림. 확인 끝나면 원래 값(8f / 15f)으로 되돌릴 것.
+        cs.minSpawnInterval = 2f;
+        cs.maxSpawnInterval = 4f;
     }
 
     [MenuItem("Tools/Farmtender/Setup Main Menu Scene")]
