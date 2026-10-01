@@ -16,10 +16,10 @@ using UnityEngine;
 public class PlayerFootCollider : MonoBehaviour
 {
     [Header("Foot Box (pixels)")]
-    [Tooltip("발 충돌 박스의 가로 크기(px). 16 PPU에서 14px = 0.875 유닛")]
-    [SerializeField] private float footWidthPx = 14f;
-    [Tooltip("발 충돌 박스의 세로 크기(px). 16 PPU에서 9px = 약 0.56 유닛")]
-    [SerializeField] private float footHeightPx = 9f;
+    [Tooltip("발 충돌 박스의 가로 크기(px). 16 PPU에서 13px = 약 0.81 유닛")]
+    [SerializeField] private float footWidthPx = 13f;
+    [Tooltip("발 충돌 박스의 세로 크기(px). 16 PPU에서 8px = 0.5 유닛")]
+    [SerializeField] private float footHeightPx = 8f;
     [Tooltip("박스를 발바닥 선에서 위로 더 띄울 거리(px). 0이면 발바닥 선에 딱 붙는다")]
     [SerializeField] private float footLiftPx = 0f;
     [Tooltip("박스를 좌우로 옮길 거리(px)")]

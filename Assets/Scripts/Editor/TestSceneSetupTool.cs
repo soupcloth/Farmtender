@@ -532,6 +532,16 @@ public static class TestSceneSetupTool
             sr.color = new Color(0.2f, 0.4f, 1f); // 파란색
         }
 
+        // 걷기 애니메이션: 시트가 있으면 슬라이스/클립/컨트롤러를 만들고 Animator를 연결한다.
+        // (이동 값은 PlayerController가 Animator 파라미터 MoveX/MoveY/IsMoving으로 전달)
+        if (PlayerAnimationSetupTool.EnsurePlayerAnimation(out RuntimeAnimatorController animController, out Sprite walkFirstFrame))
+        {
+            sr.sprite = walkFirstFrame;
+            sr.color = Color.white;
+            Animator animator = player.AddComponent<Animator>();
+            animator.runtimeAnimatorController = animController;
+        }
+
         // Rigidbody2D
         Rigidbody2D rb = player.AddComponent<Rigidbody2D>();
         rb.gravityScale = 0f;

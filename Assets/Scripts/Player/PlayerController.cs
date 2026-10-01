@@ -22,16 +22,27 @@ public class PlayerController : MonoBehaviour
     private Rigidbody2D rb;
     private Vector2 movementInput;
 
+    // 애니메이터 파라미터 (Raccoon_AnimatorController: MoveX/MoveY Float, IsMoving Bool)
+    private static readonly int MoveXHash = Animator.StringToHash("MoveX");
+    private static readonly int MoveYHash = Animator.StringToHash("MoveY");
+    private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
+    private Animator animator;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        animator = GetComponent<Animator>();
     }
 
     private void Update()
     {
         movementInput = Vector2.zero;
         if (Time.timeScale == 0f) return;
-        if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) return;
+        if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
+        {
+            UpdateAnimator();
+            return;
+        }
 
         // 방향키(Arrow Keys) 및 WASD 입력
         if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W))    movementInput.y += 1f;
@@ -43,6 +54,20 @@ public class PlayerController : MonoBehaviour
         {
             lastFacingDirection = movementInput.normalized;
         }
+
+        UpdateAnimator();
+    }
+
+    /// <summary>이동 중 여부와 바라보는 방향을 애니메이터에 전달한다. 애니메이터/컨트롤러가 없으면 아무것도 하지 않는다.</summary>
+    private void UpdateAnimator()
+    {
+        if (animator == null || animator.runtimeAnimatorController == null) return;
+
+        bool moving = movementInput != Vector2.zero;
+        animator.SetBool(IsMovingHash, moving);
+        // 멈춰 있어도 마지막으로 바라본 방향을 유지해야 대기 모션이 방향을 따른다
+        animator.SetFloat(MoveXHash, lastFacingDirection.x);
+        animator.SetFloat(MoveYHash, lastFacingDirection.y);
     }
 
     private void FixedUpdate()
