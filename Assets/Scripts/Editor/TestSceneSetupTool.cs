@@ -67,6 +67,7 @@ public static class TestSceneSetupTool
         CreateHUDCanvas();
         CreateCarSystem();
 
+        CreateEnterWaypointGroups();
         InjectWaypointsToPubManager();
 
         // 생성한 씬을 git 추적 대상이 아닌 Generated 폴더에 저장하고 Build Settings에 등록한다.
@@ -179,6 +180,53 @@ public static class TestSceneSetupTool
         CleanupExistingObjects();
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("테스트 오브젝트 삭제 완료!");
+    }
+
+    // 예전에 SampleScene에 손으로 배치했던 펍 진입 웨이포인트 좌표(월드 좌표).
+    // 생성 씬은 매번 빈 씬에서 시작하므로 여기서 코드로 다시 만든다. 위치를 바꾸려면 이 표를 수정한다.
+    private static readonly (string group, (string name, Vector2 pos)[] points)[] EnterWaypointData =
+    {
+        ("EnterWaypoints_group_Left", new[]
+        {
+            ("WP_1_Start",  new Vector2(-3f,    1.79f)),
+            ("WP_2_Start",  new Vector2(-4.47f, 3.32f)),
+            ("WP_3_Corner", new Vector2(-4.96f, 5.57f)),
+            ("WP_4_Corner", new Vector2(-5f,    9.18f)),
+            ("WP_5_Aisle",  new Vector2(-5.02f, 14.61f)),
+        }),
+        ("EnterWaypoints_group_Right", new[]
+        {
+            ("WP_1_Start",  new Vector2(-7.04f, -0.24f)),
+            ("WP_2_Start",  new Vector2(-5.76f, 1.07f)),
+            ("WP_3_Corner", new Vector2(-5.08f, 3.4f)),
+            ("WP_4_Corner", new Vector2(-5.03f, 5.01f)),
+            ("WP_5_Aisle",  new Vector2(-5.02f, 14.6f)),
+        }),
+        ("EnterWaypoints_group_North", new[]
+        {
+            ("WP_1_Start",  new Vector2(-1.01f, 3.35f)),
+            ("WP_2_Start",  new Vector2(-2.49f, 1.85f)),
+            ("WP_3_Corner", new Vector2(-3.82f, 1.85f)),
+            ("WP_4_Corner", new Vector2(-4.94f, 4.67f)),
+            ("WP_5_Aisle",  new Vector2(-5.02f, 14.6f)),
+        }),
+    };
+
+    private static void CreateEnterWaypointGroups()
+    {
+        foreach (var (group, points) in EnterWaypointData)
+        {
+            if (GameObject.Find(group) != null) continue; // 이미 있으면(손으로 배치한 경우) 건드리지 않음
+
+            GameObject groupObj = new GameObject(group);
+            groupObj.transform.position = Vector3.zero;
+            foreach (var (name, pos) in points)
+            {
+                GameObject wp = new GameObject(name);
+                wp.transform.SetParent(groupObj.transform, false);
+                wp.transform.position = new Vector3(pos.x, pos.y, 0f);
+            }
+        }
     }
 
     private static void InjectWaypointsToPubManager()
