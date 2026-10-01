@@ -409,6 +409,29 @@ public static class TestSceneSetupTool
     //  플레이어 생성
     // ═══════════════════════════════════════════════════════════
 
+    private const string PlayerIdleSpritePath = "Assets/Sprites/Characters/_Pose_Racoon_final_.png";
+
+    /// <summary>
+    /// 픽셀아트 PNG를 Sprite(Point 필터, 무압축)로 임포트 설정한 뒤 로드합니다. 파일이 없으면 null.
+    /// </summary>
+    private static Sprite LoadPixelSprite(string path, int pixelsPerUnit)
+    {
+        if (!System.IO.File.Exists(path)) return null;
+
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer != null)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = pixelsPerUnit;
+            importer.filterMode = FilterMode.Point;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
     private static GameObject CreatePlayer(int interactableLayer, TileIndicator indicator)
     {
         GameObject player = CreateQuadSprite("Player");
@@ -416,8 +439,19 @@ public static class TestSceneSetupTool
         player.transform.position = Vector3.zero;
 
         SpriteRenderer sr = player.GetComponent<SpriteRenderer>();
-        sr.color = new Color(0.2f, 0.4f, 1f); // 파란색
         sr.sortingOrder = 5;
+
+        // 대기(Idle) 스프라이트가 있으면 적용, 없으면 기존 파란 사각형 유지
+        Sprite idleSprite = LoadPixelSprite(PlayerIdleSpritePath, 32);
+        if (idleSprite != null)
+        {
+            sr.sprite = idleSprite;
+            sr.color = Color.white;
+        }
+        else
+        {
+            sr.color = new Color(0.2f, 0.4f, 1f); // 파란색
+        }
 
         // Rigidbody2D
         Rigidbody2D rb = player.AddComponent<Rigidbody2D>();
