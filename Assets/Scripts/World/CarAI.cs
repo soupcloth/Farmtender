@@ -32,7 +32,8 @@ public class CarAI : MonoBehaviour
     private bool hasCrossed = false; 
     private bool isRegistered = false;
 
-    public enum CarState { Drive, WaitIntersection, Turn, EnterPub, Parked, ExitPub }
+    // RejoinRoute: 플레이어가 운전하다 내린 뒤, 원래 가던 도로 차선으로 복귀하는 상태 (맨 뒤에 추가해 기존 값을 유지)
+    public enum CarState { Drive, WaitIntersection, Turn, EnterPub, Parked, ExitPub, RejoinRoute }
     public CarState currentState = CarState.Drive;
     
     [Header("Pub Parking")]
@@ -303,6 +304,7 @@ public class CarAI : MonoBehaviour
             case CarState.EnterPub: UpdateEnterPub(); break;
             case CarState.Parked: UpdateParked(); break;
             case CarState.ExitPub: UpdateExitPub(); break;
+            case CarState.RejoinRoute: UpdateRejoinRoute(); break;
         }
 
         if (Mathf.Abs(transform.position.x) > 50f || Mathf.Abs(transform.position.y) > 50f)
@@ -1157,6 +1159,8 @@ public class CarAI : MonoBehaviour
     /// </summary>
     public void BeginPlayerControl()
     {
+        CaptureRoute();
+
         // 입차 중이거나 주차 중이던 차면 칸을 비워준다 (출차 중이면 이미 비워졌으므로 건드리지 않음)
         if ((currentState == CarState.EnterPub || currentState == CarState.Parked)
             && PubParkingManager.Instance != null && parkingSlotIndex >= 0)
@@ -1180,6 +1184,126 @@ public class CarAI : MonoBehaviour
 
         StopAllCoroutines();
         enabled = false;
+    }
+
+    // ── 탈취 후 원래 경로 복귀용 스냅샷 ──
+    private Vector2 resumeRouteDir = Vector2.up;  // 원래 가던 도로 방향 (축 정렬)
+    private bool resumeKeepIntent = true;         // true면 교차로 의도(직진/좌/우회전)를 그대로 이어감
+    private bool resumeWasCustomer = false;
+
+    /// <summary>탈취되는 순간의 상태에서 "원래 가려던 도로 방향"과 의도를 기록한다.</summary>
+    private void CaptureRoute()
+    {
+        // 이미 복귀 중이던 차를 다시 타는 경우엔 기존 기록을 그대로 쓴다
+        if (currentState == CarState.RejoinRoute) return;
+
+        resumeWasCustomer = isCustomerCar;
+        switch (currentState)
+        {
+            case CarState.Drive:
+            case CarState.WaitIntersection:
+                resumeRouteDir = SnapToAxis(currentDirection);
+                resumeKeepIntent = true;
+                break;
+            case CarState.Turn:
+                // 회전 도중이면 회전이 끝났을 때 향하게 될 방향
+                resumeRouteDir = SnapToAxis(GetExitDirection(spawnDirection, intent));
+                resumeKeepIntent = false;
+                break;
+            case CarState.ExitPub:
+                resumeRouteDir = SnapToAxis(exitLaneDirection);
+                resumeKeepIntent = false;
+                break;
+            default: // EnterPub, Parked: 도로 위 경로가 없던 상태 → 서/동 중 한쪽으로 빠져나감
+                resumeRouteDir = Random.value > 0.5f ? Vector2.left : Vector2.right;
+                resumeKeepIntent = false;
+                resumeWasCustomer = false;
+                break;
+        }
+    }
+
+    private static Vector2 SnapToAxis(Vector2 v)
+    {
+        if (Mathf.Abs(v.x) >= Mathf.Abs(v.y)) return new Vector2(Mathf.Sign(v.x), 0f);
+        return new Vector2(0f, Mathf.Sign(v.y));
+    }
+
+    /// <summary>
+    /// 플레이어가 차에서 내렸을 때 호출. AI를 다시 켜고, 원래 가던 방향의 도로 차선으로 복귀시킨 뒤
+    /// 평소처럼 주행(교차로 정지/회전, 펍 진입 등)을 이어가게 한다.
+    /// </summary>
+    public void EndPlayerControl()
+    {
+        enabled = true;
+
+        isCustomerCar = resumeWasCustomer;
+        isWaitingAtIntersection = false;
+        isRegistered = false;
+        waitTimer = 0f;
+        hasTriggeredBlinker = false;
+
+        if (!resumeKeepIntent)
+        {
+            // 의도했던 회전을 이미 마쳤거나 주차장 출신이면, 현재 진행 방향을 새 직진 기준으로 삼는다
+            // (CarAI 출차 후 합류 때 [Fix #3-2]와 같은 이유)
+            intent = TurnIntent.Straight;
+            spawnDirection = resumeRouteDir;
+            hasCrossed = false;
+        }
+
+        currentSpeed = 0f;
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+        ChangeState(CarState.RejoinRoute);
+        StartCoroutine(RadarTickRoutine());
+    }
+
+    private void UpdateRejoinRoute()
+    {
+        if (showHonkVisualTimer > 0f) showHonkVisualTimer -= Time.fixedDeltaTime;
+
+        Vector2 pos = transform.position;
+        Vector2 dir = resumeRouteDir;
+        bool vertical = Mathf.Abs(dir.x) < 0.5f;
+
+        // 진행 방향 오른쪽 차선 좌표 (교차로 중심에서 1.25 떨어진 위치: 위=1.75, 아래=-0.75, 오른쪽=-0.75, 왼쪽=1.75)
+        Vector2 rightOfDir = new Vector2(dir.y, -dir.x);
+        float laneCoord = vertical
+            ? intersectionCenter.x + rightOfDir.x * 1.25f
+            : intersectionCenter.y + rightOfDir.y * 1.25f;
+        float lateral = vertical ? laneCoord - pos.x : laneCoord - pos.y;
+
+        // 차선에 정렬되고 방향도 맞으면 복귀 완료 → 평소 주행(Drive)으로 전환
+        if (Mathf.Abs(lateral) < 0.15f && Vector2.Angle(transform.up, dir) < 10f)
+        {
+            Vector2 snapped = vertical ? new Vector2(laneCoord, pos.y) : new Vector2(pos.x, laneCoord);
+            transform.position = snapped;
+            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.Euler(0, 0, angle - 90f);
+            currentDirection = dir;
+            ChangeState(CarState.Drive);
+            return;
+        }
+
+        // 차선 위 앞쪽 점을 목표로 비스듬히 합류 (옆으로 멀수록 더 멀리 내다본다)
+        float lookAhead = Mathf.Max(3f, Mathf.Abs(lateral) * 1.5f + 2f);
+        Vector2 target = vertical
+            ? new Vector2(laneCoord, pos.y + dir.y * lookAhead)
+            : new Vector2(pos.x + dir.x * lookAhead, laneCoord);
+
+        UpdateRadarAndSpeed(normalSpeed * 0.6f);
+        if (currentSpeed <= 0.01f)
+        {
+            if (rb != null) rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        Vector2 toTarget = target - pos;
+        currentDirection = toTarget.normalized;
+        float rotAngle = Mathf.Atan2(currentDirection.y, currentDirection.x) * Mathf.Rad2Deg;
+        Quaternion targetRotation = Quaternion.Euler(0, 0, rotAngle - 90f);
+        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.fixedDeltaTime * pubRotationSpeed);
+
+        rb.MovePosition(Vector2.MoveTowards(pos, target, currentSpeed * Time.fixedDeltaTime));
     }
 
     public void StartBlinker(TurnIntent turnIntent)
