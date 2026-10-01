@@ -24,6 +24,13 @@ public class IntersectionManager : MonoBehaviour
         }
     }
 
+    /// <summary>대기열/통과 중 목록에서 차량을 완전히 제거한다 (플레이어가 차를 탈취했을 때 등).</summary>
+    public void UnregisterCar(CarAI car)
+    {
+        waitingCars.Remove(car);
+        activeCars.Remove(car);
+    }
+
     public void NotifyCarCleared(CarAI car)
     {
         if (activeCars.Contains(car))
