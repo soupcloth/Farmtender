@@ -37,6 +37,7 @@ public class CarAI : MonoBehaviour
     
     [Header("Pub Parking")]
     public bool isCustomerCar = false;
+    [SerializeField, Range(0f, 1f)] private float customerChance = 0.35f; // 스폰된 차가 펍 손님이 될 확률
     [SerializeField] private float pubCorneringSpeed = 3.2f; // 주차장 전용 서행 속도 (기본 3.2f)
     [SerializeField] private float pubRotationSpeed = 10.0f;  // 주차장 부드러운 차체 회전 속도 (Slerp)
     [SerializeField] private float pubEnterTriggerDistance = 5.0f; // 펍 진입을 시작하는 거리
@@ -268,7 +269,7 @@ public class CarAI : MonoBehaviour
     {
         if (!isInitialized && spawnDirection != Vector2.zero)
         {
-            if (Random.value < 0.35f)
+            if (Random.value < customerChance)
             {
                 if (spawnDirection.x < -0.5f) // East spawn -> heading West
                 {

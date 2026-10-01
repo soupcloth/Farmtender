@@ -2026,28 +2026,15 @@ public static class TestSceneSetupTool
     // ═══════════════════════════════════════════════════════════
     private static void BuildParkingLot(Transform lotParent, PubParkingManager mgr)
     {
-        const float LotLeft = -23.5f, LotRight = -2.5f, LotBottom = 4.0f, LotTop = 32.4f;
+        const float LotLeft = -23.5f, LotTop = 32.4f;
         const float TopRowBottom = 28.2f, MidBlockBottom = 18.1f, MidBlockTop = 25.3f, MidDivideY = 21.7f;
         const float LaneSouthY = 16.05f, LaneNorthY = 26.75f;
         const float RowBY = 19.9f, RowAY = 23.5f, TopRowY = 30.3f;
 
-        // 바닥 (회색)
-        GameObject ground = CreateQuadSprite("Parking_Lot_Ground");
-        ground.transform.SetParent(lotParent, true);
-        ground.transform.position = new Vector3((LotLeft + LotRight) * 0.5f, (LotBottom + LotTop) * 0.5f, 0f);
-        ground.transform.localScale = new Vector3(LotRight - LotLeft, LotTop - LotBottom, 1f);
-        SpriteRenderer groundSr = ground.GetComponent<SpriteRenderer>();
-        groundSr.color = new Color(0.77f, 0.77f, 0.77f);
-        groundSr.sortingOrder = -8; // 풀밭(-10) 위, 선/차량 아래
-
-        // 흰색 구분선 (건물 쪽 아래변은 입출구가 이어지므로 그리지 않음)
+        // 흰색 칸 구분선만 그린다 (바닥 색, 주차장 바깥 테두리는 그리지 않음)
         Transform lines = new GameObject("Parking_Lines").transform;
         lines.SetParent(lotParent, true);
         float midHeight = MidBlockTop - MidBlockBottom;
-
-        CreateLotLine(lines, "Border_Top", new Vector2((LotLeft + LotRight) * 0.5f, LotTop), new Vector2(LotRight - LotLeft, 1f), true);
-        CreateLotLine(lines, "Border_Left", new Vector2(LotLeft, (LotBottom + LotTop) * 0.5f), new Vector2(1f, LotTop - LotBottom), false);
-        CreateLotLine(lines, "Border_Right", new Vector2(LotRight, (LotBottom + LotTop) * 0.5f), new Vector2(1f, LotTop - LotBottom), false);
 
         for (int k = 1; k <= 6; k++) // 맨 위 줄 세로 구분선
         {
@@ -2138,6 +2125,10 @@ public static class TestSceneSetupTool
 
         CarAI ai = carTemplate.AddComponent<CarAI>();
         ai.normalSpeed = 6f;
+        // [TEMP] 주차장 테스트용: 모든 차가 손님 차. 확인 끝나면 이 두 줄을 지워 기본값(0.35)으로 되돌릴 것.
+        SerializedObject carAiSo = new SerializedObject(ai);
+        carAiSo.FindProperty("customerChance").floatValue = 1f;
+        carAiSo.ApplyModifiedProperties();
 
         // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
         // --- NPC 태그 추가 ---
@@ -2286,8 +2277,9 @@ public static class TestSceneSetupTool
         CarSpawner cs = spawner.AddComponent<CarSpawner>();
         cs.carPrefab = prefab;
         cs.spawnDirection = dir;
-        cs.minSpawnInterval = 8f; // 차량 생성 빈도 감소 (최소 대기시간 늘림)
-        cs.maxSpawnInterval = 15f; // 최대 대기시간 늘림
+        // [TEMP] 주차장 테스트용으로 생성 빈도를 크게 올림. 확인 끝나면 원래 값(8f / 15f)으로 되돌릴 것.
+        cs.minSpawnInterval = 2f;
+        cs.maxSpawnInterval = 4f;
     }
 
     [MenuItem("Tools/Farmtender/Setup Main Menu Scene")]
