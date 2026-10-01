@@ -462,7 +462,7 @@ public static class TestSceneSetupTool
         sr.sortingOrder = 5;
 
         // 대기(Idle) 스프라이트가 있으면 적용, 없으면 기존 파란 사각형 유지
-        Sprite idleSprite = LoadPixelSprite(PlayerIdleSpritePath, 32);
+        Sprite idleSprite = LoadPixelSprite(PlayerIdleSpritePath, 16); // 16 PPU: 32px 캔버스 = 2유닛
         if (idleSprite != null)
         {
             sr.sprite = idleSprite;
