@@ -507,6 +507,9 @@ public static class TestSceneSetupTool
         so.FindProperty("tileIndicator").objectReferenceValue = indicator;
         so.ApplyModifiedProperties();
 
+        // 차량 탈취/운전 (E로 탑승·하차)
+        player.AddComponent<PlayerCarDriver>();
+
         return player;
     }
 

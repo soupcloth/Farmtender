@@ -1149,6 +1149,38 @@ public class CarAI : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// 플레이어가 이 차를 탈취해 직접 운전하기 시작할 때 호출한다.
+    /// AI 상태(주차칸 예약, 교차로 대기열, 깜빡이 등)를 정리하고 AI를 끈다.
+    /// 이후 이동은 PlayerCarDriver가 담당한다.
+    /// </summary>
+    public void BeginPlayerControl()
+    {
+        // 입차 중이거나 주차 중이던 차면 칸을 비워준다 (출차 중이면 이미 비워졌으므로 건드리지 않음)
+        if ((currentState == CarState.EnterPub || currentState == CarState.Parked)
+            && PubParkingManager.Instance != null && parkingSlotIndex >= 0)
+        {
+            PubParkingManager.Instance.ReleaseSlot(parkingSlotIndex);
+        }
+        parkingSlotIndex = -1;
+
+        if (IntersectionManager.Instance != null) IntersectionManager.Instance.UnregisterCar(this);
+
+        isWaitingAtIntersection = false;
+        isWaitingToEnterPub = false;
+        isCustomerCar = false;
+        isEnterTweening = false;
+        hasTriggeredBlinker = false;
+        StopBlinker();
+
+        // 다른 AI 차량의 레이더가 이 차를 "움직이는 장애물"로 인식하도록 Drive 상태로 둔다
+        currentState = CarState.Drive;
+        currentSpeed = 0f;
+
+        StopAllCoroutines();
+        enabled = false;
+    }
+
     public void StartBlinker(TurnIntent turnIntent)
     {
         if (turnIntent == TurnIntent.Straight) return;
