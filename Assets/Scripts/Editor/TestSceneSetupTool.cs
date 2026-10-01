@@ -42,6 +42,10 @@ public static class TestSceneSetupTool
         // 카메라/조명만 있는 빈 새 씬에서 처음부터 생성한다.
         EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
+        // [Fix] 기본 새 씬에는 3D용 Directional Light만 있고 Global Light 2D가 없어,
+        // URP 2D 렌더러에서 월드(스프라이트/타일맵)가 전부 검게 나왔다. 2D 전역 조명을 추가한다.
+        CreateGlobalLight2D();
+
         int interactableLayer = RegisterLayerIfMissing(InteractableLayerName);
         if (interactableLayer == -1)
         {
@@ -70,6 +74,22 @@ public static class TestSceneSetupTool
         RegisterTestSceneInBuildSettings();
 
         Debug.Log($"테스트 씬 자동 세팅 완료! ({TestScenePath}) Play 버튼을 눌러 테스트하세요. 이 씬은 git에 올라가지 않습니다.");
+    }
+
+    private static void CreateGlobalLight2D()
+    {
+        // 2D 렌더러에서 쓸모없는 기본 Directional Light는 제거
+        Light[] defaultLights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        foreach (Light l in defaultLights)
+        {
+            if (l.type == LightType.Directional) Object.DestroyImmediate(l.gameObject);
+        }
+
+        GameObject globalObj = new GameObject("Global Light 2D");
+        UnityEngine.Rendering.Universal.Light2D globalLight = globalObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        globalLight.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Global;
+        globalLight.intensity = 1f;
+        globalLight.color = Color.white;
     }
 
     /// <summary>
