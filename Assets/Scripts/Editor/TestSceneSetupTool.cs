@@ -482,7 +482,7 @@ public static class TestSceneSetupTool
     /// <summary>
     /// 픽셀아트 PNG를 Sprite(Point 필터, 무압축)로 임포트 설정한 뒤 로드합니다. 파일이 없으면 null.
     /// </summary>
-    private static Sprite LoadPixelSprite(string path, int pixelsPerUnit)
+    private static Sprite LoadPixelSprite(string path, int pixelsPerUnit, bool pivotBottom = false)
     {
         if (!System.IO.File.Exists(path)) return null;
 
@@ -495,6 +495,17 @@ public static class TestSceneSetupTool
             importer.spritePixelsPerUnit = pixelsPerUnit;
             importer.filterMode = FilterMode.Point;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
+
+            if (pivotBottom)
+            {
+                // 피벗을 발바닥(Bottom Center)으로: 탑뷰 Y정렬/발밑 충돌 기준
+                TextureImporterSettings texSettings = new TextureImporterSettings();
+                importer.ReadTextureSettings(texSettings);
+                texSettings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
+                importer.SetTextureSettings(texSettings);
+                importer.spritePivot = new Vector2(0.5f, 0f);
+            }
+
             importer.SaveAndReimport();
         }
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
@@ -510,7 +521,7 @@ public static class TestSceneSetupTool
         sr.sortingOrder = 5;
 
         // 대기(Idle) 스프라이트가 있으면 적용, 없으면 기존 파란 사각형 유지
-        Sprite idleSprite = LoadPixelSprite(PlayerIdleSpritePath, 16); // 16 PPU: 32px 캔버스 = 2유닛
+        Sprite idleSprite = LoadPixelSprite(PlayerIdleSpritePath, 16, pivotBottom: true); // 16 PPU: 32px 캔버스 = 2유닛, 피벗=발바닥
         if (idleSprite != null)
         {
             sr.sprite = idleSprite;
@@ -528,8 +539,13 @@ public static class TestSceneSetupTool
         rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
-        // Collider
-        player.AddComponent<BoxCollider2D>();
+        // Collider: 캐릭터 전체가 아니라 발밑 1칸만 충돌 (머리/어깨가 벽에 걸리지 않게).
+        // PlayerFootCollider가 BoxCollider2D를 추가하고 크기/오프셋과 Rigidbody2D 설정을 맞춘다.
+        // 스프라이트는 위에서 이미 지정했으므로 그 피벗/PPU를 기준으로 계산된다.
+        player.AddComponent<PlayerFootCollider>();
+
+        // Y정렬 (선택): 컴포넌트는 붙여 두되 기본은 Custom Axis 방식이라 꺼져 있다
+        player.AddComponent<YSortSprite>();
 
         // PlayerController (RequireComponent가 Rigidbody2D를 요구하므로 이미 부착됨)
         player.AddComponent<PlayerController>();
@@ -572,6 +588,10 @@ public static class TestSceneSetupTool
         // 카메라 생성 및 줌 설정 (숫자가 커질수록 더 멀리서 넓게 보임)
         mainCam.orthographic = true;
         mainCam.orthographicSize = 12f; // 유저 요청: 좀 더 멀리서 바라보도록 기존 9에서 12로 증가
+
+        // 탑뷰 Y정렬: 같은 Sorting Order의 스프라이트끼리 피벗 Y가 낮을수록 앞에 그린다
+        mainCam.transparencySortMode = TransparencySortMode.CustomAxis;
+        mainCam.transparencySortAxis = new Vector3(0f, 1f, 0f);
 
         // ── Map_Bounds 생성 (카메라 맵 이동 제한용) ──
         GameObject boundsObj = new GameObject("Map_Bounds");
