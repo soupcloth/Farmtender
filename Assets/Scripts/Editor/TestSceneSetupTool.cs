@@ -2154,10 +2154,6 @@ public static class TestSceneSetupTool
 
         CarAI ai = carTemplate.AddComponent<CarAI>();
         ai.normalSpeed = 6f;
-        // [TEMP] 주차장 테스트용: 모든 차가 손님 차. 확인 끝나면 이 두 줄을 지워 기본값(0.35)으로 되돌릴 것.
-        SerializedObject carAiSo = new SerializedObject(ai);
-        carAiSo.FindProperty("customerChance").floatValue = 1f;
-        carAiSo.ApplyModifiedProperties();
 
         // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
         // --- NPC 태그 추가 ---
@@ -2306,9 +2302,8 @@ public static class TestSceneSetupTool
         CarSpawner cs = spawner.AddComponent<CarSpawner>();
         cs.carPrefab = prefab;
         cs.spawnDirection = dir;
-        // [TEMP] 주차장 테스트용으로 생성 빈도를 크게 올림. 확인 끝나면 원래 값(8f / 15f)으로 되돌릴 것.
-        cs.minSpawnInterval = 2f;
-        cs.maxSpawnInterval = 4f;
+        cs.minSpawnInterval = 8f; // 차량 생성 빈도 감소 (최소 대기시간 늘림)
+        cs.maxSpawnInterval = 15f; // 최대 대기시간 늘림
     }
 
     [MenuItem("Tools/Farmtender/Setup Main Menu Scene")]
