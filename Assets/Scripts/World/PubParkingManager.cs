@@ -32,6 +32,9 @@ public class PubParkingManager : MonoBehaviour
     // 통로에서 주차칸 쪽으로 꺾기 시작하는 지점의 오프셋 / 코너 앞 직선 거리
     private const float TurnOffset = 0.9f;
     private const float StraightRun = 2.5f;
+    // 입구에서 레인으로 꺾을 때: 레인 높이 이만큼 아래까지 직진한 뒤, 서쪽으로 이만큼 가며 레인에 합류
+    private const float LaneCornerRise = 0.9f;
+    private const float LaneCornerRun = 1.2f;
 
     [Header("Enter Waypoints")]
     [Tooltip("서행 차선(서쪽 이동)에서 좌회전으로 진입하는 차량용 웨이포인트. 진입 순서대로 배치.")]
@@ -125,7 +128,12 @@ public class PubParkingManager : MonoBehaviour
         // 주차장 내부 구간: 다른 주차칸을 밟지 않도록 통로(레인)만 따라가서 목표 칸으로 들어간다.
         if (targetSpot != null)
         {
-            foreach (Vector2 p in BuildLotEnterPoints(targetSpot))
+            // 웨이포인트 경로가 끝난 지점(Aisle)에서 그대로 이어서 레인으로 꺾는다.
+            // (입구 통로 x로 옆걸음 하면 오른쪽으로 한 번 꺾였다가 돌아오는 현상이 생긴다)
+            float startX = entranceNode != null ? entranceNode.position.x : 0f;
+            foreach (Vector2 q in path) startX = q.x; // 큐의 마지막 원소 = 경로 끝점
+
+            foreach (Vector2 p in BuildLotEnterPoints(targetSpot, startX))
                 path.Enqueue(p);
         }
 
@@ -147,10 +155,11 @@ public class PubParkingManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 입구 통로(entranceNode.x)에서 출발해 슬롯의 레인을 따라 이동한 뒤 주차칸으로 꺾어 들어가는 점들.
+    /// 입차 웨이포인트 끝점(startX)에서 계속 위로 올라가다 슬롯의 레인으로 좌회전하고,
+    /// 레인을 따라 이동한 뒤 주차칸으로 꺾어 들어가는 점들.
     /// 레인 밖(=다른 주차칸 위)으로는 나가지 않는다.
     /// </summary>
-    private List<Vector2> BuildLotEnterPoints(Transform targetSpot)
+    private List<Vector2> BuildLotEnterPoints(Transform targetSpot, float startX)
     {
         var pts = new List<Vector2>();
         int idx = FindSlotIndex(targetSpot);
@@ -165,11 +174,12 @@ public class PubParkingManager : MonoBehaviour
             return pts;
         }
 
-        float corridorX = entranceNode.position.x;
         float toward = Mathf.Sign(spotPos.y - laneY); // 레인에서 주차칸이 있는 쪽
+        float cornerX = startX - LaneCornerRun;
 
-        pts.Add(new Vector2(corridorX, laneY));
-        if (spotPos.x < corridorX - StraightRun)
+        pts.Add(new Vector2(startX, laneY - LaneCornerRise));         // 같은 x로 계속 직진
+        pts.Add(new Vector2(cornerX, laneY));                         // 레인으로 완만하게 좌회전
+        if (spotPos.x < cornerX - StraightRun)
             pts.Add(new Vector2(spotPos.x + StraightRun, laneY));     // 코너 앞 직선
         pts.Add(new Vector2(spotPos.x, laneY + toward * TurnOffset)); // 주차칸 쪽으로 꺾는 지점
         pts.Add(spotPos);
