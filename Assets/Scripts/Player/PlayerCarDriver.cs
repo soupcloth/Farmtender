@@ -4,7 +4,7 @@ using UnityEngine;
 /// GTA 스타일 차량 탈취/운전. 플레이어 오브젝트에 부착한다.
 ///  - 차 근처에서 E: 탑승 (플레이어는 숨겨지고 카메라가 차를 따라감)
 ///  - W/↑ 가속, S/↓ 브레이크→후진, A/D(←/→) 조향, Space 핸드브레이크
-///  - 운전 중 E: 하차 (속도가 충분히 줄었을 때만). 내린 차는 일정 시간 뒤 사라진다.
+///  - 운전 중 E: 하차 (속도가 충분히 줄었을 때만). 내린 차는 원래 가려던 도로로 복귀해 AI 주행을 이어간다.
 /// 이동은 자전거 모델(앞바퀴 조향)이라 속도가 있어야 방향이 바뀌고, 후진하면 조향이 반대로 먹는다.
 /// </summary>
 public class PlayerCarDriver : MonoBehaviour
@@ -13,8 +13,6 @@ public class PlayerCarDriver : MonoBehaviour
     [SerializeField] private float enterRange = 2.5f;
     [Tooltip("이 속도(절댓값) 이하일 때만 하차할 수 있다")]
     [SerializeField] private float maxExitSpeed = 2f;
-    [Tooltip("하차한 차가 사라지기까지의 시간(초)")]
-    [SerializeField] private float abandonLifetime = 15f;
 
     [Header("Driving")]
     [SerializeField] private float maxForwardSpeed = 10f;
@@ -181,10 +179,6 @@ public class PlayerCarDriver : MonoBehaviour
     {
         UpdatePrompt(false);
 
-        // 하차해서 사라질 예정이던 차를 다시 타면 소멸 타이머 취소
-        AbandonedCar abandoned = car.GetComponent<AbandonedCar>();
-        if (abandoned != null) Destroy(abandoned);
-
         car.BeginPlayerControl();
         drivenCar = car;
         carRb = car.GetComponent<Rigidbody2D>();
@@ -222,8 +216,7 @@ public class PlayerCarDriver : MonoBehaviour
         if (drivenCar != null)
         {
             if (carRb != null) carRb.linearVelocity = Vector2.zero;
-            if (drivenCar.GetComponent<AbandonedCar>() == null)
-                drivenCar.gameObject.AddComponent<AbandonedCar>().lifetime = abandonLifetime;
+            drivenCar.EndPlayerControl(); // 원래 가던 도로 차선으로 복귀해 AI 주행 재개
         }
 
         transform.position = new Vector3(exitPos.x, exitPos.y, transform.position.z);
@@ -375,17 +368,5 @@ public class PlayerCarDriver : MonoBehaviour
     private void OnDisable()
     {
         UpdatePrompt(false);
-    }
-}
-
-/// <summary>플레이어가 내려서 버려진 차. 일정 시간 뒤 사라진다 (길을 막고 새 정체를 만들지 않도록).</summary>
-public class AbandonedCar : MonoBehaviour
-{
-    public float lifetime = 15f;
-
-    private void Update()
-    {
-        lifetime -= Time.deltaTime;
-        if (lifetime <= 0f) Destroy(gameObject);
     }
 }

@@ -187,6 +187,58 @@ public class PubParkingManager : MonoBehaviour
     }
 
     /// <summary>
+    /// 주차 차량이 아닌 차(예: 플레이어가 운전하다 내린 차)가 주차장 안 임의의 위치에 있을 때,
+    /// 다른 주차칸을 밟지 않고 정지선(y=ExitStopLineY)까지 나가는 경로를 만든다.
+    /// 주차장 구역 밖이면 false. stopX는 정지선의 x좌표(서쪽 출구 통로 또는 동쪽 입구 통로).
+    /// </summary>
+    public bool TryGetLotExitPath(Vector2 pos, out List<Vector2> path, out float stopX)
+    {
+        path = new List<Vector2>();
+        stopX = 0f;
+        if (exitNode == null || entranceNode == null || laneSouthNode == null || laneNorthNode == null) return false;
+
+        float exitX = exitNode.position.x;
+        float enterX = entranceNode.position.x;
+        float laneS = laneSouthNode.position.y;
+        float laneN = laneNorthNode.position.y;
+        float blockLeft = exitX + 1.25f;   // 주차 블록 바깥 선 (통로와 블록의 경계)
+        float blockRight = enterX - 1.25f;
+
+        // 주차장 구역(통로 포함) 밖이면 일반 도로 복귀로 처리
+        if (pos.x < exitX - 1.5f || pos.x > enterX + 1.5f || pos.y < ExitStopLineY - 0.5f || pos.y > laneN + 1.5f)
+            return false;
+
+        if (pos.x < blockLeft)
+        {
+            // 서쪽 출구 통로: 그대로 정지선까지 내려간다
+            stopX = exitX;
+            if (Mathf.Abs(pos.x - exitX) > 0.3f) path.Add(new Vector2(exitX, pos.y));
+            path.Add(new Vector2(exitX, ExitStopLineY));
+            return true;
+        }
+
+        if (pos.x > blockRight)
+        {
+            // 동쪽 입구 통로: 입차하는 차(x=웨이포인트 끝)와 겹치지 않게 약간 오른쪽 선으로 바로 내려간다
+            stopX = enterX + 0.45f;
+            path.Add(new Vector2(stopX, pos.y));
+            path.Add(new Vector2(stopX, ExitStopLineY));
+            return true;
+        }
+
+        if (pos.y < laneS - 2f) return false; // 건물 앞쪽 등 주차장 안이 아님
+
+        // 주차 블록 사이/레인 위: 가까운 레인으로 나가서 서쪽 출구 통로로
+        float laneY = Mathf.Abs(pos.y - laneS) <= Mathf.Abs(pos.y - laneN) ? laneS : laneN;
+        stopX = exitX;
+        if (Mathf.Abs(pos.y - laneY) > 0.3f) path.Add(new Vector2(pos.x, laneY));
+        if (pos.x - exitX > StraightRun) path.Add(new Vector2(exitX + StraightRun, laneY));
+        path.Add(new Vector2(exitX, laneY - TurnOffset));
+        path.Add(new Vector2(exitX, ExitStopLineY));
+        return true;
+    }
+
+    /// <summary>
     /// 주차칸 → 레인 → 출구 통로(exitNode.x) → 출구 정지선까지의 출차 경로.
     /// 마지막 점은 항상 (exitNode.x, ExitStopLineY) 이다.
     /// </summary>
