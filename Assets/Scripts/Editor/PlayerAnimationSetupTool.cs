@@ -198,45 +198,68 @@ public static class PlayerAnimationSetupTool
 
     private static RuntimeAnimatorController BuildController(AnimationClip idleClip, AnimationClip walkClip)
     {
-        // 매번 새로 만든다 (스테이트/트랜지션이 중복되어 쌓이지 않게)
-        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null)
-            AssetDatabase.DeleteAsset(ControllerPath);
+        // 이미 있는 컨트롤러는 새로 만들지 않고 필요한 부분만 채운다.
+        // (매번 다시 만들면 내부 fileID가 바뀌어 같은 내용인데도 git 변경/충돌이 생긴다)
+        AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        bool created = controller == null;
+        if (created) controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
 
-        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
-        controller.AddParameter("MoveX", AnimatorControllerParameterType.Float);
-        controller.AddParameter("MoveY", AnimatorControllerParameterType.Float);
-        controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
+        EnsureParameter(controller, "MoveX", AnimatorControllerParameterType.Float, 0f);
+        EnsureParameter(controller, "MoveY", AnimatorControllerParameterType.Float, 0f);
+        EnsureParameter(controller, "IsMoving", AnimatorControllerParameterType.Bool, 0f);
         // 걷기/달리기 재생 속도 배율 (걷기 1, 달리기는 PlayerController가 더 큰 값을 전달)
-        controller.AddParameter(new AnimatorControllerParameter
-        {
-            name = "AnimSpeed",
-            type = AnimatorControllerParameterType.Float,
-            defaultFloat = 1f
-        });
+        EnsureParameter(controller, "AnimSpeed", AnimatorControllerParameterType.Float, 1f);
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
         // 지금은 정면(아래) 걷기만 있다. 다른 방향 시트가 생기면 Walk_Down을 MoveX/MoveY 4방향 Blend Tree로 바꾸면 된다.
-        AnimatorState idle = sm.AddState("Idle_Down");
-        idle.motion = idleClip;
-        AnimatorState walk = sm.AddState("Walk_Down");
-        walk.motion = walkClip;
-        walk.speedParameterActive = true;
-        walk.speedParameter = "AnimSpeed";
-        sm.defaultState = idle;
+        AnimatorState idle = FindOrAddState(sm, "Idle_Down");
+        SetMotionIfChanged(idle, idleClip);
 
-        AnimatorStateTransition toWalk = idle.AddTransition(walk);
-        toWalk.hasExitTime = false;
-        toWalk.duration = 0f;
-        toWalk.AddCondition(AnimatorConditionMode.If, 0f, "IsMoving");
+        AnimatorState walk = FindOrAddState(sm, "Walk_Down");
+        SetMotionIfChanged(walk, walkClip);
+        if (!walk.speedParameterActive) walk.speedParameterActive = true;
+        if (walk.speedParameter != "AnimSpeed") walk.speedParameter = "AnimSpeed";
 
-        AnimatorStateTransition toIdle = walk.AddTransition(idle);
-        toIdle.hasExitTime = false;
-        toIdle.duration = 0f;
-        toIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsMoving");
+        if (sm.defaultState != idle) sm.defaultState = idle;
+
+        EnsureTransition(idle, walk, AnimatorConditionMode.If);
+        EnsureTransition(walk, idle, AnimatorConditionMode.IfNot);
 
         EditorUtility.SetDirty(controller);
         return controller;
+    }
+
+    private static void EnsureParameter(AnimatorController controller, string name, AnimatorControllerParameterType type, float defaultFloat)
+    {
+        if (controller.parameters.Any(p => p.name == name)) return;
+
+        controller.AddParameter(new AnimatorControllerParameter { name = name, type = type, defaultFloat = defaultFloat });
+    }
+
+    private static AnimatorState FindOrAddState(AnimatorStateMachine sm, string stateName)
+    {
+        foreach (ChildAnimatorState child in sm.states)
+            if (child.state.name == stateName) return child.state;
+
+        return sm.AddState(stateName);
+    }
+
+    // 같은 값을 다시 대입해도 에셋이 바뀐 것으로 취급되지 않게 다를 때만 대입한다
+    private static void SetMotionIfChanged(AnimatorState state, Motion motion)
+    {
+        if (state.motion != motion) state.motion = motion;
+    }
+
+    private static void EnsureTransition(AnimatorState from, AnimatorState to, AnimatorConditionMode mode)
+    {
+        foreach (AnimatorStateTransition existing in from.transitions)
+            if (existing.destinationState == to) return;
+
+        AnimatorStateTransition transition = from.AddTransition(to);
+        transition.hasExitTime = false;
+        transition.duration = 0f;
+        transition.AddCondition(mode, 0f, "IsMoving");
     }
 
     private static void EnsureFolder(string folderPath)
