@@ -8,6 +8,8 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float moveSpeed = 4f;
     [Tooltip("쉬프트를 누르고 있을 때의 달리기 속도")]
     [SerializeField] private float runSpeed = 7f;
+    [Tooltip("달리는 동안 걷기 애니메이션 재생 속도 배율 (걷기는 1)")]
+    [SerializeField] private float runAnimSpeed = 1.7f;
 
     [Header("Smoothness")]
     [Tooltip("버튼을 누를 때 목표 속도에 도달하는 가속도")]
@@ -22,16 +24,28 @@ public class PlayerController : MonoBehaviour
     private Rigidbody2D rb;
     private Vector2 movementInput;
 
+    // 애니메이터 파라미터 (Raccoon_AnimatorController: MoveX/MoveY Float, IsMoving Bool)
+    private static readonly int MoveXHash = Animator.StringToHash("MoveX");
+    private static readonly int MoveYHash = Animator.StringToHash("MoveY");
+    private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
+    private static readonly int AnimSpeedHash = Animator.StringToHash("AnimSpeed");
+    private Animator animator;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        animator = GetComponent<Animator>();
     }
 
     private void Update()
     {
         movementInput = Vector2.zero;
         if (Time.timeScale == 0f) return;
-        if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) return;
+        if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
+        {
+            UpdateAnimator();
+            return;
+        }
 
         // 방향키(Arrow Keys) 및 WASD 입력
         if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W))    movementInput.y += 1f;
@@ -43,6 +57,24 @@ public class PlayerController : MonoBehaviour
         {
             lastFacingDirection = movementInput.normalized;
         }
+
+        UpdateAnimator();
+    }
+
+    /// <summary>이동 중 여부와 바라보는 방향을 애니메이터에 전달한다. 애니메이터/컨트롤러가 없으면 아무것도 하지 않는다.</summary>
+    private void UpdateAnimator()
+    {
+        if (animator == null || animator.runtimeAnimatorController == null) return;
+
+        bool moving = movementInput != Vector2.zero;
+        animator.SetBool(IsMovingHash, moving);
+        // 멈춰 있어도 마지막으로 바라본 방향을 유지해야 대기 모션이 방향을 따른다
+        animator.SetFloat(MoveXHash, lastFacingDirection.x);
+        animator.SetFloat(MoveYHash, lastFacingDirection.y);
+
+        // 달리기(Shift)는 걷기보다 애니메이션도 더 빠르게 재생한다
+        bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        animator.SetFloat(AnimSpeedHash, running ? runAnimSpeed : 1f);
     }
 
     private void FixedUpdate()
