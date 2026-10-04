@@ -34,6 +34,7 @@ public class PlayerInteraction : MonoBehaviour
     {
         if (Time.timeScale == 0f) return;
         if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) return;
+        if (BrewingUIManager.IsOpen) return; // 양조 UI가 열려 있는 동안은 상호작용/괭이질 입력 무시
 
         // 마우스 입력 시 상호작용 위치를 마우스 커서(제한된 거리 내)로 오버라이드
         if (!UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())

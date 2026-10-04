@@ -122,6 +122,13 @@ public class PauseManager : MonoBehaviour
                 return;
             }
 
+            // 양조 UI(솥/이송 기계)가 열려 있으면 인벤토리와 같은 방식으로 여기서 닫고 일시정지는 열지 않는다
+            if (BrewingUIManager.IsOpen)
+            {
+                BrewingUIManager.Instance.Close();
+                return;
+            }
+
             if (confirmPopupPanel != null && confirmPopupPanel.activeSelf)
             {
                 CancelConfirm();
