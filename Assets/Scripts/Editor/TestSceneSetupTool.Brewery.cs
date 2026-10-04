@@ -217,8 +217,8 @@ public static partial class TestSceneSetupTool
     {
         return new[]
         {
-            GetOrCreateBrewItem("Item_Grape", "crop_grape", "포도", ItemType.Crop, "와인의 재료가 되는 포도입니다."),
-            GetOrCreateBrewItem("Item_Barley", "crop_barley", "보리", ItemType.Crop, "위스키의 재료가 되는 보리입니다."),
+            GrapeItem(),
+            BarleyItem(),
         };
     }
 
@@ -229,12 +229,12 @@ public static partial class TestSceneSetupTool
 
         ItemData wheat = GetOrCreateWheatAsset();
         ItemData hop = GetOrCreateHopAsset();
-        ItemData grape = GetOrCreateBrewItem("Item_Grape", "crop_grape", "포도", ItemType.Crop, "와인의 재료가 되는 포도입니다.");
-        ItemData barley = GetOrCreateBrewItem("Item_Barley", "crop_barley", "보리", ItemType.Crop, "위스키의 재료가 되는 보리입니다.");
+        ItemData grape = GrapeItem();
+        ItemData barley = BarleyItem();
 
-        ItemData beer = GetOrCreateBrewItem("Item_Beer", "bev_beer", "맥주", ItemType.Beverage, "밀과 홉으로 빚은 맥주입니다.", 60, 30);
-        ItemData wine = GetOrCreateBrewItem("Item_Wine", "bev_wine", "와인", ItemType.Beverage, "포도로 빚은 와인입니다.", 90, 45);
-        ItemData whiskey = GetOrCreateBrewItem("Item_Whiskey", "bev_whiskey", "위스키", ItemType.Beverage, "보리로 빚은 위스키입니다.", 140, 70);
+        ItemData beer = GetOrCreateBrewItem("Item_Beer", "bev_beer", "맥주", ItemType.Beverage, "밀과 홉으로 빚은 맥주입니다.", new Color(0.95f, 0.70f, 0.20f), true, 60, 30);
+        ItemData wine = GetOrCreateBrewItem("Item_Wine", "bev_wine", "와인", ItemType.Beverage, "포도로 빚은 와인입니다.", new Color(0.62f, 0.12f, 0.28f), true, 90, 45);
+        ItemData whiskey = GetOrCreateBrewItem("Item_Whiskey", "bev_whiskey", "위스키", ItemType.Beverage, "보리로 빚은 위스키입니다.", new Color(0.72f, 0.40f, 0.14f), true, 140, 70);
 
         GetOrCreateRecipe("Recipe_Beer", "recipe_beer", "맥주", BrewCategory.Beer,
             "밀의 단맛과 홉의 쌉쌀함이 어우러진 기본 맥주.",
@@ -256,13 +256,36 @@ public static partial class TestSceneSetupTool
         return new IngredientRequirement { item = item, amount = amount };
     }
 
-    private static ItemData GetOrCreateBrewItem(string fileName, string id, string displayName, ItemType type, string description, int buyPrice = 20, int sellPrice = 10)
+    private static ItemData GrapeItem()
+    {
+        return GetOrCreateBrewItem("Item_Grape", "crop_grape", "포도", ItemType.Crop, "와인의 재료가 되는 포도입니다.",
+            new Color(0.55f, 0.30f, 0.75f), false);
+    }
+
+    private static ItemData BarleyItem()
+    {
+        return GetOrCreateBrewItem("Item_Barley", "crop_barley", "보리", ItemType.Crop, "위스키의 재료가 되는 보리입니다.",
+            new Color(0.85f, 0.72f, 0.40f), false);
+    }
+
+    private static ItemData GetOrCreateBrewItem(string fileName, string id, string displayName, ItemType type, string description,
+        Color iconColor, bool bottleIcon, int buyPrice = 20, int sellPrice = 10)
     {
         EnsureFolderExists(ItemsFolder);
         string path = $"{ItemsFolder}/{fileName}.asset";
+        Sprite icon = GetOrCreateBrewIcon("Icon_" + id, iconColor, bottleIcon);
 
         ItemData item = AssetDatabase.LoadAssetAtPath<ItemData>(path);
-        if (item != null) return item; // 이미 있으면(수정했을 수 있으므로) 그대로 둔다
+        if (item != null)
+        {
+            // 이미 있으면(수정했을 수 있으므로) 그대로 두되, 아이콘이 없거나 임시 흰 원이면 전용 아이콘으로 바꾼다
+            if (item.icon == null || item.icon == GetOrCreateCircleSprite())
+            {
+                item.icon = icon;
+                EditorUtility.SetDirty(item);
+            }
+            return item;
+        }
 
         item = ScriptableObject.CreateInstance<ItemData>();
         item.itemID = id;
@@ -272,9 +295,70 @@ public static partial class TestSceneSetupTool
         item.buyPrice = buyPrice;
         item.sellPrice = sellPrice;
         item.description = description;
-        item.icon = GetOrCreateCircleSprite(); // 임시 아이콘
+        item.icon = icon;
         AssetDatabase.CreateAsset(item, path);
         return item;
+    }
+
+    /// <summary>
+    /// 양조 아이템용 32x32 임시 아이콘을 만든다(있으면 그대로 로드). 작물은 색 있는 열매, 술은 병 모양.
+    /// </summary>
+    private static Sprite GetOrCreateBrewIcon(string fileName, Color color, bool bottle)
+    {
+        string path = SpriteFolder + "/" + fileName + ".png";
+        Sprite existing = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (existing != null) return existing;
+
+        EnsureFolder(SpriteFolder);
+
+        const int S = 32;
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color dark = new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 1f);
+        Color light = Color.Lerp(color, Color.white, 0.55f);
+        Color glass = new Color(0.20f, 0.30f, 0.22f, 1f);
+
+        Texture2D tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
+        for (int y = 0; y < S; y++)
+        {
+            for (int x = 0; x < S; x++)
+            {
+                Color c = clear;
+                if (bottle)
+                {
+                    bool body = x >= 9 && x <= 22 && y >= 3 && y <= 18;
+                    bool shoulder = x >= 11 && x <= 20 && y >= 19 && y <= 21;
+                    bool neck = x >= 13 && x <= 18 && y >= 22 && y <= 26;
+                    bool cap = x >= 13 && x <= 18 && y >= 27 && y <= 29;
+
+                    if (cap) c = dark;
+                    else if (neck || shoulder) c = glass;
+                    else if (body)
+                    {
+                        bool edge = x == 9 || x == 22 || y == 3 || y == 18;
+                        c = edge ? glass : color;                 // 병 테두리 안에 술 색
+                        if (x == 11 && y >= 6 && y <= 15) c = light; // 반짝임
+                    }
+                }
+                else
+                {
+                    float dx = x - 15.5f;
+                    float dy = y - 14.5f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d <= 12.5f) c = d > 11f ? dark : color;
+
+                    float hx = x - 11f;
+                    float hy = y - 19f;
+                    if (hx * hx + hy * hy <= 6f) c = light;       // 반짝임
+
+                    if (x >= 15 && x <= 16 && y >= 27 && y <= 30) c = new Color(0.30f, 0.45f, 0.20f, 1f); // 꼭지
+                }
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+
+        SaveTextureAsSprite(tex, path, S);
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
     }
 
     private static BrewRecipe GetOrCreateRecipe(string fileName, string id, string displayName, BrewCategory category, string description,
