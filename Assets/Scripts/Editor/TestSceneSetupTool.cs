@@ -1907,10 +1907,8 @@ public static partial class TestSceneSetupTool
         floorSr.sortingOrder = -10;
 
         // 실내 벽 콜라이더 (상하좌우 이탈 방지)
-        CreateWall(pubInterior.transform, "Wall_Top", new Vector3(0f, 12.5f, 0f), new Vector2(32f, 1f));
-        CreateWall(pubInterior.transform, "Wall_Bottom", new Vector3(0f, -12.5f, 0f), new Vector2(32f, 1f));
-        CreateWall(pubInterior.transform, "Wall_Left", new Vector3(-16.5f, 0f, 0f), new Vector2(1f, 24f));
-        CreateWall(pubInterior.transform, "Wall_Right", new Vector3(16.5f, 0f, 0f), new Vector2(1f, 24f));
+        // 펍 실내 벽: 눈에 보이는 윗면/정면 + 충돌을 함께 만든다 (코드는 TestSceneSetupTool.PubWalls.cs)
+        BuildPubWalls(pubInterior.transform);
 
         // 실내 입구 문 오브젝트
         GameObject doorToFarm = new GameObject("Door_To_Farm");

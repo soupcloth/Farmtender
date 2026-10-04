@@ -1,0 +1,191 @@
+using UnityEngine;
+
+// 펍 실내 벽 전용 생성 코드. TestSceneSetupTool.cs와 겹쳐 충돌하지 않게 partial 파일로 분리했다.
+//
+// 탑다운 3/4 시점의 벽 구성:
+//  - 북쪽(위): 벽 정면(Wall_Front, 벽지)을 방 위쪽 바깥에 세우고, 그 위에 윗면(Wall_Top, 단면)을 얹는다.
+//              술병 진열장과 횃불은 이 정면에 건다.
+//  - 남쪽(아래): 정면은 생략하고 얇은 윗면만 바닥 아래 테두리에 깐다 (세우면 아래로 이동할 때 캐릭터를 가린다).
+//  - 동/서쪽(양옆): 윗면을 세로로 길게 이어 좌우 테두리를 막는다.
+//
+// 충돌/레이어 규칙
+//  - Wall_Front: 보이기만 하고 충돌체 없음. 플레이어 뒤(낮은 Order)에 그려진다.
+//  - Wall_Top: 충돌체는 여기에만 있고, Order가 플레이어(5)보다 높아서 캐릭터 머리가 벽 뒤로 가려진다.
+//    북쪽은 정면 영역까지 막도록 충돌 박스를 정면 아래쪽까지 늘렸다(그래야 정면 위로 걸어 들어가지 못한다).
+public static partial class TestSceneSetupTool
+{
+    // 방 안쪽 가장자리: x ±16, y ±12 (PubRoomHalfWidth/Height)
+    private const float PubWallFrontHeight = 3f;     // 북쪽 벽 정면 높이
+    private const float PubWallTopThickness = 0.5f;  // 윗면(단면) 두께
+    private const float PubSideWallVisual = 0.6f;    // 동/서쪽 윗면 폭
+    private const float PubWallCollider = 1f;        // 남/동/서쪽 충돌 두께
+
+    private const int PubWallFrontOrder = -6;
+    private const int PubWallDecorOrder = -4;
+    private const int PubWallTopOrder = 8;           // 플레이어(5)보다 무조건 높게
+
+    private static readonly Color PubWallPaper = new Color(0.42f, 0.22f, 0.20f);
+    private static readonly Color PubWallStripe = new Color(0.36f, 0.18f, 0.17f);
+    private static readonly Color PubWallWainscot = new Color(0.30f, 0.19f, 0.11f);
+    private static readonly Color PubWallTrim = new Color(0.55f, 0.38f, 0.20f);
+    private static readonly Color PubWallTopColor = new Color(0.50f, 0.34f, 0.20f);
+
+    private static void BuildPubWalls(Transform pubInterior)
+    {
+        Transform walls = new GameObject("Walls").transform;
+        walls.SetParent(pubInterior, false);
+
+        float northBase = PubRoomHalfHeight;                       // 정면 아래(바닥과 닿는 선)
+        float northFrontTop = northBase + PubWallFrontHeight;      // 정면 윗선
+        float northTopCenter = northFrontTop + PubWallTopThickness * 0.5f;
+        float northEdge = northFrontTop + PubWallTopThickness;     // 벽 맨 위
+        float southEdge = -PubRoomHalfHeight - PubWallTopThickness; // 남쪽 윗면의 바깥쪽 끝
+        float sideVisualWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
+
+        // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음) ──
+        BuildNorthWallFront(walls, northBase, northFrontTop);
+        CreateWallTop(walls, "Wall_Top_North",
+            new Vector2(0f, northTopCenter), new Vector2(sideVisualWidth, PubWallTopThickness),
+            new Vector2(0f, (northBase + northEdge) * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, northEdge - northBase));
+
+        // ── 남쪽: 얇은 윗면만. 충돌은 바닥 경계 바깥으로 1칸 ──
+        CreateWallTop(walls, "Wall_Top_South",
+            new Vector2(0f, -PubRoomHalfHeight - PubWallTopThickness * 0.5f), new Vector2(sideVisualWidth, PubWallTopThickness),
+            new Vector2(0f, -PubRoomHalfHeight - PubWallCollider * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, PubWallCollider));
+
+        // ── 동/서쪽: 윗면을 남쪽 끝에서 북쪽 맨 위까지 세로로 길게 ──
+        float sideCenterY = (southEdge + northEdge) * 0.5f;
+        float sideLength = northEdge - southEdge;
+        CreateWallTop(walls, "Wall_Top_West",
+            new Vector2(-PubRoomHalfWidth - PubSideWallVisual * 0.5f, sideCenterY), new Vector2(PubSideWallVisual, sideLength),
+            new Vector2(-PubRoomHalfWidth - PubWallCollider * 0.5f, sideCenterY), new Vector2(PubWallCollider, sideLength));
+        CreateWallTop(walls, "Wall_Top_East",
+            new Vector2(PubRoomHalfWidth + PubSideWallVisual * 0.5f, sideCenterY), new Vector2(PubSideWallVisual, sideLength),
+            new Vector2(PubRoomHalfWidth + PubWallCollider * 0.5f, sideCenterY), new Vector2(PubWallCollider, sideLength));
+    }
+
+    /// <summary>
+    /// 벽 윗면 한 덩어리. 보이는 크기(visual)와 충돌 박스(collider)를 따로 지정한다
+    /// (북쪽 벽은 윗면은 얇지만 충돌은 정면 아래까지 덮는다). 좌표는 Pub_Interior 기준 로컬.
+    /// </summary>
+    private static void CreateWallTop(Transform parent, string name, Vector2 visualCenter, Vector2 visualSize, Vector2 colliderCenter, Vector2 colliderSize)
+    {
+        GameObject wall = CreateQuadSprite(name);
+        wall.transform.SetParent(parent, false);
+        wall.transform.localPosition = new Vector3(visualCenter.x, visualCenter.y, 0f);
+        wall.transform.localScale = new Vector3(visualSize.x, visualSize.y, 1f);
+
+        SpriteRenderer sr = wall.GetComponent<SpriteRenderer>();
+        sr.color = PubWallTopColor;
+        sr.sortingOrder = PubWallTopOrder;
+
+        // 스케일이 곱해지므로 충돌 박스는 보이는 크기 기준 비율로 환산한다
+        BoxCollider2D col = wall.AddComponent<BoxCollider2D>();
+        col.size = new Vector2(colliderSize.x / visualSize.x, colliderSize.y / visualSize.y);
+        col.offset = new Vector2((colliderCenter.x - visualCenter.x) / visualSize.x, (colliderCenter.y - visualCenter.y) / visualSize.y);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  북쪽 벽 정면: 벽지 + 징두리 + 장식 (모두 충돌 없음)
+    // ═══════════════════════════════════════════════════════════
+
+    private static void BuildNorthWallFront(Transform walls, float baseY, float topY)
+    {
+        Transform front = new GameObject("Wall_Front_North").transform;
+        front.SetParent(walls, false);
+
+        float height = topY - baseY;
+        float width = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
+
+        // 벽지 바탕
+        CreateFrontPiece(front, "Paper", new Vector2(0f, baseY + height * 0.5f), new Vector2(width, height), PubWallPaper, PubWallFrontOrder);
+
+        // 세로 줄무늬 (2칸마다)
+        for (float x = -PubRoomHalfWidth + 1f; x < PubRoomHalfWidth; x += 2f)
+            CreateFrontPiece(front, "Stripe", new Vector2(x, baseY + height * 0.5f), new Vector2(0.7f, height), PubWallStripe, PubWallFrontOrder + 1);
+
+        // 아래쪽 징두리(나무 패널)와 윗선 장식
+        CreateFrontPiece(front, "Wainscot", new Vector2(0f, baseY + 0.45f), new Vector2(width, 0.9f), PubWallWainscot, PubWallFrontOrder + 2);
+        CreateFrontPiece(front, "WainscotTrim", new Vector2(0f, baseY + 0.9f), new Vector2(width, 0.12f), PubWallTrim, PubWallFrontOrder + 3);
+
+        // ── 술병 진열장: 바 뒤쪽(바 가로 부분 위, x 3~11) 벽에 선반 두 단 ──
+        BuildBottleShelf(front, 3f, 11f, baseY + 1.5f);
+        BuildBottleShelf(front, 3f, 11f, baseY + 2.4f);
+
+        // ── 횃불: 벽 양쪽과 계단 위 ──
+        BuildWallTorch(front, new Vector2(-12f, baseY + 1.9f));
+        BuildWallTorch(front, new Vector2(-5f, baseY + 1.9f));
+        BuildWallTorch(front, new Vector2(PubStairsX, baseY + 1.9f));
+    }
+
+    private static void CreateFrontPiece(Transform parent, string name, Vector2 center, Vector2 size, Color color, int order)
+    {
+        GameObject piece = CreateQuadSprite(name);
+        piece.transform.SetParent(parent, false);
+        piece.transform.localPosition = new Vector3(center.x, center.y, 0f);
+        piece.transform.localScale = new Vector3(size.x, size.y, 1f);
+        SpriteRenderer sr = piece.GetComponent<SpriteRenderer>();
+        sr.color = color;
+        sr.sortingOrder = order; // 충돌체는 일부러 넣지 않는다
+    }
+
+    /// <summary>선반 한 단과 그 위에 놓인 술병들. shelfY는 선반 윗면 높이.</summary>
+    private static void BuildBottleShelf(Transform parent, float xFrom, float xTo, float shelfY)
+    {
+        float length = xTo - xFrom;
+        CreateFrontPiece(parent, "Shelf", new Vector2((xFrom + xTo) * 0.5f, shelfY - 0.06f), new Vector2(length, 0.12f), PubWallTrim, PubWallDecorOrder);
+
+        Color[] bottleColors =
+        {
+            new Color(0.80f, 0.55f, 0.15f), // 맥주
+            new Color(0.55f, 0.12f, 0.25f), // 와인
+            new Color(0.25f, 0.45f, 0.28f), // 녹색 병
+            new Color(0.70f, 0.38f, 0.14f), // 위스키
+            new Color(0.75f, 0.78f, 0.80f), // 투명 병
+        };
+
+        int index = 0;
+        for (float x = xFrom + 0.4f; x <= xTo - 0.3f; x += 0.8f)
+        {
+            Color color = bottleColors[index % bottleColors.Length];
+            float bodyHeight = 0.38f + 0.07f * (index % 3);   // 높이를 조금씩 다르게
+            CreateFrontPiece(parent, "BottleBody", new Vector2(x, shelfY + bodyHeight * 0.5f), new Vector2(0.28f, bodyHeight), color, PubWallDecorOrder);
+            CreateFrontPiece(parent, "BottleNeck", new Vector2(x, shelfY + bodyHeight + 0.1f), new Vector2(0.11f, 0.2f), color, PubWallDecorOrder);
+            index++;
+        }
+    }
+
+    /// <summary>벽에 걸린 횃불: 어두운 받침대 + 불꽃 + 은은한 따뜻한 조명.</summary>
+    private static void BuildWallTorch(Transform parent, Vector2 center)
+    {
+        GameObject torch = new GameObject("Torch");
+        torch.transform.SetParent(parent, false);
+        torch.transform.localPosition = new Vector3(center.x, center.y, 0f);
+
+        CreateFrontPiece(torch.transform, "Handle", new Vector2(0f, -0.2f), new Vector2(0.16f, 0.6f), new Color(0.22f, 0.14f, 0.08f), PubWallDecorOrder);
+        CreateFrontPiece(torch.transform, "Bracket", new Vector2(0f, -0.35f), new Vector2(0.4f, 0.1f), new Color(0.25f, 0.25f, 0.28f), PubWallDecorOrder + 1);
+
+        GameObject outer = CreateCircleSprite("FlameOuter");
+        outer.transform.SetParent(torch.transform, false);
+        outer.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+        outer.transform.localScale = new Vector3(0.42f, 0.5f, 1f);
+        SpriteRenderer outerSr = outer.GetComponent<SpriteRenderer>();
+        outerSr.color = new Color(0.95f, 0.45f, 0.12f);
+        outerSr.sortingOrder = PubWallDecorOrder + 1;
+
+        GameObject inner = CreateCircleSprite("FlameInner");
+        inner.transform.SetParent(torch.transform, false);
+        inner.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+        inner.transform.localScale = new Vector3(0.22f, 0.3f, 1f);
+        SpriteRenderer innerSr = inner.GetComponent<SpriteRenderer>();
+        innerSr.color = new Color(1f, 0.85f, 0.35f);
+        innerSr.sortingOrder = PubWallDecorOrder + 2;
+
+        UnityEngine.Rendering.Universal.Light2D light = torch.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+        light.color = new Color(1f, 0.7f, 0.4f);
+        light.intensity = 0.4f;
+        light.pointLightOuterRadius = 3.5f;
+        light.pointLightInnerRadius = 0.5f;
+    }
+}
