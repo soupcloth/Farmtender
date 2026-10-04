@@ -173,6 +173,9 @@ public class BrewingUIManager : MonoBehaviour
             case KettleState.Boiling:
                 BuildBoilingScreen(kettle);
                 break;
+            case KettleState.Transferring:
+                Close(); // 이송 연출 중에는 UI를 띄우지 않는다
+                return;
             default:
                 BuildTransferScreen(kettle);
                 break;
@@ -418,11 +421,14 @@ public class BrewingUIManager : MonoBehaviour
 
         RectTransform transfer = TextButton(content, BrewingUtil.T("brew_ui_transfer"), 26, ButtonGreen, machine.CanTransfer(kettle, selectedTank), () =>
         {
-            string recipeName = kettle.Recipe.GetDisplayName();
-            string tankName = selectedTank.DisplayName;
-            feedback = machine.TryTransfer(kettle, selectedTank)
-                ? BrewingUtil.F("brew_ui_transferred", recipeName, tankName)
-                : BrewingUtil.T("brew_ui_transfer_failed");
+            // 성공하면 UI를 닫고 호스 연출(TransferMachine)을 보여준다
+            if (machine.TryTransfer(kettle, selectedTank))
+            {
+                Close();
+                return;
+            }
+
+            feedback = BrewingUtil.T("brew_ui_transfer_failed");
             selectedTank = null;
             Rebuild();
         });
@@ -432,7 +438,7 @@ public class BrewingUIManager : MonoBehaviour
     private void BuildTankTile(Transform parent, FermentationTank tank)
     {
         bool selected = tank == selectedTank;
-        Color stateColor = tank.State == TankState.Empty ? Good : (tank.State == TankState.Fermenting ? Amber : Blue);
+        Color stateColor = tank.State == TankState.Empty ? Good : (tank.State == TankState.Ready ? Blue : Amber);
         Color fill = tank.IsEmpty ? CardFill : SlotFill;
 
         Image tile = Frame("TankTile", parent, selected ? Gold : stateColor, fill, selected ? 4f : 2f);

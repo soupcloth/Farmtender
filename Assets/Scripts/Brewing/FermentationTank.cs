@@ -5,6 +5,7 @@ using UnityEngine;
 public enum TankState
 {
     Empty,      // 비어 있음 (원액을 받을 수 있음)
+    Receiving,  // 호스로 원액을 받는 중 (이송 연출 동안 다른 솥이 고르지 못하게 예약)
     Fermenting, // 발효 중
     Ready       // 발효 완료 (플레이어가 수확)
 }
@@ -48,11 +49,21 @@ public class FermentationTank : MonoBehaviour, IInteractable
     /// </summary>
     public bool InjectWort(WortData wort)
     {
-        if (!IsEmpty || wort == null || wort.recipe == null) return false;
+        if ((State != TankState.Empty && State != TankState.Receiving) || wort == null || wort.recipe == null) return false;
 
         Wort = wort;
         RemainingSeconds = wort.recipe.fermentSeconds;
         State = TankState.Fermenting;
+        NotifyChanged();
+        return true;
+    }
+
+    /// <summary>이송 연출이 시작될 때 이 통을 예약한다. 비어 있지 않으면 false.</summary>
+    public bool BeginReceive()
+    {
+        if (!IsEmpty) return false;
+
+        State = TankState.Receiving;
         NotifyChanged();
         return true;
     }
@@ -112,6 +123,8 @@ public class FermentationTank : MonoBehaviour, IInteractable
                 return BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatSeconds(RemainingSeconds);
             case TankState.Ready:
                 return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
+            case TankState.Receiving:
+                return BrewingUtil.T("brew_status_transferring");
             default:
                 return string.Empty;
         }
@@ -126,6 +139,8 @@ public class FermentationTank : MonoBehaviour, IInteractable
                 return Wort.recipe.GetDisplayName() + " " + BrewingUtil.FormatSeconds(RemainingSeconds);
             case TankState.Ready:
                 return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
+            case TankState.Receiving:
+                return BrewingUtil.T("brew_status_transferring");
             default:
                 return BrewingUtil.T("brew_status_empty");
         }
@@ -162,6 +177,8 @@ public class FermentationTank : MonoBehaviour, IInteractable
             case TankState.Fermenting:
                 return DisplayName + ": " + BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName())
                     + " (" + BrewingUtil.FormatSeconds(RemainingSeconds) + ")";
+            case TankState.Receiving:
+                return DisplayName + ": " + BrewingUtil.T("brew_status_transferring");
             default:
                 return DisplayName + ": " + BrewingUtil.T("brew_status_empty");
         }

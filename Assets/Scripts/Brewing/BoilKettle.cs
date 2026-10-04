@@ -8,7 +8,8 @@ public enum KettleState
     Empty,   // 비어 있음 → 레시피 선택 가능
     Loading, // 레시피 선택됨, 재료 투입 중
     Boiling, // 끓이는 중
-    Done     // 끓이기 완료, 원액 보관 중 (이송 기계가 가져갈 때까지 대기)
+    Done,    // 끓이기 완료, 원액 보관 중 (발효통으로 보낼 때까지 대기)
+    Transferring // 호스로 발효통에 원액을 옮기는 중 (연출이 끝나면 빈 상태로)
 }
 
 /// <summary>
@@ -171,6 +172,25 @@ public class BoilKettle : MonoBehaviour, IInteractable
     /// <summary>끓이기가 끝나 원액을 가진 상태인지.</summary>
     public bool HasWort => State == KettleState.Done && wort != null;
 
+    /// <summary>
+    /// 이송 연출을 시작한다: 솥을 "이송 중" 상태로 잠그고 원액을 넘겨준다. 원액이 없으면 null.
+    /// 연출이 끝나면 FinishTransfer()를 불러 솥을 비운다.
+    /// </summary>
+    public WortData BeginTransfer()
+    {
+        if (!HasWort) return null;
+
+        State = KettleState.Transferring;
+        NotifyChanged();
+        return wort;
+    }
+
+    /// <summary>이송 연출이 끝났을 때 호출: 솥을 빈 상태로 초기화한다.</summary>
+    public void FinishTransfer()
+    {
+        if (State == KettleState.Transferring) ResetToEmpty();
+    }
+
     /// <summary>원액을 꺼내지 않고 내용만 확인한다 (원액이 없으면 null).</summary>
     public WortData PeekWort()
     {
@@ -226,6 +246,8 @@ public class BoilKettle : MonoBehaviour, IInteractable
                 return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatSeconds(RemainingSeconds);
             case KettleState.Done:
                 return BrewingUtil.F("brew_status_done", Recipe.GetDisplayName()) + "\n" + BrewingUtil.T("brew_status_wait");
+            case KettleState.Transferring:
+                return Recipe.GetDisplayName() + "\n" + BrewingUtil.T("brew_status_transferring");
             default:
                 return BrewingUtil.T("brew_status_empty");
         }
@@ -242,6 +264,8 @@ public class BoilKettle : MonoBehaviour, IInteractable
                 return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + " (" + BrewingUtil.FormatSeconds(RemainingSeconds) + ")";
             case KettleState.Done:
                 return BrewingUtil.F("brew_status_done", Recipe.GetDisplayName());
+            case KettleState.Transferring:
+                return BrewingUtil.T("brew_status_transferring");
             default:
                 return BrewingUtil.T("brew_status_empty");
         }
@@ -274,6 +298,10 @@ public class BoilKettle : MonoBehaviour, IInteractable
                 case KettleState.Done:
                     contentRenderer.color = DoneColor;
                     break;
+                case KettleState.Transferring:
+                    // 원액이 빠져나가는 느낌으로 천천히 깜빡인다
+                    contentRenderer.color = Color.Lerp(EmptyColor, DoneColor, 0.5f + 0.5f * Mathf.Sin(Time.time * 4f));
+                    break;
                 default:
                     contentRenderer.color = EmptyColor;
                     break;
@@ -298,12 +326,14 @@ public class BoilKettle : MonoBehaviour, IInteractable
             case KettleState.Empty: return BrewingUtil.F("brew_prompt_select", DisplayName);
             case KettleState.Loading: return BrewingUtil.F("brew_prompt_load", DisplayName);
             case KettleState.Boiling: return BrewingUtil.F("brew_prompt_boiling", DisplayName, BrewingUtil.FormatSeconds(RemainingSeconds));
+            case KettleState.Transferring: return DisplayName + ": " + BrewingUtil.T("brew_status_transferring");
             default: return BrewingUtil.F("brew_prompt_done", DisplayName);
         }
     }
 
     public void Interact(GameObject player)
     {
+        if (State == KettleState.Transferring) return; // 이송 연출 중에는 조작 불가
         if (BrewingUIManager.Instance != null) BrewingUIManager.Instance.OpenKettle(this);
     }
 }

@@ -63,6 +63,17 @@ public class BrewRecipe : ScriptableObject
     public ItemData resultItem;
     [Min(1)] public int resultAmount = 3;
 
+    /// <summary>카테고리별 술 색 (호스 연출의 액체 색 등).</summary>
+    public static Color GetCategoryColor(BrewCategory category)
+    {
+        switch (category)
+        {
+            case BrewCategory.Beer: return new Color(0.95f, 0.72f, 0.25f, 1f);
+            case BrewCategory.Wine: return new Color(0.78f, 0.30f, 0.45f, 1f);
+            default: return new Color(0.80f, 0.50f, 0.25f, 1f);
+        }
+    }
+
     public static string GetCategoryLabel(BrewCategory category)
     {
         switch (category)

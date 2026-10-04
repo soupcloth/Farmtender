@@ -36,6 +36,7 @@ public partial class LocalizationManager
         Add("brew_status_boiling", "{0} 끓이는 중", "BOILING {0}");
         Add("brew_status_done", "{0} 원액 완료", "{0} WORT READY");
         Add("brew_status_wait", "이송 대기", "READY TO TRANSFER");
+        Add("brew_status_transferring", "이송 중...", "TRANSFERRING...");
         Add("brew_tank_fermenting", "{0} 발효 중", "FERMENTING {0}");
         Add("brew_tank_ready", "{0} 완성!", "{0} READY!");
 

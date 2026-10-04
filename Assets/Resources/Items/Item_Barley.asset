@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemID: crop_barley
   itemName: "\uBCF4\uB9AC"
-  icon: {fileID: 5982798505916108458, guid: 8287e2a917575d84bb46d47a62853651, type: 3}
+  icon: {fileID: -3403714747211751360, guid: dd29d563f5642e14486cf0708a91c2f3, type: 3}
   itemType: 0
   maxStack: 99
   buyPrice: 20

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemID: bev_whiskey
   itemName: "\uC704\uC2A4\uD0A4"
-  icon: {fileID: 5982798505916108458, guid: 8287e2a917575d84bb46d47a62853651, type: 3}
+  icon: {fileID: -6191845909763209629, guid: 03d4a0295545b6748acf91341341903d, type: 3}
   itemType: 2
   maxStack: 20
   buyPrice: 140
