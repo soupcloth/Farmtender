@@ -57,7 +57,7 @@ public partial class LocalizationManager
         Add("brew_ui_all", "전부", "ALL");
         Add("brew_ui_add_all", "모두 넣기", "ADD ALL");
         Add("brew_ui_tap_hint", "재료를 누르면 하나씩 들어갑니다", "CLICK AN INGREDIENT TO ADD ONE");
-        Add("brew_ui_cancel", "취소 (넣은 재료 돌려받기)", "CANCEL (RETURN INGREDIENTS)");
+        Add("brew_ui_cancel", "이전으로", "BACK");
         Add("brew_ui_cancel_full", "인벤토리가 가득 차서 재료를 돌려줄 수 없습니다.", "INVENTORY FULL. CANNOT RETURN INGREDIENTS.");
         Add("brew_ui_remaining", "남은 시간 {0}", "TIME LEFT {0}");
         Add("brew_ui_boil_hint", "끓이는 동안 다른 솥도 사용할 수 있습니다.", "YOU CAN USE OTHER KETTLES WHILE THIS ONE BOILS.");
