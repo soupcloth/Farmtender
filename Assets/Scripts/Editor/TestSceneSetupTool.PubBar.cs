@@ -38,13 +38,26 @@ public static partial class TestSceneSetupTool
         float verticalBottom = BarHorizontalY + BarThickness * 0.5f;
         CreateBarBlock(bar, "Counter_Vertical",
             new Vector2(BarVerticalX, (verticalTop + verticalBottom) * 0.5f),
-            new Vector2(BarThickness, verticalTop - verticalBottom), counterColor, counterTopColor);
+            new Vector2(BarThickness, verticalTop - verticalBottom), counterColor);
 
         // 가로 부분: 세로 부분 왼쪽 끝(x=0)에서 오른쪽 끝까지
         float horizontalLeft = BarVerticalX - BarThickness * 0.5f;
         CreateBarBlock(bar, "Counter_Horizontal",
             new Vector2((horizontalLeft + BarRightEndX) * 0.5f, BarHorizontalY),
-            new Vector2(BarRightEndX - horizontalLeft, BarThickness), counterColor, counterTopColor);
+            new Vector2(BarRightEndX - horizontalLeft, BarThickness), counterColor);
+
+        // 윗면: 두 카운터를 가장자리에서 0.2칸 안쪽으로 덮되, 세로 윗면이 가로 부분 안쪽까지 내려와 모서리가 겹친다.
+        // (같은 색 조각이 겹치므로 이음새 없이 하나로 이어진 ㄴ자 윗면이 된다)
+        const float Inset = 0.2f;
+        float horizontalBottom = BarHorizontalY - BarThickness * 0.5f;
+        float verticalSurfaceTop = verticalTop - Inset;
+        float verticalSurfaceBottom = horizontalBottom + Inset;
+        CreateBarSurface(bar, "Surface_Vertical",
+            new Vector2(BarVerticalX, (verticalSurfaceTop + verticalSurfaceBottom) * 0.5f),
+            new Vector2(BarThickness - Inset * 2f, verticalSurfaceTop - verticalSurfaceBottom), counterTopColor);
+        CreateBarSurface(bar, "Surface_Horizontal",
+            new Vector2((horizontalLeft + Inset + BarRightEndX - Inset) * 0.5f, BarHorizontalY),
+            new Vector2(BarRightEndX - horizontalLeft - Inset * 2f, BarThickness - Inset * 2f), counterTopColor);
 
         // 의자: 세로 부분 왼쪽 6개, 가로 부분 아래 6개
         Transform stools = new GameObject("Stools").transform;
@@ -59,8 +72,8 @@ public static partial class TestSceneSetupTool
             CreateBarStool(stools, $"Stool_Bottom_{i + 1}", new Vector2(1.4f + 1.8f * i, bottomStoolY));
     }
 
-    /// <summary>충돌이 있는 카운터 한 덩어리. 윗면에 밝은 띠를 얹어 입체감을 준다.</summary>
-    private static void CreateBarBlock(Transform parent, string name, Vector2 center, Vector2 size, Color body, Color top)
+    /// <summary>충돌이 있는 카운터 한 덩어리(몸통). 밝은 윗면은 CreateBarSurface로 따로 얹는다.</summary>
+    private static void CreateBarBlock(Transform parent, string name, Vector2 center, Vector2 size, Color body)
     {
         GameObject obj = CreateQuadSprite(name);
         obj.transform.SetParent(parent, false);
@@ -74,15 +87,21 @@ public static partial class TestSceneSetupTool
         BoxCollider2D col = obj.AddComponent<BoxCollider2D>();
         col.size = Vector2.one; // 스케일에 맞춰 자동 계산됨
 
-        // 카운터 윗면(가운데 밝은 면). 부모 스케일을 보정해 가장자리에서 0.2칸씩 안쪽으로 들어가게 한다.
-        GameObject surface = CreateQuadSprite("Surface");
-        surface.transform.SetParent(obj.transform, false);
-        surface.transform.localScale = new Vector3(
-            Mathf.Max(0.1f, (size.x - 0.4f) / size.x),
-            Mathf.Max(0.1f, (size.y - 0.4f) / size.y), 1f);
-        SpriteRenderer surfaceSr = surface.GetComponent<SpriteRenderer>();
-        surfaceSr.color = top;
-        surfaceSr.sortingOrder = 2;
+    }
+
+    /// <summary>
+    /// 카운터 윗면(밝은 면) 한 조각. 부모(Bar) 스케일이 1이라 월드 크기 그대로 지정한다.
+    /// 두 카운터의 윗면 조각을 모서리에서 겹치게 놓아 하나로 이어진 ㄴ자 식탁으로 보이게 한다.
+    /// </summary>
+    private static void CreateBarSurface(Transform parent, string name, Vector2 center, Vector2 size, Color color)
+    {
+        GameObject surface = CreateQuadSprite(name);
+        surface.transform.SetParent(parent, false);
+        surface.transform.localPosition = new Vector3(center.x, center.y, 0f);
+        surface.transform.localScale = new Vector3(size.x, size.y, 1f);
+        SpriteRenderer sr = surface.GetComponent<SpriteRenderer>();
+        sr.color = color;
+        sr.sortingOrder = 2;
     }
 
     /// <summary>바 의자: 어두운 받침 위에 붉은 방석. 작은 충돌이 있어 걸어 다닐 때 막히지만 의자 사이로는 지나갈 수 있다.</summary>
