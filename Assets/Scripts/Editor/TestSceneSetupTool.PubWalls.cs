@@ -17,8 +17,9 @@ public static partial class TestSceneSetupTool
     // 방 안쪽 가장자리: x ±16, y ±12 (PubRoomHalfWidth/Height)
     private const float PubWallFrontHeight = 3f;     // 북쪽 벽 정면 높이
     private const float PubWallTopThickness = 0.5f;  // 윗면(단면) 두께
-    private const float PubSideWallVisual = 0.6f;    // 동/서쪽 윗면 폭
-    private const float PubWallCollider = 1f;        // 남/동/서쪽 충돌 두께
+    private const float PubSideWallVisual = 1.6f;    // 동/서쪽 윗면 폭 (잘 보이도록 두껍게)
+    private const float PubSouthWallThickness = 1.6f; // 남쪽 윗면 두께 (반투명이라 두꺼워도 캐릭터를 가리지 않는다)
+    private const float PubWallCollider = 1.6f;      // 남/동/서쪽 충돌 두께 (보이는 폭과 같게)
 
     private const int PubWallFrontOrder = -6;
     private const int PubWallDecorOrder = -4;
@@ -29,6 +30,8 @@ public static partial class TestSceneSetupTool
     private static readonly Color PubWallWainscot = new Color(0.30f, 0.19f, 0.11f);
     private static readonly Color PubWallTrim = new Color(0.55f, 0.38f, 0.20f);
     private static readonly Color PubWallTopColor = new Color(0.50f, 0.34f, 0.20f);
+    // 남쪽 벽은 반투명: 아래로 걸어도 캐릭터와 바닥이 비쳐 보인다
+    private static readonly Color PubWallSouthColor = new Color(0.50f, 0.34f, 0.20f, 0.45f);
 
     private static void BuildPubWalls(Transform pubInterior)
     {
@@ -39,7 +42,7 @@ public static partial class TestSceneSetupTool
         float northFrontTop = northBase + PubWallFrontHeight;      // 정면 윗선
         float northTopCenter = northFrontTop + PubWallTopThickness * 0.5f;
         float northEdge = northFrontTop + PubWallTopThickness;     // 벽 맨 위
-        float southEdge = -PubRoomHalfHeight - PubWallTopThickness; // 남쪽 윗면의 바깥쪽 끝
+        float southEdge = -PubRoomHalfHeight - PubSouthWallThickness; // 남쪽 윗면의 바깥쪽 끝
         float sideVisualWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
 
         // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음) ──
@@ -48,10 +51,11 @@ public static partial class TestSceneSetupTool
             new Vector2(0f, northTopCenter), new Vector2(sideVisualWidth, PubWallTopThickness),
             new Vector2(0f, (northBase + northEdge) * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, northEdge - northBase));
 
-        // ── 남쪽: 얇은 윗면만. 충돌은 바닥 경계 바깥으로 1칸 ──
+        // ── 남쪽: 정면 없이 윗면만, 반투명. 충돌은 바닥 경계 바깥쪽 ──
         CreateWallTop(walls, "Wall_Top_South",
-            new Vector2(0f, -PubRoomHalfHeight - PubWallTopThickness * 0.5f), new Vector2(sideVisualWidth, PubWallTopThickness),
-            new Vector2(0f, -PubRoomHalfHeight - PubWallCollider * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, PubWallCollider));
+            new Vector2(0f, -PubRoomHalfHeight - PubSouthWallThickness * 0.5f), new Vector2(sideVisualWidth, PubSouthWallThickness),
+            new Vector2(0f, -PubRoomHalfHeight - PubWallCollider * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, PubWallCollider),
+            PubWallSouthColor);
 
         // ── 동/서쪽: 윗면을 남쪽 끝에서 북쪽 맨 위까지 세로로 길게 ──
         float sideCenterY = (southEdge + northEdge) * 0.5f;
@@ -68,7 +72,7 @@ public static partial class TestSceneSetupTool
     /// 벽 윗면 한 덩어리. 보이는 크기(visual)와 충돌 박스(collider)를 따로 지정한다
     /// (북쪽 벽은 윗면은 얇지만 충돌은 정면 아래까지 덮는다). 좌표는 Pub_Interior 기준 로컬.
     /// </summary>
-    private static void CreateWallTop(Transform parent, string name, Vector2 visualCenter, Vector2 visualSize, Vector2 colliderCenter, Vector2 colliderSize)
+    private static void CreateWallTop(Transform parent, string name, Vector2 visualCenter, Vector2 visualSize, Vector2 colliderCenter, Vector2 colliderSize, Color? colorOverride = null)
     {
         GameObject wall = CreateQuadSprite(name);
         wall.transform.SetParent(parent, false);
@@ -76,7 +80,7 @@ public static partial class TestSceneSetupTool
         wall.transform.localScale = new Vector3(visualSize.x, visualSize.y, 1f);
 
         SpriteRenderer sr = wall.GetComponent<SpriteRenderer>();
-        sr.color = PubWallTopColor;
+        sr.color = colorOverride ?? PubWallTopColor;
         sr.sortingOrder = PubWallTopOrder;
 
         // 스케일이 곱해지므로 충돌 박스는 보이는 크기 기준 비율로 환산한다
