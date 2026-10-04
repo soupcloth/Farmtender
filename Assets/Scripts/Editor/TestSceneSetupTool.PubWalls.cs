@@ -65,10 +65,23 @@ public static partial class TestSceneSetupTool
         float halfGap = PubSouthDoorGap * 0.5f;
         float segmentLength = fullWidth * 0.5f - halfGap;
         float segmentCenter = halfGap + segmentLength * 0.5f;
-        AddWallBands(walls, "Bands_South_Left", new Vector2(-segmentCenter, southBase), segmentLength, PubSouthWallHeight,
-            new Vector2(0f, -1f), PubWallSouthAlpha);
-        AddWallBands(walls, "Bands_South_Right", new Vector2(segmentCenter, southBase), segmentLength, PubSouthWallHeight,
-            new Vector2(0f, -1f), PubWallSouthAlpha);
+
+        // 평소: 불투명한 펍 외벽 모양. 플레이어가 벽에 가려지면: 반투명 내부 벽 모양(PubWallFader가 전환한다)
+        Transform southWall = new GameObject("South_Wall").transform;
+        southWall.SetParent(walls, false);
+        Transform exterior = new GameObject("Exterior").transform;
+        exterior.SetParent(southWall, false);
+        Transform interior = new GameObject("Interior").transform;
+        interior.SetParent(southWall, false);
+
+        foreach (float side in new[] { -1f, 1f })
+        {
+            string sideName = side < 0f ? "Left" : "Right";
+            BuildSouthExteriorFace(exterior, "Exterior_" + sideName, new Vector2(side * segmentCenter, southBase), segmentLength, PubSouthWallHeight);
+            AddWallBands(interior, "Interior_" + sideName, new Vector2(side * segmentCenter, southBase), segmentLength, PubSouthWallHeight,
+                new Vector2(0f, -1f), PubWallSouthAlpha);
+        }
+        southWall.gameObject.AddComponent<PubWallFader>().Setup(exterior, interior);
 
         // ── 동/서쪽: 남쪽 벽 윗선에서 북쪽 맨 위까지 세로로 길게 ──
         // 보이는 모양은 남쪽 벽과 겹치지 않게 남쪽 벽 윗선에서 시작하고, 충돌은 남쪽 끝까지 이어진다.
@@ -91,6 +104,32 @@ public static partial class TestSceneSetupTool
             invisible);
         AddWallBands(walls, "Bands_East", new Vector2(PubRoomHalfWidth, visCenterY), visLength, PubSideWallVisual,
             new Vector2(-1f, 0f), 1f);
+    }
+
+    /// <summary>
+    /// 남쪽 벽의 평소 모양: 펍 바깥 건물(Pub_Exterior)과 같은 어두운 나무색 외벽.
+    /// 아래에서 위로 돌 기단 → 나무 판자(가로 줄) → 지붕 끝 순서이고, 모두 불투명이다.
+    /// </summary>
+    private static void BuildSouthExteriorFace(Transform parent, string name, Vector2 baseCenter, float length, float height)
+    {
+        const float Foundation = 0.5f;
+        const float RoofEdge = 0.5f;
+
+        Transform root = new GameObject(name).transform;
+        root.SetParent(parent, false);
+
+        int order = PubWallTopOrder + 1;
+        float bodyBottom = Foundation;
+        float bodyTop = height - RoofEdge;
+
+        // 건물 몸통과 같은 색(펍 외부 Building_Visual의 나무색)
+        CreateFrontPiece(root, "Foundation", baseCenter + new Vector2(0f, Foundation * 0.5f), new Vector2(length, Foundation), new Color(0.33f, 0.31f, 0.31f), order);
+        CreateFrontPiece(root, "Body", baseCenter + new Vector2(0f, (bodyBottom + bodyTop) * 0.5f), new Vector2(length, bodyTop - bodyBottom), new Color(0.40f, 0.30f, 0.20f), order);
+        CreateFrontPiece(root, "RoofEdge", baseCenter + new Vector2(0f, bodyTop + RoofEdge * 0.5f), new Vector2(length, RoofEdge), new Color(0.27f, 0.18f, 0.12f), order);
+
+        // 판자 사이 가로 줄
+        for (float y = bodyBottom + 0.85f; y < bodyTop - 0.1f; y += 0.85f)
+            CreateFrontPiece(root, "Plank", baseCenter + new Vector2(0f, y), new Vector2(length, 0.07f), new Color(0.30f, 0.21f, 0.13f), order + 1);
     }
 
     /// <summary>
