@@ -1938,13 +1938,14 @@ public static partial class TestSceneSetupTool
         // 지하 양조장 연결 계단 (술집 실내 위치)
         GameObject stairsToBrewery = new GameObject("Stairs_To_Brewery");
         stairsToBrewery.transform.SetParent(pubInterior.transform);
-        stairsToBrewery.transform.localPosition = new Vector3(14f, 10.5f, 0f); // 우측 상단으로 이동
+        stairsToBrewery.transform.localPosition = new Vector3(PubStairsX, PubStairsY, 0f); // 우측 상단 (세로로 긴 계단)
         stairsToBrewery.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsSr = stairsToBrewery.AddComponent<SpriteRenderer>();
         stairsSr.sprite = GetOrCreateSquareSprite();
         stairsSr.color = Color.black;
-        stairsToBrewery.transform.localScale = new Vector3(2f, 2f, 1f);
+        stairsToBrewery.transform.localScale = new Vector3(PubStairsWidth, PubStairsHeight, 1f);
         stairsSr.sortingOrder = 1;
+        AddStairSteps(stairsToBrewery.transform);
         BoxCollider2D stairsDownCol = stairsToBrewery.AddComponent<BoxCollider2D>();
         stairsDownCol.isTrigger = true;
         stairsDownCol.size = new Vector2(1f, 1f);
@@ -1952,7 +1953,10 @@ public static partial class TestSceneSetupTool
 
         GameObject spawnPubStairs = new GameObject("Spawn_PubInterior_Stairs");
         spawnPubStairs.transform.SetParent(pubInterior.transform);
-        spawnPubStairs.transform.localPosition = new Vector3(14f, 8.5f, 0f); // 계단 바로 앞(겹치지 않게 여유 거리)
+        spawnPubStairs.transform.localPosition = new Vector3(PubStairsX, PubStairsSpawnY, 0f); // 계단 아래쪽 끝 바로 앞(겹치지 않게 여유 거리)
+
+        // 펍 바 (오른쪽 위 계단을 가리지 않는 ㄴ자 카운터와 의자). 코드는 TestSceneSetupTool.PubBar.cs
+        BuildPubBar(pubInterior.transform);
 
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
