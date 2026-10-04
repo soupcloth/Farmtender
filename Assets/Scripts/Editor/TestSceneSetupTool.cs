@@ -80,7 +80,7 @@ public static partial class TestSceneSetupTool
     private static void CreateGlobalLight2D()
     {
         // 2D 렌더러에서 쓸모없는 기본 Directional Light는 제거
-        Light[] defaultLights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        Light[] defaultLights = Object.FindObjectsByType<Light>();
         foreach (Light l in defaultLights)
         {
             if (l.type == LightType.Directional) Object.DestroyImmediate(l.gameObject);
