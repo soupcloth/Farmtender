@@ -30,8 +30,8 @@ public static partial class TestSceneSetupTool
     private static readonly Color PubWallWainscot = new Color(0.30f, 0.19f, 0.11f);
     private static readonly Color PubWallTrim = new Color(0.55f, 0.38f, 0.20f);
     private static readonly Color PubWallTopColor = new Color(0.50f, 0.34f, 0.20f);
-    // 남쪽 벽은 반투명: 아래로 걸어도 캐릭터와 바닥이 비쳐 보인다
-    private static readonly Color PubWallSouthColor = new Color(0.50f, 0.34f, 0.20f, 0.45f);
+    // 남쪽 벽은 반투명(이 값이 불투명도): 아래로 걸어도 캐릭터와 바닥이 비쳐 보인다
+    private const float PubWallSouthAlpha = 0.45f;
 
     private static void BuildPubWalls(Transform pubInterior)
     {
@@ -51,21 +51,86 @@ public static partial class TestSceneSetupTool
             new Vector2(0f, northTopCenter), new Vector2(sideVisualWidth, PubWallTopThickness),
             new Vector2(0f, (northBase + northEdge) * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, northEdge - northBase));
 
+        // 바탕 사각형은 투명하게 두고(충돌/기준용), 보이는 모양은 아래 AddWallBands가 북쪽 벽과 같은 구성으로 그린다.
+        Color invisible = new Color(0f, 0f, 0f, 0f);
+        float fullWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
+
         // ── 남쪽: 정면 없이 윗면만, 반투명. 충돌은 바닥 경계 바깥쪽 ──
         CreateWallTop(walls, "Wall_Top_South",
-            new Vector2(0f, -PubRoomHalfHeight - PubSouthWallThickness * 0.5f), new Vector2(sideVisualWidth, PubSouthWallThickness),
+            new Vector2(0f, -PubRoomHalfHeight - PubSouthWallThickness * 0.5f), new Vector2(fullWidth, PubSouthWallThickness),
             new Vector2(0f, -PubRoomHalfHeight - PubWallCollider * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, PubWallCollider),
-            PubWallSouthColor);
+            invisible);
+        AddWallBands(walls, "Bands_South", new Vector2(0f, -PubRoomHalfHeight), fullWidth, PubSouthWallThickness,
+            new Vector2(0f, 1f), PubWallSouthAlpha);
 
-        // ── 동/서쪽: 윗면을 남쪽 끝에서 북쪽 맨 위까지 세로로 길게 ──
-        float sideCenterY = (southEdge + northEdge) * 0.5f;
-        float sideLength = northEdge - southEdge;
+        // ── 동/서쪽: 남쪽 벽 윗선(y=-12)에서 북쪽 맨 위까지 세로로 길게 ──
+        // 보이는 모양은 남쪽 벽과 겹치지 않게 y=-12에서 시작하고, 충돌은 남쪽 끝까지 이어진다.
+        float colCenterY = (southEdge + northEdge) * 0.5f;
+        float colLength = northEdge - southEdge;
+        float visCenterY = (-PubRoomHalfHeight + northEdge) * 0.5f;
+        float visLength = northEdge + PubRoomHalfHeight;
+
         CreateWallTop(walls, "Wall_Top_West",
-            new Vector2(-PubRoomHalfWidth - PubSideWallVisual * 0.5f, sideCenterY), new Vector2(PubSideWallVisual, sideLength),
-            new Vector2(-PubRoomHalfWidth - PubWallCollider * 0.5f, sideCenterY), new Vector2(PubWallCollider, sideLength));
+            new Vector2(-PubRoomHalfWidth - PubSideWallVisual * 0.5f, visCenterY), new Vector2(PubSideWallVisual, visLength),
+            new Vector2(-PubRoomHalfWidth - PubWallCollider * 0.5f, colCenterY), new Vector2(PubWallCollider, colLength),
+            invisible);
+        AddWallBands(walls, "Bands_West", new Vector2(-PubRoomHalfWidth, visCenterY), visLength, PubSideWallVisual,
+            new Vector2(1f, 0f), 1f);
+
         CreateWallTop(walls, "Wall_Top_East",
-            new Vector2(PubRoomHalfWidth + PubSideWallVisual * 0.5f, sideCenterY), new Vector2(PubSideWallVisual, sideLength),
-            new Vector2(PubRoomHalfWidth + PubWallCollider * 0.5f, sideCenterY), new Vector2(PubWallCollider, sideLength));
+            new Vector2(PubRoomHalfWidth + PubSideWallVisual * 0.5f, visCenterY), new Vector2(PubSideWallVisual, visLength),
+            new Vector2(PubRoomHalfWidth + PubWallCollider * 0.5f, colCenterY), new Vector2(PubWallCollider, colLength),
+            invisible);
+        AddWallBands(walls, "Bands_East", new Vector2(PubRoomHalfWidth, visCenterY), visLength, PubSideWallVisual,
+            new Vector2(-1f, 0f), 1f);
+    }
+
+    /// <summary>
+    /// 남/동/서쪽 벽의 보이는 모양. 북쪽 벽과 같은 톤으로, 방 안쪽부터 바깥쪽 순서로 쌓는다:
+    /// 징두리(나무 패널) → 장식선 → 벽지(세로 줄무늬) → 윗면(맨 바깥). 모두 플레이어보다 위에 그려진다.
+    /// innerEdgeCenter는 벽이 방과 닿는 선의 가운데, inward는 벽에서 방 쪽으로 향하는 단위 벡터, alpha는 불투명도.
+    /// 조각들이 서로 겹치지 않아서 반투명(남쪽 벽)이어도 겹친 부분이 진해지지 않는다.
+    /// </summary>
+    private static void AddWallBands(Transform parent, string name, Vector2 innerEdgeCenter, float length, float thickness, Vector2 inward, float alpha)
+    {
+        const float Wainscot = 0.6f;
+        const float Trim = 0.12f;
+
+        Transform root = new GameObject(name).transform;
+        root.SetParent(parent, false);
+
+        float paperStart = Wainscot + Trim;
+        float capStart = thickness - PubWallTopThickness;
+        bool verticalWall = Mathf.Abs(inward.x) > 0.5f; // 동/서쪽 벽은 세로로 길다
+        Vector2 outward = -inward;
+        Vector2 along = verticalWall ? Vector2.up : Vector2.right;
+
+        // 안쪽 가장자리에서 t0~t1 만큼 떨어진 구간 전체를 덮는 띠
+        void Band(string pieceName, float t0, float t1, Color color, int order)
+        {
+            Vector2 center = innerEdgeCenter + outward * ((t0 + t1) * 0.5f);
+            Vector2 size = verticalWall ? new Vector2(t1 - t0, length) : new Vector2(length, t1 - t0);
+            color.a = alpha;
+            CreateFrontPiece(root, pieceName, center, size, color, order);
+        }
+
+        Band("Wainscot", 0f, Wainscot, PubWallWainscot, PubWallTopOrder + 1);
+        Band("Trim", Wainscot, paperStart, PubWallTrim, PubWallTopOrder + 2);
+        Band("Paper", paperStart, capStart, PubWallPaper, PubWallTopOrder + 1);
+        Band("Cap", capStart, thickness, PubWallTopColor, PubWallTopOrder + 1);
+
+        // 벽지 세로 줄무늬(북쪽 벽과 같은 간격). 반투명 벽에서는 겹쳐서 진해지므로 생략한다.
+        if (alpha >= 0.99f)
+        {
+            float paperMid = (paperStart + capStart) * 0.5f;
+            float paperThick = capStart - paperStart;
+            for (float s = -length * 0.5f + 1f; s < length * 0.5f; s += 2f)
+            {
+                Vector2 center = innerEdgeCenter + outward * paperMid + along * s;
+                Vector2 size = verticalWall ? new Vector2(paperThick, 0.7f) : new Vector2(0.7f, paperThick);
+                CreateFrontPiece(root, "Stripe", center, size, PubWallStripe, PubWallTopOrder + 2);
+            }
+        }
     }
 
     /// <summary>
