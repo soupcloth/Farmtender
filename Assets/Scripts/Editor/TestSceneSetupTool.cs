@@ -9,7 +9,7 @@ using UnityEngine.Tilemaps;
 /// 메뉴 'Tools > Farmtender > Setup Test Scene' 을 통해
 /// 테스트에 필요한 오브젝트, 레이어, ScriptableObject를 원클릭으로 자동 생성하는 에디터 툴입니다.
 /// </summary>
-public static class TestSceneSetupTool
+public static partial class TestSceneSetupTool
 {
     private const string InteractableLayerName = "Interactable";
     private const string WheatAssetPath = "Assets/Resources/Items/Item_Wheat.asset";
@@ -1978,7 +1978,7 @@ public static class TestSceneSetupTool
         // 양조장 -> 술집으로 올라가는 계단
         GameObject stairsToPub = new GameObject("Stairs_To_Pub");
         stairsToPub.transform.SetParent(breweryBasement.transform);
-        stairsToPub.transform.localPosition = new Vector3(10f, 6.5f, 0f); // 우측 상단 (여유 있게 배치)
+        stairsToPub.transform.localPosition = new Vector3(11f, 6.75f, 0f); // 우측 상단 모서리: 양조통 한 칸(x 10~12)을 대신 차지
         stairsToPub.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsUpSr = stairsToPub.AddComponent<SpriteRenderer>();
         stairsUpSr.sprite = GetOrCreateSquareSprite();
@@ -1992,7 +1992,10 @@ public static class TestSceneSetupTool
 
         GameObject spawnBrewery = new GameObject("Spawn_Brewery");
         spawnBrewery.transform.SetParent(breweryBasement.transform);
-        spawnBrewery.transform.localPosition = new Vector3(10f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
+        spawnBrewery.transform.localPosition = new Vector3(11f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
+
+        // 양조통을 위/아래 벽을 따라 벽에서 벽까지 채운다 (계단 칸만 비움). 코드는 TestSceneSetupTool.Brewery.cs
+        BuildBreweryTanks(breweryBasement.transform, new Vector2(11f, 6.75f), new Vector2(2f, 2f));
 
         // 진짜 2D 조명 연출 (상단 3개, 중앙 3개, 하단 3개 - 총 9개)
         float[] lightXPositions = { -8f, 0f, 8f };
