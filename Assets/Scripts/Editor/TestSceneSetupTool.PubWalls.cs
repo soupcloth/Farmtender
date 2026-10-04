@@ -5,7 +5,7 @@ using UnityEngine;
 // 탑다운 3/4 시점의 벽 구성:
 //  - 북쪽(위): 벽 정면(Wall_Front, 벽지)을 방 위쪽 바깥에 세우고, 그 위에 윗면(Wall_Top, 단면)을 얹는다.
 //              술병 진열장과 횃불은 이 정면에 건다.
-//  - 남쪽(아래): 정면은 생략하고 얇은 윗면만 바닥 아래 테두리에 깐다 (세우면 아래로 이동할 때 캐릭터를 가린다).
+//  - 남쪽(아래): 방 안쪽(펍 쪽)으로 올라오는 반투명 벽. 출구 문 앞은 열어 두고, 캐릭터가 비쳐 보인다.
 //  - 동/서쪽(양옆): 윗면을 세로로 길게 이어 좌우 테두리를 막는다.
 //
 // 충돌/레이어 규칙
@@ -15,11 +15,12 @@ using UnityEngine;
 public static partial class TestSceneSetupTool
 {
     // 방 안쪽 가장자리: x ±16, y ±12 (PubRoomHalfWidth/Height)
-    private const float PubWallFrontHeight = 3f;     // 북쪽 벽 정면 높이
+    private const float PubWallFrontHeight = 5f;     // 북쪽 벽 정면 높이 (높게)
     private const float PubWallTopThickness = 0.5f;  // 윗면(단면) 두께
-    private const float PubSideWallVisual = 1.6f;    // 동/서쪽 윗면 폭 (잘 보이도록 두껍게)
-    private const float PubSouthWallThickness = 1.6f; // 남쪽 윗면 두께 (반투명이라 두꺼워도 캐릭터를 가리지 않는다)
-    private const float PubWallCollider = 1.6f;      // 남/동/서쪽 충돌 두께 (보이는 폭과 같게)
+    private const float PubSideWallVisual = 2.6f;    // 동/서쪽 벽 폭 (높은 벽으로 보이도록 두껍게)
+    private const float PubSouthWallHeight = 3.5f;   // 남쪽 벽 높이(방 안쪽으로 올라오는 길이, 윗면 포함)
+    private const float PubSouthDoorGap = 5f;        // 남쪽 벽에서 출구 문 앞을 비워 두는 폭
+    private const float PubWallCollider = 2.6f;      // 남/동/서쪽 충돌 두께 (방 바깥쪽)
 
     private const int PubWallFrontOrder = -6;
     private const int PubWallDecorOrder = -4;
@@ -42,33 +43,40 @@ public static partial class TestSceneSetupTool
         float northFrontTop = northBase + PubWallFrontHeight;      // 정면 윗선
         float northTopCenter = northFrontTop + PubWallTopThickness * 0.5f;
         float northEdge = northFrontTop + PubWallTopThickness;     // 벽 맨 위
-        float southEdge = -PubRoomHalfHeight - PubSouthWallThickness; // 남쪽 윗면의 바깥쪽 끝
-        float sideVisualWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
+        float fullWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
+        Color invisible = new Color(0f, 0f, 0f, 0f);
 
         // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음) ──
         BuildNorthWallFront(walls, northBase, northFrontTop);
         CreateWallTop(walls, "Wall_Top_North",
-            new Vector2(0f, northTopCenter), new Vector2(sideVisualWidth, PubWallTopThickness),
+            new Vector2(0f, northTopCenter), new Vector2(fullWidth, PubWallTopThickness),
             new Vector2(0f, (northBase + northEdge) * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, northEdge - northBase));
 
-        // 바탕 사각형은 투명하게 두고(충돌/기준용), 보이는 모양은 아래 AddWallBands가 북쪽 벽과 같은 구성으로 그린다.
-        Color invisible = new Color(0f, 0f, 0f, 0f);
-        float fullWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
-
-        // ── 남쪽: 정면 없이 윗면만, 반투명. 충돌은 바닥 경계 바깥쪽 ──
+        // ── 남쪽: 벽이 방 안쪽(펍 쪽)으로 올라오고 반투명. 정면(벽지) 구성은 북쪽과 같다 ──
+        // 충돌은 바닥 경계 바깥쪽이라 걸을 수 있는 영역은 그대로이고, 벽은 위에 겹쳐 보이는 투명한 막이다.
+        float southBase = -PubRoomHalfHeight;
+        float southTop = southBase + PubSouthWallHeight;
         CreateWallTop(walls, "Wall_Top_South",
-            new Vector2(0f, -PubRoomHalfHeight - PubSouthWallThickness * 0.5f), new Vector2(fullWidth, PubSouthWallThickness),
-            new Vector2(0f, -PubRoomHalfHeight - PubWallCollider * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, PubWallCollider),
+            new Vector2(0f, southBase - PubWallCollider * 0.5f), new Vector2(fullWidth, PubWallCollider),
+            new Vector2(0f, southBase - PubWallCollider * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, PubWallCollider),
             invisible);
-        AddWallBands(walls, "Bands_South", new Vector2(0f, -PubRoomHalfHeight), fullWidth, PubSouthWallThickness,
-            new Vector2(0f, 1f), PubWallSouthAlpha);
 
-        // ── 동/서쪽: 남쪽 벽 윗선(y=-12)에서 북쪽 맨 위까지 세로로 길게 ──
-        // 보이는 모양은 남쪽 벽과 겹치지 않게 y=-12에서 시작하고, 충돌은 남쪽 끝까지 이어진다.
-        float colCenterY = (southEdge + northEdge) * 0.5f;
-        float colLength = northEdge - southEdge;
-        float visCenterY = (-PubRoomHalfHeight + northEdge) * 0.5f;
-        float visLength = northEdge + PubRoomHalfHeight;
+        // 출구 문(Door_To_Farm, x=0) 앞은 벽을 열어 둔다: 왼쪽/오른쪽 두 조각
+        float halfGap = PubSouthDoorGap * 0.5f;
+        float segmentLength = fullWidth * 0.5f - halfGap;
+        float segmentCenter = halfGap + segmentLength * 0.5f;
+        AddWallBands(walls, "Bands_South_Left", new Vector2(-segmentCenter, southBase), segmentLength, PubSouthWallHeight,
+            new Vector2(0f, -1f), PubWallSouthAlpha);
+        AddWallBands(walls, "Bands_South_Right", new Vector2(segmentCenter, southBase), segmentLength, PubSouthWallHeight,
+            new Vector2(0f, -1f), PubWallSouthAlpha);
+
+        // ── 동/서쪽: 남쪽 벽 윗선에서 북쪽 맨 위까지 세로로 길게 ──
+        // 보이는 모양은 남쪽 벽과 겹치지 않게 남쪽 벽 윗선에서 시작하고, 충돌은 남쪽 끝까지 이어진다.
+        float colBottom = southBase - PubWallCollider;
+        float colCenterY = (colBottom + northEdge) * 0.5f;
+        float colLength = northEdge - colBottom;
+        float visCenterY = (southTop + northEdge) * 0.5f;
+        float visLength = northEdge - southTop;
 
         CreateWallTop(walls, "Wall_Top_West",
             new Vector2(-PubRoomHalfWidth - PubSideWallVisual * 0.5f, visCenterY), new Vector2(PubSideWallVisual, visLength),
@@ -180,11 +188,12 @@ public static partial class TestSceneSetupTool
         // ── 술병 진열장: 바 뒤쪽(바 가로 부분 위, x 3~11) 벽에 선반 두 단 ──
         BuildBottleShelf(front, 3f, 11f, baseY + 1.5f);
         BuildBottleShelf(front, 3f, 11f, baseY + 2.4f);
+        BuildBottleShelf(front, 3f, 11f, baseY + 3.3f);
 
         // ── 횃불: 벽 양쪽과 계단 위 ──
-        BuildWallTorch(front, new Vector2(-12f, baseY + 1.9f));
-        BuildWallTorch(front, new Vector2(-5f, baseY + 1.9f));
-        BuildWallTorch(front, new Vector2(PubStairsX, baseY + 1.9f));
+        BuildWallTorch(front, new Vector2(-12f, baseY + 2.6f));
+        BuildWallTorch(front, new Vector2(-5f, baseY + 2.6f));
+        BuildWallTorch(front, new Vector2(PubStairsX, baseY + 2.6f));
     }
 
     private static void CreateFrontPiece(Transform parent, string name, Vector2 center, Vector2 size, Color color, int order)
