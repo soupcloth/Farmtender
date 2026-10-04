@@ -1995,7 +1995,7 @@ public static partial class TestSceneSetupTool
         spawnBrewery.transform.SetParent(breweryBasement.transform);
         spawnBrewery.transform.localPosition = new Vector3(11f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
 
-        // 발효통(벽을 따라), 끓임 솥 3개, 이송 기계, 양조 UI를 만든다. 코드는 TestSceneSetupTool.Brewery.cs
+        // 발효통(벽을 따라), 끓임 솥 3개, 양조 UI를 만든다. 코드는 TestSceneSetupTool.Brewery.cs
         BuildBrewery(breweryBasement.transform, new Vector2(11f, 6.75f), new Vector2(2f, 2f));
 
         // 진짜 2D 조명 연출 (상단 3개, 중앙 3개, 하단 3개 - 총 9개)

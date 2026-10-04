@@ -18,7 +18,11 @@ public enum KettleState
 /// </summary>
 public class BoilKettle : MonoBehaviour, IInteractable
 {
-    public string kettleName = "솥";
+    [Tooltip("솥 이름의 번역 키 (brew_kettle_left / center / right)")]
+    public string nameKey = "brew_kettle_center";
+
+    /// <summary>현재 언어의 표시 이름.</summary>
+    public string DisplayName => BrewingUtil.T(nameKey);
 
     [SerializeField] private TextMeshPro statusLabel;       // 솥 위에 항상 보이는 현재 상태
     [SerializeField] private SpriteRenderer contentRenderer; // 상태에 따라 색이 변하는 내용물
@@ -217,13 +221,29 @@ public class BoilKettle : MonoBehaviour, IInteractable
         switch (State)
         {
             case KettleState.Loading:
-                return $"{Recipe.GetDisplayName()}\n재료 투입 중";
+                return Recipe.GetDisplayName() + "\n" + BrewingUtil.T("brew_status_loading");
             case KettleState.Boiling:
-                return $"{Recipe.GetDisplayName()} 끓이는 중\n{BrewingUtil.FormatSeconds(RemainingSeconds)}";
+                return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatSeconds(RemainingSeconds);
             case KettleState.Done:
-                return $"{Recipe.GetDisplayName()} 원액 완료\n이송 대기";
+                return BrewingUtil.F("brew_status_done", Recipe.GetDisplayName()) + "\n" + BrewingUtil.T("brew_status_wait");
             default:
-                return "비어 있음";
+                return BrewingUtil.T("brew_status_empty");
+        }
+    }
+
+    /// <summary>UI 목록에 쓰는 한 줄 상태.</summary>
+    public string GetListStatus()
+    {
+        switch (State)
+        {
+            case KettleState.Loading:
+                return BrewingUtil.T("brew_status_loading");
+            case KettleState.Boiling:
+                return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + " (" + BrewingUtil.FormatSeconds(RemainingSeconds) + ")";
+            case KettleState.Done:
+                return BrewingUtil.F("brew_status_done", Recipe.GetDisplayName());
+            default:
+                return BrewingUtil.T("brew_status_empty");
         }
     }
 
@@ -275,10 +295,10 @@ public class BoilKettle : MonoBehaviour, IInteractable
     {
         switch (State)
         {
-            case KettleState.Empty: return $"[E] {kettleName}: 레시피 선택";
-            case KettleState.Loading: return $"[E] {kettleName}: 재료 투입";
-            case KettleState.Boiling: return $"[E] {kettleName}: 끓이는 중 ({BrewingUtil.FormatSeconds(RemainingSeconds)})";
-            default: return $"[E] {kettleName}: 원액 완료 (이송 기계로 보내세요)";
+            case KettleState.Empty: return BrewingUtil.F("brew_prompt_select", DisplayName);
+            case KettleState.Loading: return BrewingUtil.F("brew_prompt_load", DisplayName);
+            case KettleState.Boiling: return BrewingUtil.F("brew_prompt_boiling", DisplayName, BrewingUtil.FormatSeconds(RemainingSeconds));
+            default: return BrewingUtil.F("brew_prompt_done", DisplayName);
         }
     }
 

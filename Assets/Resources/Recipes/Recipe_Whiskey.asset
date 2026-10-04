@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 829bd2c4758a3cc4e9777e5aff1d25d1, type: 3}
+  m_Name: Recipe_Whiskey
+  m_EditorClassIdentifier: Assembly-CSharp::BrewRecipe
+  recipeId: recipe_whiskey
+  displayName: "\uC704\uC2A4\uD0A4"
+  category: 2
+  description: "\uBCF4\uB9AC\uC640 \uBC00\uC744 \uC624\uB798 \uB053\uC5EC \uB9CC\uB4E0
+    \uB3C5\uD55C \uC220."
+  ingredients:
+  - item: {fileID: 11400000, guid: dbc0f4b1e528cfb46918e31552f440f1, type: 2}
+    amount: 4
+  - item: {fileID: 11400000, guid: 10fbc2e129714c4489ec6da4df4e1466, type: 2}
+    amount: 2
+  boilSeconds: 25
+  fermentSeconds: 90
+  resultItem: {fileID: 11400000, guid: 328cf8050a891264b838ab1bb134fd2a, type: 2}
+  resultAmount: 2

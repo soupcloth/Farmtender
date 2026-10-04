@@ -18,7 +18,7 @@ public static partial class TestSceneSetupTool
     private const string RecipesFolder = "Assets/Resources/Recipes";
 
     /// <summary>
-    /// 양조장 전체를 만든다: 벽을 따라 놓인 발효통, 중앙의 끓임 솥 3개, 이송 기계, 양조 UI 매니저.
+    /// 양조장 전체를 만든다: 벽을 따라 놓인 발효통, 중앙의 끓임 솥 3개, (보이지 않는) 이송 시스템, 양조 UI 매니저.
     /// 재료/레시피 에셋도 없으면 만든다(있으면 건드리지 않음).
     /// </summary>
     private static void BuildBrewery(Transform breweryRoot, Vector2 stairsLocalCenter, Vector2 stairsSize)
@@ -28,7 +28,7 @@ public static partial class TestSceneSetupTool
 
         List<FermentationTank> tanks = BuildBreweryTanks(breweryRoot, stairsLocalCenter, stairsSize, font);
         List<BoilKettle> kettles = BuildBoilKettles(breweryRoot, font);
-        BuildTransferMachine(breweryRoot, kettles, tanks, font);
+        BuildTransferSystem(breweryRoot, kettles, tanks);
 
         GameObject uiManager = new GameObject("BrewingUIManager");
         uiManager.transform.SetParent(breweryRoot, false);
@@ -66,7 +66,7 @@ public static partial class TestSceneSetupTool
                 if (OverlapsStairs(x, y, stairsLocalCenter, stairsSize)) continue;
 
                 string id = $"{prefix}{i + 1:00}";
-                result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", $"발효통 {id}", new Vector3(x, y, 0f), isTopRow, font));
+                result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(x, y, 0f), isTopRow, font));
             }
         }
 
@@ -84,7 +84,7 @@ public static partial class TestSceneSetupTool
     /// 구리빛 발효통 하나. 몸통(충돌 + FermentationTank) + 벽 쪽 어두운 띠 + 하이라이트 + 방 쪽 밸브.
     /// 현재 상태는 방 쪽(통로 쪽) 바닥에 글자로 항상 표시한다.
     /// </summary>
-    private static FermentationTank CreateBrewTank(Transform parent, string objectName, string displayName, Vector3 localPos, bool isTopRow, TMPro.TMP_FontAsset font)
+    private static FermentationTank CreateBrewTank(Transform parent, string objectName, string tankId, Vector3 localPos, bool isTopRow, TMPro.TMP_FontAsset font)
     {
         // 방 안쪽을 향하는 방향: 위쪽 줄은 아래(-1), 아래쪽 줄은 위(+1)
         float toRoom = isTopRow ? -1f : 1f;
@@ -114,7 +114,7 @@ public static partial class TestSceneSetupTool
             new Color(0.2f, 0.2f, 0.22f), isCircle: true);
 
         FermentationTank tank = body.AddComponent<FermentationTank>();
-        tank.tankName = displayName;
+        tank.tankId = tankId; // 표시 이름은 현재 언어로 만들어진다
 
         // 상태 글자는 스케일이 1인 부모(parent) 아래에 둬서 글자가 찌그러지지 않게 한다
         Vector3 labelPos = localPos + new Vector3(0f, toRoom * (TankDepth * 0.5f + 0.55f), 0f);
@@ -146,16 +146,16 @@ public static partial class TestSceneSetupTool
         kettlesRoot.SetParent(breweryRoot, false);
 
         string[] names = { "Left", "Center", "Right" };
-        string[] displayNames = { "왼쪽 솥", "가운데 솥", "오른쪽 솥" };
+        string[] nameKeys = { "brew_kettle_left", "brew_kettle_center", "brew_kettle_right" }; // 번역 키
         float[] xs = { -5f, 0f, 5f };
 
         List<BoilKettle> kettles = new List<BoilKettle>();
         for (int i = 0; i < 3; i++)
-            kettles.Add(CreateBoilKettle(kettlesRoot, $"Kettle_{names[i]}", displayNames[i], new Vector3(xs[i], 1f, 0f), font));
+            kettles.Add(CreateBoilKettle(kettlesRoot, $"Kettle_{names[i]}", nameKeys[i], new Vector3(xs[i], 1f, 0f), font));
         return kettles;
     }
 
-    private static BoilKettle CreateBoilKettle(Transform parent, string objectName, string displayName, Vector3 localPos, TMPro.TMP_FontAsset font)
+    private static BoilKettle CreateBoilKettle(Transform parent, string objectName, string nameKey, Vector3 localPos, TMPro.TMP_FontAsset font)
     {
         GameObject root = new GameObject(objectName);
         root.transform.SetParent(parent, false);
@@ -189,61 +189,23 @@ public static partial class TestSceneSetupTool
         shineSr.sortingOrder = 3;
 
         BoilKettle kettle = root.AddComponent<BoilKettle>();
-        kettle.kettleName = displayName;
+        kettle.nameKey = nameKey;
         TMPro.TextMeshPro label = BrewingUtil.CreateWorldLabel(root.transform, new Vector3(0f, 2.3f, 0f), font, 4f);
         kettle.SetVisuals(label, contentSr);
         return kettle;
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  이송 기계 (솥 아래, 배관으로 세 솥과 연결된 모양)
+    //  이송 시스템 (화면에 보이는 기계 없음)
     // ═══════════════════════════════════════════════════════════
 
-    private static void BuildTransferMachine(Transform breweryRoot, List<BoilKettle> kettles, List<FermentationTank> tanks, TMPro.TMP_FontAsset font)
+    // 이송은 솥 UI에서 발효통을 골라 실행한다. 화면에는 아무것도 그리지 않고 로직 컴포넌트만 둔다.
+    // (이송 연출은 천장에서 호스가 솥과 발효통으로 내려오는 방식으로 따로 넣을 예정)
+    private static void BuildTransferSystem(Transform breweryRoot, List<BoilKettle> kettles, List<FermentationTank> tanks)
     {
-        Transform machineRoot = new GameObject("Transfer_Machine").transform;
-        machineRoot.SetParent(breweryRoot, false);
-
-        // 솥 아래에서 기계로 내려오는 배관
-        foreach (BoilKettle kettle in kettles)
-        {
-            GameObject pipe = CreateQuadSprite("Pipe");
-            pipe.transform.SetParent(machineRoot, false);
-            pipe.transform.localPosition = new Vector3(kettle.transform.localPosition.x, -1.45f, 0f);
-            pipe.transform.localScale = new Vector3(0.25f, 1.9f, 1f);
-            SpriteRenderer pipeSr = pipe.GetComponent<SpriteRenderer>();
-            pipeSr.color = new Color(0.4f, 0.4f, 0.45f);
-            pipeSr.sortingOrder = 0;
-        }
-
-        GameObject body = CreateQuadSprite("Machine_Body");
-        body.transform.SetParent(machineRoot, false);
-        body.transform.localPosition = new Vector3(0f, -3.2f, 0f);
-        body.transform.localScale = new Vector3(4.5f, 1.6f, 1f);
-        body.layer = LayerMask.NameToLayer("Interactable");
-        SpriteRenderer bodySr = body.GetComponent<SpriteRenderer>();
-        bodySr.color = new Color(0.28f, 0.3f, 0.34f);
-        bodySr.sortingOrder = 1;
-        BoxCollider2D col = body.AddComponent<BoxCollider2D>();
-        col.size = Vector2.one;
-
-        // 조작 패널 느낌의 작은 램프 3개
-        for (int i = 0; i < 3; i++)
-        {
-            GameObject lamp = CreateCircleSprite($"Lamp_{i + 1}");
-            lamp.transform.SetParent(body.transform, false);
-            lamp.transform.localPosition = new Vector3(-0.25f + 0.25f * i, 0.1f, 0f);
-            lamp.transform.localScale = new Vector3(0.07f, 0.17f, 1f); // 몸통 스케일(4.5 x 1.6)을 보정해 실제로는 약 0.3의 원
-            SpriteRenderer lampSr = lamp.GetComponent<SpriteRenderer>();
-            lampSr.color = i == 0 ? new Color(0.4f, 0.9f, 0.45f) : new Color(0.9f, 0.7f, 0.25f);
-            lampSr.sortingOrder = 2;
-        }
-
-        TransferMachine machine = body.AddComponent<TransferMachine>();
-        machine.SetTargets(kettles, tanks);
-
-        TMPro.TextMeshPro label = BrewingUtil.CreateWorldLabel(machineRoot, new Vector3(0f, -4.5f, 0f), font, 4f);
-        label.text = "이송 기계";
+        GameObject obj = new GameObject("Transfer_System");
+        obj.transform.SetParent(breweryRoot, false);
+        obj.AddComponent<TransferMachine>().SetTargets(kettles, tanks);
     }
 
     // ═══════════════════════════════════════════════════════════

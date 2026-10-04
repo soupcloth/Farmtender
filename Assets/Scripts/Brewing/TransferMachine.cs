@@ -2,12 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 이송 기계. 끓이기가 끝난 솥의 원액을 플레이어가 고른 발효통으로 옮기는 중계기다.
-/// 솥에서 원액(WortData)을 꺼내 발효통의 InjectWort()에 넘기고, 솥은 비워진다.
+/// 이송 시스템. 끓이기가 끝난 솥의 원액을 플레이어가 고른 발효통으로 옮기는 중계기다.
+/// 화면에 보이는 기계는 없고(이송 연출은 천장 호스로 따로 넣을 예정), 솥 UI에서 발효통을 고르면
+/// 이 컴포넌트가 솥의 원액(WortData)을 발효통의 InjectWort()에 넘기고 솥을 비운다.
 /// 연결 대상은 씬 설정 도구가 SetTargets()로 넣어 주고, 비어 있으면 씬에서 찾아서 쓴다.
 /// </summary>
-public class TransferMachine : MonoBehaviour, IInteractable
+public class TransferMachine : MonoBehaviour
 {
+    public static TransferMachine Instance { get; private set; }
+
     [SerializeField] private List<BoilKettle> kettles = new List<BoilKettle>();
     [SerializeField] private List<FermentationTank> tanks = new List<FermentationTank>();
 
@@ -19,6 +22,16 @@ public class TransferMachine : MonoBehaviour, IInteractable
     public IReadOnlyList<FermentationTank> Tanks
     {
         get { EnsureTargets(); return tanks; }
+    }
+
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
 
     public void SetTargets(List<BoilKettle> newKettles, List<FermentationTank> newTanks)
@@ -66,19 +79,5 @@ public class TransferMachine : MonoBehaviour, IInteractable
 
         kettle.TakeWort();
         return true;
-    }
-
-    // ═══════════════════════════════════════════════════════════
-    //  IInteractable
-    // ═══════════════════════════════════════════════════════════
-
-    public string GetPromptText()
-    {
-        return "[E] 이송 기계 사용";
-    }
-
-    public void Interact(GameObject player)
-    {
-        if (BrewingUIManager.Instance != null) BrewingUIManager.Instance.OpenTransfer(this);
     }
 }

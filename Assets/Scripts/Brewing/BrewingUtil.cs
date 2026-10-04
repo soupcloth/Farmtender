@@ -4,6 +4,30 @@ using UnityEngine;
 /// <summary>양조 시스템 공용 도우미 (시간 표시, 오브젝트 위에 뜨는 상태 글자).</summary>
 public static class BrewingUtil
 {
+    /// <summary>현재 언어의 문구를 가져온다. (LocalizationManager가 없으면 키를 그대로 반환)</summary>
+    public static string T(string key)
+    {
+        return LocalizationManager.Instance != null ? LocalizationManager.Instance.GetText(key) : key;
+    }
+
+    /// <summary>{0}, {1} 자리표시자가 있는 문구를 현재 언어로 채운다.</summary>
+    public static string F(string key, params object[] args)
+    {
+        return string.Format(T(key), args);
+    }
+
+    /// <summary>아이템 이름을 현재 언어로. 번역이 없으면 에셋의 itemName.</summary>
+    public static string ItemName(ItemData item)
+    {
+        if (item == null) return string.Empty;
+        if (LocalizationManager.Instance != null && !string.IsNullOrEmpty(item.itemID))
+        {
+            string text = LocalizationManager.Instance.GetText(item.itemID);
+            if (text != item.itemID) return text;
+        }
+        return item.itemName;
+    }
+
     /// <summary>남은 시간을 "1:05" 같은 형태로 표시한다.</summary>
     public static string FormatSeconds(float seconds)
     {

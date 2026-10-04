@@ -6,9 +6,10 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// 양조 UI 매니저. 솥과 상호작용하면 레시피 선택 → 재료 투입 → 끓이는 중 상태 화면을,
-/// 이송 기계와 상호작용하면 "솥 선택 → 발효통 선택 → 이송" 화면을 팝업한다.
-/// UI는 코드로 만들기 때문에 프리팹이나 씬 배선이 필요 없다. 솥/기계의 상태가 바뀌면 자동으로 다시 그린다.
+/// 양조 UI 매니저. 솥과 상호작용하면 솥의 상태에 맞는 화면을 팝업한다:
+/// 빈 솥 → 레시피 선택, 재료 투입 중 → 재료 투입, 끓이는 중 → 진행 상태, 원액 완료 → 보낼 발효통 선택(이송).
+/// UI는 코드로 만들기 때문에 프리팹이나 씬 배선이 필요 없다. 모든 글자는 LocalizationManager에서 가져오며,
+/// 솥/발효통 상태나 언어가 바뀌면 자동으로 다시 그린다.
 /// </summary>
 public class BrewingUIManager : MonoBehaviour
 {
@@ -19,14 +20,9 @@ public class BrewingUIManager : MonoBehaviour
 
     [SerializeField] private TMP_FontAsset font;
 
-    private enum Mode { None, Kettle, Transfer }
-
-    private Mode mode = Mode.None;
     private BoilKettle activeKettle;
-    private TransferMachine activeMachine;
 
-    // 이송 화면의 선택 상태
-    private BoilKettle selectedKettle;
+    // 이송(원액 완료) 화면의 선택 상태
     private FermentationTank selectedTank;
     private string feedback = string.Empty;
 
@@ -35,6 +31,7 @@ public class BrewingUIManager : MonoBehaviour
     private TextMeshProUGUI titleText;
     private RectTransform content;
     private TextMeshProUGUI feedbackText;
+    private TextMeshProUGUI closeLabel;
 
     // 끓이는 중 화면에서 매 프레임 갱신하는 요소
     private TextMeshProUGUI liveText;
@@ -81,39 +78,22 @@ public class BrewingUIManager : MonoBehaviour
     {
         if (kettle == null) return;
 
-        mode = Mode.Kettle;
         activeKettle = kettle;
-        Show();
-    }
-
-    public void OpenTransfer(TransferMachine machine)
-    {
-        if (machine == null) return;
-
-        mode = Mode.Transfer;
-        activeMachine = machine;
-        selectedKettle = null;
         selectedTank = null;
         feedback = string.Empty;
-        Show();
-    }
 
-    public void Close()
-    {
-        mode = Mode.None;
-        activeKettle = null;
-        activeMachine = null;
-        IsOpen = false;
-        if (canvasObj != null) canvasObj.SetActive(false);
-    }
-
-    private void Show()
-    {
         EnsureBuilt();
         canvasObj.SetActive(true);
         IsOpen = true;
         lastSignature = null;
         Rebuild();
+    }
+
+    public void Close()
+    {
+        activeKettle = null;
+        IsOpen = false;
+        if (canvasObj != null) canvasObj.SetActive(false);
     }
 
     private void Update()
@@ -130,12 +110,11 @@ public class BrewingUIManager : MonoBehaviour
         // 끓이는 중 화면은 시간/진행바를 매 프레임 갱신
         UpdateLive();
 
-        // 상태가 바뀌었을 때만 화면을 다시 그린다 (스크롤 위치 등이 불필요하게 초기화되지 않게)
+        // 상태(또는 언어)가 바뀌었을 때만 화면을 다시 그린다 (스크롤 위치 등이 불필요하게 초기화되지 않게)
         if (Time.unscaledTime >= nextCheckTime)
         {
             nextCheckTime = Time.unscaledTime + 0.2f;
-            string signature = BuildSignature();
-            if (signature != lastSignature) Rebuild();
+            if (BuildSignature() != lastSignature) Rebuild();
         }
     }
 
@@ -145,7 +124,7 @@ public class BrewingUIManager : MonoBehaviour
 
     private void Rebuild()
     {
-        if (!IsOpen) return;
+        if (!IsOpen || activeKettle == null) return;
 
         for (int i = content.childCount - 1; i >= 0; i--)
         {
@@ -156,18 +135,9 @@ public class BrewingUIManager : MonoBehaviour
         liveText = null;
         liveFill = null;
 
-        if (mode == Mode.Kettle && activeKettle != null) BuildKettleScreen(activeKettle);
-        else if (mode == Mode.Transfer && activeMachine != null) BuildTransferScreen(activeMachine);
-
-        if (feedbackText != null) feedbackText.text = feedback;
-        lastSignature = BuildSignature();
-    }
-
-    // ── 솥 화면 ────────────────────────────────────────────────
-
-    private void BuildKettleScreen(BoilKettle kettle)
-    {
-        titleText.text = kettle.kettleName;
+        BoilKettle kettle = activeKettle;
+        titleText.text = kettle.DisplayName;
+        if (closeLabel != null) closeLabel.text = BrewingUtil.T("brew_ui_close");
 
         switch (kettle.State)
         {
@@ -181,20 +151,23 @@ public class BrewingUIManager : MonoBehaviour
                 BuildBoilingScreen(kettle);
                 break;
             default:
-                BuildDoneScreen(kettle);
+                BuildTransferScreen(kettle);
                 break;
         }
+
+        if (feedbackText != null) feedbackText.text = feedback;
+        lastSignature = BuildSignature();
     }
 
     // 레시피 선택: 카테고리(맥주/와인/위스키)별로 묶어서 보여준다
     private void BuildRecipeList(BoilKettle kettle)
     {
-        AddText("레시피를 선택하세요", 26, HeaderColor, 40);
+        AddText(BrewingUtil.T("brew_ui_select_recipe"), 26, HeaderColor, 40);
 
         BrewRecipe[] recipes = BrewRecipe.LoadAll();
         if (recipes.Length == 0)
         {
-            AddText("사용할 수 있는 레시피가 없습니다.\n(Assets/Resources/Recipes 폴더에 레시피 에셋이 필요합니다)", 22, Color.white, 80);
+            AddText(BrewingUtil.T("brew_ui_no_recipes"), 22, Color.white, 60);
             return;
         }
 
@@ -225,15 +198,16 @@ public class BrewingUIManager : MonoBehaviour
     {
         StringBuilder sb = new StringBuilder();
         sb.Append(recipe.GetDisplayName()).Append("   ");
-        for (int i = 0; i < recipe.ingredients.Count; i++)
+        bool first = true;
+        foreach (IngredientRequirement req in recipe.ingredients)
         {
-            IngredientRequirement req = recipe.ingredients[i];
             if (req.item == null) continue;
-            if (i > 0) sb.Append(", ");
-            sb.Append(req.item.itemName).Append(" x").Append(req.amount);
+            if (!first) sb.Append(", ");
+            first = false;
+            sb.Append(BrewingUtil.ItemName(req.item)).Append(" x").Append(req.amount);
         }
-        sb.Append("   (끓임 ").Append(Mathf.CeilToInt(recipe.boilSeconds)).Append("초 / 발효 ")
-          .Append(Mathf.CeilToInt(recipe.fermentSeconds)).Append("초)");
+        sb.Append("   ").Append(BrewingUtil.F("brew_ui_recipe_time",
+            Mathf.CeilToInt(recipe.boilSeconds), Mathf.CeilToInt(recipe.fermentSeconds)));
         return sb.ToString();
     }
 
@@ -241,8 +215,9 @@ public class BrewingUIManager : MonoBehaviour
     private void BuildIngredientScreen(BoilKettle kettle)
     {
         BrewRecipe recipe = kettle.Recipe;
-        AddText($"{recipe.GetDisplayName()} — 재료를 넣으세요", 26, HeaderColor, 40);
-        if (!string.IsNullOrEmpty(recipe.description)) AddText(recipe.description, 20, Color.white, 40);
+        AddText(BrewingUtil.F("brew_ui_add_ingredients", recipe.GetDisplayName()), 26, HeaderColor, 40);
+        string description = recipe.GetDescription();
+        if (!string.IsNullOrEmpty(description)) AddText(description, 20, Color.white, 40);
 
         foreach (IngredientRequirement req in recipe.ingredients)
         {
@@ -254,15 +229,15 @@ public class BrewingUIManager : MonoBehaviour
             bool canAdd = loadedAmount < req.amount && owned > 0;
 
             RectTransform row = AddRow(52);
-            AddRowText(row, $"{item.itemName}   {loadedAmount} / {req.amount}   (보유 {owned})", 24);
+            AddRowText(row, $"{BrewingUtil.ItemName(item)}   {loadedAmount} / {req.amount}   ({BrewingUtil.F("brew_ui_owned", owned)})", 24);
             AddRowButton(row, "+1", 90, canAdd, () => { kettle.TryLoadIngredient(item, 1); Rebuild(); });
-            AddRowButton(row, "전부", 90, canAdd, () => { kettle.TryLoadIngredient(item, req.amount); Rebuild(); });
+            AddRowButton(row, BrewingUtil.T("brew_ui_all"), 90, canAdd, () => { kettle.TryLoadIngredient(item, req.amount); Rebuild(); });
         }
 
         AddText(string.Empty, 12, Color.white, 14);
-        AddButton("취소 (넣은 재료 돌려받기)", 50, () =>
+        AddButton(BrewingUtil.T("brew_ui_cancel"), 50, () =>
         {
-            if (!kettle.CancelLoading()) SetFeedback("인벤토리가 가득 차서 재료를 돌려줄 수 없습니다.");
+            if (!kettle.CancelLoading()) feedback = BrewingUtil.T("brew_ui_cancel_full");
             Rebuild();
         });
     }
@@ -270,80 +245,47 @@ public class BrewingUIManager : MonoBehaviour
     // 끓이는 중: 레시피 대신 현재 상태(남은 시간, 진행바)를 보여준다
     private void BuildBoilingScreen(BoilKettle kettle)
     {
-        AddText($"{kettle.Recipe.GetDisplayName()} 끓이는 중", 28, HeaderColor, 44);
+        AddText(BrewingUtil.F("brew_status_boiling", kettle.Recipe.GetDisplayName()), 28, HeaderColor, 44);
         liveText = AddText(string.Empty, 26, Color.white, 44);
         liveFill = AddProgressBar(30);
-        AddText("끓이는 동안 다른 솥도 사용할 수 있습니다.", 20, new Color(0.8f, 0.8f, 0.8f), 40);
+        AddText(BrewingUtil.T("brew_ui_boil_hint"), 20, new Color(0.8f, 0.8f, 0.8f), 40);
         UpdateLive();
-    }
-
-    private void BuildDoneScreen(BoilKettle kettle)
-    {
-        AddText($"{kettle.Recipe.GetDisplayName()} 원액 완료", 28, HeaderColor, 44);
-        AddText("원액이 솥에 보관되어 있습니다.\n이송 기계에서 발효통으로 보내면 솥이 비워집니다.", 24, Color.white, 90);
     }
 
     private void UpdateLive()
     {
-        if (mode != Mode.Kettle || activeKettle == null || activeKettle.State != KettleState.Boiling) return;
+        if (activeKettle == null || activeKettle.State != KettleState.Boiling) return;
 
         if (liveText != null)
-            liveText.text = $"남은 시간 {BrewingUtil.FormatSeconds(activeKettle.RemainingSeconds)}";
+            liveText.text = BrewingUtil.F("brew_ui_remaining", BrewingUtil.FormatSeconds(activeKettle.RemainingSeconds));
         if (liveFill != null)
             liveFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(activeKettle.BoilProgress), 1f);
     }
 
-    // ── 이송 기계 화면 ──────────────────────────────────────────
-
-    private void BuildTransferScreen(TransferMachine machine)
+    // 원액 완료: 보낼 발효통(빈 통)을 고르고 이송한다. 이송하면 솥은 빈 상태로 돌아간다.
+    private void BuildTransferScreen(BoilKettle kettle)
     {
-        titleText.text = "이송 기계";
+        TransferMachine machine = TransferMachine.Instance;
 
-        // 선택이 더 이상 유효하지 않으면 해제
-        if (selectedKettle != null && !selectedKettle.HasWort) selectedKettle = null;
+        AddText(BrewingUtil.F("brew_status_done", kettle.Recipe.GetDisplayName()), 28, HeaderColor, 44);
+        if (machine == null) return;
+
         if (selectedTank != null && !selectedTank.IsEmpty) selectedTank = null;
 
-        AddText("1) 보낼 솥 선택 (끓이기 완료된 솥)", 24, HeaderColor, 36);
-        foreach (BoilKettle kettle in machine.Kettles)
-        {
-            BoilKettle k = kettle;
-            bool ready = k.HasWort;
-            string label = $"{k.kettleName}: {SimpleKettleStatus(k)}";
-            AddButton(label, 48, ready, k == selectedKettle, () => { selectedKettle = k; feedback = string.Empty; Rebuild(); });
-        }
-
-        AddText("2) 받을 발효통 선택 (빈 통)", 24, HeaderColor, 36);
+        AddText(BrewingUtil.T("brew_ui_choose_tank"), 24, Color.white, 36);
         AddTankGrid(machine);
 
-        bool canTransfer = machine.CanTransfer(selectedKettle, selectedTank);
         AddText(string.Empty, 12, Color.white, 14);
-        AddButton("이송 시작", 56, canTransfer, false, () =>
+        AddButton(BrewingUtil.T("brew_ui_transfer"), 56, machine.CanTransfer(kettle, selectedTank), false, () =>
         {
-            string recipeName = selectedKettle.Recipe.GetDisplayName();
-            string tankName = selectedTank.tankName;
-            if (machine.TryTransfer(selectedKettle, selectedTank))
-            {
-                feedback = $"{recipeName} 원액을 {tankName}(으)로 보냈습니다. 발효가 시작됩니다.";
-                selectedKettle = null;
-                selectedTank = null;
-            }
-            else
-            {
-                feedback = "이송에 실패했습니다.";
-            }
+            string recipeName = kettle.Recipe.GetDisplayName();
+            string tankName = selectedTank.DisplayName;
+            feedback = machine.TryTransfer(kettle, selectedTank)
+                ? BrewingUtil.F("brew_ui_transferred", recipeName, tankName)
+                : BrewingUtil.T("brew_ui_transfer_failed");
+            selectedTank = null;
             Rebuild();
         });
-    }
-
-    private static string SimpleKettleStatus(BoilKettle kettle)
-    {
-        switch (kettle.State)
-        {
-            case KettleState.Loading: return "재료 투입 중";
-            case KettleState.Boiling: return $"{kettle.Recipe.GetDisplayName()} 끓이는 중 ({BrewingUtil.FormatSeconds(kettle.RemainingSeconds)})";
-            case KettleState.Done: return $"{kettle.Recipe.GetDisplayName()} 원액 완료";
-            default: return "비어 있음";
-        }
     }
 
     private void AddTankGrid(TransferMachine machine)
@@ -369,7 +311,7 @@ public class BrewingUIManager : MonoBehaviour
         foreach (FermentationTank tank in tanks)
         {
             FermentationTank t = tank;
-            string label = $"{t.tankName}\n{t.GetListStatus()}";
+            string label = t.DisplayName + "\n" + t.GetListStatus();
             CreateButton(gridObj.transform, label, 20, t.IsEmpty, t == selectedTank, () =>
             {
                 selectedTank = t;
@@ -387,38 +329,29 @@ public class BrewingUIManager : MonoBehaviour
     private string BuildSignature()
     {
         StringBuilder sb = new StringBuilder();
-        sb.Append(mode);
+        if (LocalizationManager.Instance != null) sb.Append(LocalizationManager.Instance.currentLanguage);
+        if (activeKettle == null) return sb.ToString();
 
-        if (mode == Mode.Kettle && activeKettle != null)
+        sb.Append('|').Append(activeKettle.State);
+        if (activeKettle.Recipe != null)
         {
-            sb.Append('|').Append(activeKettle.State);
-            if (activeKettle.Recipe != null)
+            sb.Append('|').Append(activeKettle.Recipe.name);
+            foreach (IngredientRequirement req in activeKettle.Recipe.ingredients)
             {
-                sb.Append('|').Append(activeKettle.Recipe.name);
-                foreach (IngredientRequirement req in activeKettle.Recipe.ingredients)
-                {
-                    if (req.item == null) continue;
-                    int owned = InventoryManager.Instance != null ? InventoryManager.Instance.GetItemCount(req.item) : 0;
-                    sb.Append('|').Append(activeKettle.GetLoadedAmount(req.item)).Append('/').Append(owned);
-                }
+                if (req.item == null) continue;
+                int owned = InventoryManager.Instance != null ? InventoryManager.Instance.GetItemCount(req.item) : 0;
+                sb.Append('|').Append(activeKettle.GetLoadedAmount(req.item)).Append('/').Append(owned);
             }
         }
-        else if (mode == Mode.Transfer && activeMachine != null)
+
+        if (activeKettle.State == KettleState.Done && TransferMachine.Instance != null)
         {
-            foreach (BoilKettle k in activeMachine.Kettles)
-                sb.Append('|').Append(k.State).Append(k == selectedKettle ? "*" : string.Empty);
-            foreach (FermentationTank t in activeMachine.Tanks)
+            foreach (FermentationTank t in TransferMachine.Instance.Tanks)
                 sb.Append('|').Append(t.State).Append(t == selectedTank ? "*" : string.Empty);
         }
 
         sb.Append('|').Append(feedback);
         return sb.ToString();
-    }
-
-    private void SetFeedback(string message)
-    {
-        feedback = message;
-        if (feedbackText != null) feedbackText.text = message;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -504,7 +437,8 @@ public class BrewingUIManager : MonoBehaviour
         fbRect.sizeDelta = new Vector2(-40f, 50f);
         fbRect.anchoredPosition = new Vector2(0f, 62f);
 
-        Button close = CreateButton(panel.transform, "닫기 (ESC)", 26, true, false, Close);
+        Button close = CreateButton(panel.transform, BrewingUtil.T("brew_ui_close"), 26, true, false, Close);
+        closeLabel = close.GetComponentInChildren<TextMeshProUGUI>();
         RectTransform closeRect = close.GetComponent<RectTransform>();
         closeRect.anchorMin = closeRect.anchorMax = new Vector2(0.5f, 0f);
         closeRect.pivot = new Vector2(0.5f, 0f);

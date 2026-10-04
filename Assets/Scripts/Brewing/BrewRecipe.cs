@@ -67,16 +67,34 @@ public class BrewRecipe : ScriptableObject
     {
         switch (category)
         {
-            case BrewCategory.Beer: return "맥주 (Beer)";
-            case BrewCategory.Wine: return "와인 (Wine)";
-            case BrewCategory.Whiskey: return "위스키 (Whiskey)";
+            case BrewCategory.Beer: return BrewingUtil.T("brew_cat_beer");
+            case BrewCategory.Wine: return BrewingUtil.T("brew_cat_wine");
+            case BrewCategory.Whiskey: return BrewingUtil.T("brew_cat_whiskey");
             default: return category.ToString();
         }
     }
 
+    /// <summary>현재 언어의 레시피 이름. 번역 키는 recipeId이고, 번역이 없으면 displayName을 쓴다.</summary>
     public string GetDisplayName()
     {
+        if (!string.IsNullOrEmpty(recipeId))
+        {
+            string text = BrewingUtil.T(recipeId);
+            if (text != recipeId) return text;
+        }
         return string.IsNullOrEmpty(displayName) ? name : displayName;
+    }
+
+    /// <summary>현재 언어의 설명. 번역 키는 recipeId + "_desc"이고, 번역이 없으면 description을 쓴다.</summary>
+    public string GetDescription()
+    {
+        if (!string.IsNullOrEmpty(recipeId))
+        {
+            string key = recipeId + "_desc";
+            string text = BrewingUtil.T(key);
+            if (text != key) return text;
+        }
+        return description;
     }
 
     /// <summary>Resources/Recipes 폴더의 모든 레시피를 불러온다.</summary>

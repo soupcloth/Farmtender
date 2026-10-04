@@ -4,26 +4,30 @@ using UnityEngine;
 
 public enum TankState
 {
-    Empty,      // 비어 있음 (이송 기계가 원액을 보낼 수 있음)
+    Empty,      // 비어 있음 (원액을 받을 수 있음)
     Fermenting, // 발효 중
     Ready       // 발효 완료 (플레이어가 수확)
 }
 
 /// <summary>
-/// 발효통. 이송 기계가 InjectWort()로 원액을 넣으면 발효가 시작되고,
+/// 발효통. InjectWort()로 원액을 넣으면 발효가 시작되고,
 /// 끝나면 플레이어가 상호작용해서 결과물을 인벤토리로 받는다.
 /// 솥과 마찬가지로 각 통이 자기 타이머를 가지므로 여러 통이 동시에 발효할 수 있다.
 /// </summary>
 public class FermentationTank : MonoBehaviour, IInteractable
 {
-    public string tankName = "발효통";
+    [Tooltip("통 번호 (예: T01). 표시 이름은 현재 언어로 '발효통 T01' / 'TANK T01'이 된다")]
+    public string tankId = "01";
 
-    [SerializeField] private TextMeshPro statusLabel; // 통 위에 항상 보이는 현재 상태
+    [SerializeField] private TextMeshPro statusLabel; // 통 앞에 항상 보이는 현재 상태
 
     public TankState State { get; private set; } = TankState.Empty;
     public WortData Wort { get; private set; }
     public float RemainingSeconds { get; private set; }
     public bool IsEmpty => State == TankState.Empty;
+
+    /// <summary>현재 언어의 표시 이름.</summary>
+    public string DisplayName => BrewingUtil.F("brew_tank", tankId);
 
     public event Action<FermentationTank> StateChanged;
 
@@ -36,7 +40,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  원액 주입 (이송 기계가 호출)
+    //  원액 주입
     // ═══════════════════════════════════════════════════════════
 
     /// <summary>
@@ -66,7 +70,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
             }
         }
 
-        RefreshLabel();
+        RefreshLabel(); // 글자가 바뀔 때만 실제로 갱신하므로 언어 변경도 바로 반영된다
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -99,15 +103,15 @@ public class FermentationTank : MonoBehaviour, IInteractable
     //  상태 표시
     // ═══════════════════════════════════════════════════════════
 
-    /// <summary>머리 위 글자/UI에 쓰는 현재 상태. 비어 있으면 빈 문자열.</summary>
+    /// <summary>통 앞 글자에 쓰는 현재 상태. 비어 있으면 빈 문자열.</summary>
     public string GetStatusText()
     {
         switch (State)
         {
             case TankState.Fermenting:
-                return $"{Wort.recipe.GetDisplayName()} 발효 중\n{BrewingUtil.FormatSeconds(RemainingSeconds)}";
+                return BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatSeconds(RemainingSeconds);
             case TankState.Ready:
-                return $"{Wort.recipe.GetDisplayName()} 완성!";
+                return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
             default:
                 return string.Empty;
         }
@@ -119,11 +123,11 @@ public class FermentationTank : MonoBehaviour, IInteractable
         switch (State)
         {
             case TankState.Fermenting:
-                return $"{Wort.recipe.GetDisplayName()} {BrewingUtil.FormatSeconds(RemainingSeconds)}";
+                return Wort.recipe.GetDisplayName() + " " + BrewingUtil.FormatSeconds(RemainingSeconds);
             case TankState.Ready:
-                return $"{Wort.recipe.GetDisplayName()} 완성";
+                return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
             default:
-                return "비어 있음";
+                return BrewingUtil.T("brew_status_empty");
         }
     }
 
@@ -153,12 +157,13 @@ public class FermentationTank : MonoBehaviour, IInteractable
         switch (State)
         {
             case TankState.Ready:
-                if (!CanCollect()) return $"{tankName}: 인벤토리가 가득 찼습니다";
-                return $"[E] 수확하기 ({Wort.recipe.resultItem.itemName} x{Wort.recipe.resultAmount})";
+                if (!CanCollect()) return BrewingUtil.F("brew_prompt_full", DisplayName);
+                return BrewingUtil.F("brew_prompt_collect", BrewingUtil.ItemName(Wort.recipe.resultItem), Wort.recipe.resultAmount);
             case TankState.Fermenting:
-                return $"{tankName}: {Wort.recipe.GetDisplayName()} 발효 중 ({BrewingUtil.FormatSeconds(RemainingSeconds)})";
+                return DisplayName + ": " + BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName())
+                    + " (" + BrewingUtil.FormatSeconds(RemainingSeconds) + ")";
             default:
-                return $"{tankName}: 비어 있음";
+                return DisplayName + ": " + BrewingUtil.T("brew_status_empty");
         }
     }
 
