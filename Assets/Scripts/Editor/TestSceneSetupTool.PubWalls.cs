@@ -46,7 +46,7 @@ public static partial class TestSceneSetupTool
         Color invisible = new Color(0f, 0f, 0f, 0f);
 
         // 바닥 바깥은 검은 배경 (좌우 벽이 안 보이므로 그 너머가 카메라 배경색으로 비치지 않게 한다)
-        CreateFrontPiece(walls, "Backdrop", Vector2.zero, new Vector2(45f, 40f), Color.black, -20);
+        CreateFrontPiece(walls, "Backdrop", Vector2.zero, new Vector2(58.5f, 52f), Color.black, -20);
 
         // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음). 폭은 바닥 폭과 같다 ──
         BuildNorthWallFront(walls, northBase, northFrontTop);
