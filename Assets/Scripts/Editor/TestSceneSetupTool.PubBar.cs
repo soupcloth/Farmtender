@@ -46,6 +46,9 @@ public static partial class TestSceneSetupTool
         // 눈에 보이는 입체 모양 (충돌 몸통 위에 얹는다)
         BuildBarVisuals(bar);
 
+        // 라이트로 만드는 그림자 (실험): 바에 그림자 캐스터를 달고, 그림자를 켠 라이트를 바 옆에 둔다
+        BuildBarShadows(bar);
+
         // 의자: 세로 부분 왼쪽 6개, 가로 부분 아래 6개
         Transform stools = new GameObject("Stools").transform;
         stools.SetParent(bar, false);
@@ -142,6 +145,46 @@ public static partial class TestSceneSetupTool
         Piece("FootRail", left + 0.3f, right - 0.3f, floorY - 0.28f, floorY - 0.2f, brass, 2);
         for (float x = left + 0.9f; x < right - 0.5f; x += 3f)
             Piece("RailBracket", x, x + 0.1f, floorY - 0.28f, floorY, postColor, 2);
+    }
+
+    // 바 그림자용 라이트 설정 (그림자가 너무 약하거나 강하면 이 값들을 조절한다)
+    private const float BarLightIntensity = 0.6f;
+    private const float BarLightRadius = 10f;
+    private const float BarShadowIntensity = 0.85f;
+    private const float BarShadowSoftness = 0.25f;
+
+    /// <summary>
+    /// URP 2D 라이트의 그림자 기능으로 바 그림자를 만든다.
+    ///  - 카운터(충돌 몸통)에 ShadowCaster2D를 붙인다. 모양은 몸통 크기에서 자동으로 만들어지고 몸통 자신은 그림자에서 제외된다.
+    ///  - 횃불 라이트는 반경(3.5)이 작아 바까지 닿지 않으므로, 바 왼쪽 위에 그림자를 켠 라이트를 따로 둔다.
+    ///    그림자는 이 라이트 반대쪽(오른쪽/아래쪽)으로 드리운다.
+    /// 주의: 2D 그림자는 "그 라이트가 비추는 빛"만 가린다. 전역 조명(Global Light 2D)은 가리지 못해서
+    /// 전역 조명이 밝을수록 그림자가 옅게 보인다.
+    /// </summary>
+    private static void BuildBarShadows(Transform bar)
+    {
+        foreach (string counterName in new[] { "Counter_Vertical", "Counter_Horizontal" })
+        {
+            Transform counter = bar.Find(counterName);
+            if (counter == null) continue;
+
+            UnityEngine.Rendering.Universal.ShadowCaster2D caster = counter.gameObject.AddComponent<UnityEngine.Rendering.Universal.ShadowCaster2D>();
+            caster.selfShadows = false; // 몸통 자신(투명한 충돌 상자)은 그림자에 넣지 않는다
+        }
+
+        GameObject lightObj = new GameObject("Bar_ShadowLight");
+        lightObj.transform.SetParent(bar, false);
+        lightObj.transform.localPosition = new Vector3(-3.5f, 7f, 0f); // 바 세로 부분 왼쪽 위
+
+        UnityEngine.Rendering.Universal.Light2D light = lightObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+        light.color = new Color(1f, 0.82f, 0.55f);
+        light.intensity = BarLightIntensity;
+        light.pointLightOuterRadius = BarLightRadius;
+        light.pointLightInnerRadius = 1f;
+        light.shadowsEnabled = true;
+        light.shadowIntensity = BarShadowIntensity;
+        light.shadowSoftness = BarShadowSoftness;
     }
 
     /// <summary>바 의자: 어두운 받침 위에 붉은 방석. 작은 충돌이 있어 걸어 다닐 때 막히지만 의자 사이로는 지나갈 수 있다.</summary>

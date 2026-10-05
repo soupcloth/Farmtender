@@ -369,5 +369,10 @@ public static partial class TestSceneSetupTool
         light.intensity = 0.4f;
         light.pointLightOuterRadius = 3.5f;
         light.pointLightInnerRadius = 0.5f;
+
+        // 라이트 그림자(실험): 그림자 캐스터가 있는 물체가 이 횃불 빛을 가린다
+        light.shadowsEnabled = true;
+        light.shadowIntensity = 0.6f;
+        light.shadowSoftness = 0.3f;
     }
 }
