@@ -46,9 +46,6 @@ public static partial class TestSceneSetupTool
         // 눈에 보이는 입체 모양 (충돌 몸통 위에 얹는다)
         BuildBarVisuals(bar);
 
-        // 라이트로 만드는 그림자 (실험): 바에 그림자 캐스터를 달고, 그림자를 켠 라이트를 바 옆에 둔다
-        BuildBarShadows(bar);
-
         // 현대식 펜던트 조명을 바를 따라 촘촘하게 단다
         BuildBarPendantLights(bar);
 
@@ -144,49 +141,9 @@ public static partial class TestSceneSetupTool
             Piece("Grain_V", gx, gx + 0.04f, joinY, topY - 0.3f, grainColor, 3);
     }
 
-    // 바 그림자용 라이트 설정 (그림자가 너무 약하거나 강하면 이 값들을 조절한다)
-    private const float BarLightIntensity = 0.4f;
-    private const float BarLightRadius = 10f;
-    private const float BarShadowIntensity = 0.85f;
-    private const float BarShadowSoftness = 0.25f;
-
-    /// <summary>
-    /// URP 2D 라이트의 그림자 기능으로 바 그림자를 만든다.
-    ///  - 카운터(충돌 몸통)에 ShadowCaster2D를 붙인다. 모양은 몸통 크기에서 자동으로 만들어지고 몸통 자신은 그림자에서 제외된다.
-    ///  - 횃불 라이트는 반경(3.5)이 작아 바까지 닿지 않으므로, 바 왼쪽 위에 그림자를 켠 라이트를 따로 둔다.
-    ///    그림자는 이 라이트 반대쪽(오른쪽/아래쪽)으로 드리운다.
-    /// 주의: 2D 그림자는 "그 라이트가 비추는 빛"만 가린다. 전역 조명(Global Light 2D)은 가리지 못해서
-    /// 전역 조명이 밝을수록 그림자가 옅게 보인다.
-    /// </summary>
-    private static void BuildBarShadows(Transform bar)
-    {
-        foreach (string counterName in new[] { "Counter_Vertical", "Counter_Horizontal" })
-        {
-            Transform counter = bar.Find(counterName);
-            if (counter == null) continue;
-
-            UnityEngine.Rendering.Universal.ShadowCaster2D caster = counter.gameObject.AddComponent<UnityEngine.Rendering.Universal.ShadowCaster2D>();
-            caster.selfShadows = false; // 몸통 자신(투명한 충돌 상자)은 그림자에 넣지 않는다
-        }
-
-        GameObject lightObj = new GameObject("Bar_ShadowLight");
-        lightObj.transform.SetParent(bar, false);
-        lightObj.transform.localPosition = new Vector3(-3.5f, 7f, 0f); // 바 세로 부분 왼쪽 위
-
-        UnityEngine.Rendering.Universal.Light2D light = lightObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
-        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-        light.color = new Color(1f, 0.82f, 0.55f);
-        light.intensity = BarLightIntensity;
-        light.pointLightOuterRadius = BarLightRadius;
-        light.pointLightInnerRadius = 1f;
-        light.shadowsEnabled = true;
-        light.shadowIntensity = BarShadowIntensity;
-        light.shadowSoftness = BarShadowSoftness;
-    }
-
     // 펜던트 조명 설정
-    private const float PendantSpacing = 1.6f;          // 세로 부분 조명 간격 (촘촘하게)
-    private const int HorizontalPendantCount = 5;       // 가로 부분 조명 개수
+    private const int HorizontalPendantCount = 2;       // 가로 부분 조명 개수 (ㄴ자의 가로)
+    private const int VerticalPendantCount = 3;         // 세로 부분 조명 개수 (ㄴ자의 세로)
     private const float PendantLightIntensity = 1.0f;
     private const float PendantLightRadius = 3.8f;
     // 아래(화면의 -y 방향)를 향하는 원뿔 조명. 갓이 위쪽과 옆을 가려서 빛이 테이블과 그 아래 주변에만 떨어진다.
@@ -227,19 +184,22 @@ public static partial class TestSceneSetupTool
         int index = 1;
         const float LampHeightAboveCounter = 1.2f;   // 조명이 카운터에서 떠 있는 높이(화면상 위쪽으로 밀려 보임)
         float counterMidY = BarHorizontalY + 0.4f;   // 윗면(y 1.8~3.0)의 가운데
-        // 가로 부분: 카운터 길이에 걸쳐 같은 간격으로 HorizontalPendantCount개 (첫 조명 x=1.8, 마지막 x=BarRightEndX-0.9)
+        // 가로 부분: 카운터 길이(x 1.8~11.4)를 같은 폭으로 나눈 칸의 가운데에 HorizontalPendantCount개
         float firstX = 1.8f;
         float lastX = BarRightEndX - 0.9f;
         for (int i = 0; i < HorizontalPendantCount; i++)
         {
-            float x = HorizontalPendantCount > 1 ? Mathf.Lerp(firstX, lastX, i / (float)(HorizontalPendantCount - 1)) : firstX;
+            float x = Mathf.Lerp(firstX, lastX, (i + 0.5f) / HorizontalPendantCount);
             Vector2 lamp = new Vector2(x, counterMidY + LampHeightAboveCounter);
             CreatePendantLight(lights, $"Pendant_{index++:00}", lamp, horizontalRailY - (lamp.y + 0.2f));
         }
 
-        // 세로 부분: 위쪽 벽까지 같은 간격. 줄은 세로 레일에 닿는 짧은 길이
-        for (float counterY = joinY + 1.4f; counterY + LampHeightAboveCounter <= PubRoomHalfHeight - 0.8f; counterY += PendantSpacing)
+        // 세로 부분: 위쪽 벽 쪽 구간을 같은 폭으로 나눈 칸의 가운데에 VerticalPendantCount개. 줄은 세로 레일에 닿는 짧은 길이
+        float firstCounterY = joinY + 1.6f;
+        float lastCounterY = PubRoomHalfHeight - 0.8f - LampHeightAboveCounter;
+        for (int i = 0; i < VerticalPendantCount; i++)
         {
+            float counterY = Mathf.Lerp(firstCounterY, lastCounterY, (i + 0.5f) / VerticalPendantCount);
             Vector2 lamp = new Vector2(BarVerticalX, counterY + LampHeightAboveCounter);
             CreatePendantLight(lights, $"Pendant_{index++:00}", lamp, 0.45f);
         }
