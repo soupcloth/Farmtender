@@ -99,9 +99,9 @@ public static partial class TestSceneSetupTool
         Color panelColor = new Color(0.36f, 0.22f, 0.13f);
         Color postColor = new Color(0.20f, 0.12f, 0.07f);
         Color sideColor = new Color(0.24f, 0.14f, 0.08f);
-        Color topColor = new Color(0.60f, 0.40f, 0.22f);
-        Color lipColor = new Color(0.76f, 0.56f, 0.34f);
-        Color grainColor = new Color(0.50f, 0.32f, 0.17f, 0.55f);
+        Color topColor = new Color(0.14f, 0.08f, 0.05f);      // 윗면: 앞면/받침(0.20~0.36)보다 더 어둡게
+        Color lipColor = new Color(0.22f, 0.14f, 0.08f);      // 모서리 하이라이트도 어두운 톤 안에서 살짝만 밝게
+        Color grainColor = new Color(0.08f, 0.05f, 0.03f, 0.6f);
         Color brass = new Color(0.78f, 0.60f, 0.25f);
 
         void Piece(string pieceName, float x0, float x1, float y0, float y1, Color color, int order)
