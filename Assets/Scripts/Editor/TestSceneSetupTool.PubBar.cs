@@ -188,6 +188,11 @@ public static partial class TestSceneSetupTool
     private const float PendantSpacing = 1.6f;          // 조명 간격 (촘촘하게)
     private const float PendantLightIntensity = 1.0f;
     private const float PendantLightRadius = 3.8f;
+    // 아래(화면의 -y 방향)를 향하는 원뿔 조명. 갓이 위쪽과 옆을 가려서 빛이 테이블과 그 아래 주변에만 떨어진다.
+    private const float PendantConeInnerAngle = 70f;    // 이 각도 안은 가장 밝음
+    private const float PendantConeOuterAngle = 125f;   // 이 각도까지 서서히 약해짐
+    // 2D 조명 원뿔은 오브젝트의 위쪽(+Y)을 향한다. 180도 돌려 아래를 향하게 한다. (방향이 반대로 보이면 0으로 바꾼다)
+    private const float PendantAimRotationZ = 180f;
 
     /// <summary>
     /// 바를 따라 천장에서 늘어뜨린 현대식 펜던트 조명. 공중에 떠 보이지 않도록 세 가지를 함께 그린다:
@@ -252,30 +257,40 @@ public static partial class TestSceneSetupTool
         // 레일의 고정판 (줄이 레일에 달려 있다는 것을 보여 준다)
         CreateFrontPiece(lamp.transform, "Canopy", new Vector2(0f, cordTop), new Vector2(0.22f, 0.09f), new Color(0.2f, 0.2f, 0.23f), Order);
 
-        // 어두운 금속 갓 (둥근 돔)
+        // 전구는 갓 안쪽에 숨긴다: 전구 위에 더 큰 갓을 덮어 빛의 광원이 직접 보이지 않게 한다
+        GameObject bulb = CreateCircleSprite("Bulb");
+        bulb.transform.SetParent(lamp.transform, false);
+        bulb.transform.localPosition = new Vector3(0f, 0.0f, 0f);
+        bulb.transform.localScale = new Vector3(0.26f, 0.14f, 1f);
+        SpriteRenderer bulbSr = bulb.GetComponent<SpriteRenderer>();
+        bulbSr.color = new Color(1f, 0.93f, 0.7f);
+        bulbSr.sortingOrder = Order;
+
+        // 어두운 금속 갓 (둥근 돔): 전구와 광원 위를 덮는다
         GameObject shade = CreateCircleSprite("Shade");
         shade.transform.SetParent(lamp.transform, false);
         shade.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-        shade.transform.localScale = new Vector3(0.62f, 0.4f, 1f);
+        shade.transform.localScale = new Vector3(0.72f, 0.5f, 1f);
         SpriteRenderer shadeSr = shade.GetComponent<SpriteRenderer>();
         shadeSr.color = new Color(0.12f, 0.12f, 0.14f);
-        shadeSr.sortingOrder = Order;
+        shadeSr.sortingOrder = Order + 1;
 
-        // 갓 아래로 비치는 전구
-        GameObject bulb = CreateCircleSprite("Bulb");
-        bulb.transform.SetParent(lamp.transform, false);
-        bulb.transform.localPosition = new Vector3(0f, -0.05f, 0f);
-        bulb.transform.localScale = new Vector3(0.32f, 0.2f, 1f);
-        SpriteRenderer bulbSr = bulb.GetComponent<SpriteRenderer>();
-        bulbSr.color = new Color(1f, 0.93f, 0.7f);
-        bulbSr.sortingOrder = Order + 1;
+        // 갓 아래 가장자리로 새어 나오는 얇은 빛 줄 (빛이 갓 아래로 나온다는 것만 암시)
+        CreateFrontPiece(lamp.transform, "GlowRim", new Vector2(0f, -0.13f), new Vector2(0.44f, 0.05f), new Color(1f, 0.88f, 0.6f), Order + 2);
 
-        UnityEngine.Rendering.Universal.Light2D light = lamp.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        // 실제 조명: 아래를 향하는 원뿔. 회전은 조명 전용 자식 오브젝트에만 줘서 스프라이트는 돌아가지 않게 한다
+        GameObject lightObj = new GameObject("Light");
+        lightObj.transform.SetParent(lamp.transform, false);
+        lightObj.transform.localRotation = Quaternion.Euler(0f, 0f, PendantAimRotationZ);
+
+        UnityEngine.Rendering.Universal.Light2D light = lightObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
         light.color = new Color(1f, 0.85f, 0.6f);
         light.intensity = PendantLightIntensity;
         light.pointLightOuterRadius = PendantLightRadius;
-        light.pointLightInnerRadius = 0.3f;
+        light.pointLightInnerRadius = 0f;                  // 광원 주변이 하얗게 뭉치지 않게
+        light.pointLightInnerAngle = PendantConeInnerAngle;
+        light.pointLightOuterAngle = PendantConeOuterAngle;
         light.shadowsEnabled = false;
     }
 
