@@ -145,9 +145,15 @@ public static partial class TestSceneSetupTool
     }
 
     // 홀 조명(바 주변 빈 바닥을 넓게 비추는 조명) 설정
-    private const float HallLightIntensity = 0.5f;
+    private const float HallLightIntensity = 0.3f;
     private const float HallLightRadius = 11f;
-    private static readonly Color HallLightColor = new Color(1f, 0.85f, 0.6f);
+    // 따뜻한 골드/호박색 백열전구 톤 (차가운 남색 배경광을 중화한다)
+    private static readonly Color HallLightColor = new Color(1f, 0.68f, 0.25f);
+
+    // 바 안쪽(바텐더가 서는 자리)을 밝히는 큰 조명. 바 안쪽 공간은 x 2~16, y 3~12 (Pub_Interior 로컬 좌표).
+    private const float BartenderLightIntensity = 0.55f;
+    private const float BartenderLightRadius = 9f;
+    private static readonly Vector2 BartenderLightPosition = new Vector2(7f, 7f);
 
     /// <summary>
     /// 펍 홀의 빈 바닥에 놓는 넓은 조명 5개. 보이는 물체는 없고 빛만 있다.
@@ -168,9 +174,12 @@ public static partial class TestSceneSetupTool
             CreateHallLight(hall, $"HallLight_Left_{i + 1}", leftColumn[i]);
         for (int i = 0; i < belowRow.Length; i++)
             CreateHallLight(hall, $"HallLight_Below_{i + 1}", belowRow[i]);
+
+        CreateHallLight(hall, "Light_Bartender", BartenderLightPosition, BartenderLightIntensity, BartenderLightRadius);
     }
 
-    private static void CreateHallLight(Transform parent, string name, Vector2 position)
+    private static void CreateHallLight(Transform parent, string name, Vector2 position,
+        float intensity = HallLightIntensity, float radius = HallLightRadius)
     {
         GameObject obj = new GameObject(name);
         obj.transform.SetParent(parent, false);
@@ -179,8 +188,8 @@ public static partial class TestSceneSetupTool
         UnityEngine.Rendering.Universal.Light2D light = obj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
         light.color = HallLightColor;
-        light.intensity = HallLightIntensity;
-        light.pointLightOuterRadius = HallLightRadius;
+        light.intensity = intensity;
+        light.pointLightOuterRadius = radius;
         light.pointLightInnerRadius = 1.5f;
         light.shadowsEnabled = false;
     }

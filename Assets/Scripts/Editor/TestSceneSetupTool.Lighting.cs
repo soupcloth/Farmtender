@@ -7,9 +7,9 @@ public static partial class TestSceneSetupTool
     // 야외(메인맵) 전역 조명. 나중에 낮/밤 시스템이 AreaLightingController.SetOutdoorIntensity로 세기를 바꾼다.
     private const float OutdoorLightIntensity = 1f;
 
-    // 펍 실내: 어두운 남보라 분위기 (색 x 세기가 곱해져 실제 밝기가 정해진다). 바 조명이 이 위를 따뜻하게 밝힌다.
-    private static readonly Color PubAtmosphereColor = new Color(0.42f, 0.38f, 0.80f);
-    private const float PubAtmosphereIntensity = 0.3f;
+    // 펍 실내: 새벽녘의 짙은 남색 (RGB 20,25,40). 사물이 은은하게 보이는 베이스이고, 따뜻한 호박색 조명이 이 위를 밝힌다.
+    private static readonly Color PubAtmosphereColor = new Color(20f / 255f, 25f / 255f, 40f / 255f);
+    private const float PubAtmosphereIntensity = 1f;
 
     // 지하 양조장: 흰색에 가까운 어두운 실내
     private const float BreweryLightIntensity = 0.55f;
