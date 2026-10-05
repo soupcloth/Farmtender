@@ -45,8 +45,9 @@ public static partial class TestSceneSetupTool
         float northEdge = northFrontTop + PubWallTopThickness;     // 벽 맨 위
         Color invisible = new Color(0f, 0f, 0f, 0f);
 
-        // 바닥 바깥은 검은 배경 (좌우 벽이 안 보이므로 그 너머가 카메라 배경색으로 비치지 않게 한다)
-        CreateFrontPiece(walls, "Backdrop", Vector2.zero, new Vector2(58.5f, 52f), Color.black, -20);
+        // 바닥 바깥은 검은 배경 (좌우 벽이 안 보이므로 그 너머가 카메라 배경색으로 비치지 않게 한다).
+        // 폭: 카메라가 바닥 끝(x=±16)까지 따라가도 화면(가로 약 ±19, 와이드 모니터는 ±25)이 덮이도록 넉넉히. 높이는 세로 시야(±10.5)면 충분하다.
+        CreateFrontPiece(walls, "Backdrop", Vector2.zero, new Vector2(80f, 52f), Color.black, -20);
 
         // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음). 폭은 바닥 폭과 같다 ──
         BuildNorthWallFront(walls, northBase, northFrontTop);
