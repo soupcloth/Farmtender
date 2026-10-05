@@ -196,31 +196,57 @@ public static partial class TestSceneSetupTool
     private const float PendantLightRadius = 3.2f;
 
     /// <summary>
-    /// 바를 따라 천장에서 늘어뜨린 현대식 펜던트 조명을 ㄴ자 전체에 일정한 간격으로 단다.
-    /// 각 조명은 줄, 어두운 금속 갓, 빛나는 전구, 은은한 빛무리와 실제 Light2D로 이루어진다.
-    /// 조명은 바 위(천장 쪽)에 떠 있으므로 화면에서는 카운터 중심보다 위에 그려지고, 플레이어보다 위에 그려진다.
-    /// 그림자는 켜지 않는다(카운터 바로 위에 있어 자기 그림자가 생기기 때문).
+    /// 바를 따라 천장에서 늘어뜨린 현대식 펜던트 조명. 공중에 떠 보이지 않도록 세 가지를 함께 그린다:
+    ///  1) 천장 레일: ㄴ자 바를 따라 이어진 어두운 금속 레일. 모든 줄이 이 레일에서 내려온다.
+    ///  2) 줄과 고정판: 각 조명의 줄이 레일의 고정판까지 이어진다.
+    ///  3) 카운터 위 빛 자국: 각 조명 바로 아래 카운터 윗면에 따뜻한 빛이 떨어진 자국을 깔아 조명과 바를 이어 준다.
+    /// 조명은 플레이어보다 위에 그려지고, 그림자는 켜지 않는다(카운터 바로 위라 자기 그림자가 생기기 때문).
     /// </summary>
     private static void BuildBarPendantLights(Transform bar)
     {
         Transform lights = new GameObject("Pendant_Lights").transform;
         lights.SetParent(bar, false);
 
-        float horizontalLeft = BarVerticalX - BarThickness * 0.5f;
-        float horizontalCenterY = BarHorizontalY;
         float joinY = BarHorizontalY + BarThickness * 0.5f;
+        const float RailThickness = 0.12f;
+        Color railColor = new Color(0.10f, 0.10f, 0.12f);
 
-        // 가로 부분: 카운터 가운데 위쪽에 일정 간격
+        // 천장 레일 (가로: 카운터 위쪽 / 세로: 바 세로 부분 중심선을 따라)
+        float horizontalRailY = BarHorizontalY + 2.8f;
+        float railLeft = BarVerticalX;
+        float railRight = BarRightEndX - 0.5f;
+        float verticalRailTop = PubRoomHalfHeight - 0.2f;
+        CreateFrontPiece(lights, "Rail_Horizontal",
+            new Vector2((railLeft + railRight) * 0.5f, horizontalRailY),
+            new Vector2(railRight - railLeft + RailThickness, RailThickness), railColor, 8);
+        CreateFrontPiece(lights, "Rail_Vertical",
+            new Vector2(BarVerticalX, (horizontalRailY + verticalRailTop) * 0.5f),
+            new Vector2(RailThickness, verticalRailTop - horizontalRailY + RailThickness), railColor, 8);
+
+        // 가로 부분: 카운터 중심선(y 2.4) 위쪽에 매달린 조명. 줄은 위의 가로 레일까지
         int index = 1;
-        for (float x = 1.6f; x <= BarRightEndX - 0.8f; x += PendantSpacing)
-            CreatePendantLight(lights, $"Pendant_{index++:00}", new Vector2(x, horizontalCenterY + 1.5f));
+        const float LampHeightAboveCounter = 1.2f;   // 조명이 카운터에서 떠 있는 높이(화면상 위쪽으로 밀려 보임)
+        float counterMidY = BarHorizontalY + 0.4f;   // 윗면(y 1.8~3.0)의 가운데
+        for (float x = 1.8f; x <= BarRightEndX - 0.8f; x += PendantSpacing)
+        {
+            Vector2 lamp = new Vector2(x, counterMidY + LampHeightAboveCounter);
+            CreatePendantLight(lights, $"Pendant_{index++:00}", lamp,
+                horizontalRailY - (lamp.y + 0.2f), new Vector2(x, counterMidY), new Vector2(1.5f, 0.6f));
+        }
 
-        // 세로 부분: 위쪽 벽을 향해 같은 간격
-        for (float y = joinY + 2.2f; y <= PubRoomHalfHeight - 0.4f; y += PendantSpacing)
-            CreatePendantLight(lights, $"Pendant_{index++:00}", new Vector2(BarVerticalX, y + 1.2f));
+        // 세로 부분: 위쪽 벽까지 같은 간격. 줄은 세로 레일에 닿는 짧은 길이
+        for (float counterY = joinY + 1.4f; counterY + LampHeightAboveCounter <= PubRoomHalfHeight - 0.8f; counterY += PendantSpacing)
+        {
+            Vector2 lamp = new Vector2(BarVerticalX, counterY + LampHeightAboveCounter);
+            CreatePendantLight(lights, $"Pendant_{index++:00}", lamp,
+                0.45f, new Vector2(BarVerticalX, counterY), new Vector2(1.2f, 0.6f));
+        }
     }
 
-    private static void CreatePendantLight(Transform parent, string name, Vector2 position)
+    /// <summary>
+    /// 펜던트 조명 하나. cordLength는 갓 위쪽에서 레일까지의 줄 길이, poolCenter/poolSize는 카운터 윗면에 떨어지는 빛 자국.
+    /// </summary>
+    private static void CreatePendantLight(Transform parent, string name, Vector2 position, float cordLength, Vector2 poolCenter, Vector2 poolSize)
     {
         GameObject lamp = new GameObject(name);
         lamp.transform.SetParent(parent, false);
@@ -228,17 +254,21 @@ public static partial class TestSceneSetupTool
 
         const int Order = 9; // 천장에 매달린 조명: 플레이어(5)와 벽 윗면(8)보다 위
 
-        // 빛무리(전구 주변의 은은한 광채)
-        GameObject halo = CreateCircleSprite("Halo");
-        halo.transform.SetParent(lamp.transform, false);
-        halo.transform.localPosition = new Vector3(0f, -0.1f, 0f);
-        halo.transform.localScale = new Vector3(1.5f, 1.0f, 1f);
-        SpriteRenderer haloSr = halo.GetComponent<SpriteRenderer>();
-        haloSr.color = new Color(1f, 0.85f, 0.55f, 0.16f);
-        haloSr.sortingOrder = Order - 1;
+        // 카운터 위에 떨어진 빛 자국 (조명과 바를 시각적으로 이어 준다). 조명 오브젝트의 자식이 아니라 월드 위치로 둔다
+        GameObject pool = CreateCircleSprite("LightPool");
+        pool.transform.SetParent(lamp.transform, false);
+        Vector3 poolWorld = parent.TransformPoint(new Vector3(poolCenter.x, poolCenter.y, 0f));
+        pool.transform.position = new Vector3(poolWorld.x, poolWorld.y, 0f);
+        pool.transform.localScale = new Vector3(poolSize.x, poolSize.y, 1f);
+        SpriteRenderer poolSr = pool.GetComponent<SpriteRenderer>();
+        poolSr.color = new Color(1f, 0.82f, 0.5f, 0.22f);
+        poolSr.sortingOrder = 4; // 카운터 윗면(2)과 나뭇결(3) 위
 
-        // 줄 (위로 올라가 천장에 닿음)
-        CreateFrontPiece(lamp.transform, "Cord", new Vector2(0f, 0.55f), new Vector2(0.04f, 0.7f), new Color(0.08f, 0.08f, 0.09f), Order);
+        // 줄: 갓 꼭대기에서 위의 레일까지
+        float cordTop = 0.2f + cordLength;
+        CreateFrontPiece(lamp.transform, "Cord", new Vector2(0f, (0.2f + cordTop) * 0.5f), new Vector2(0.04f, cordLength), new Color(0.08f, 0.08f, 0.09f), Order);
+        // 레일의 고정판 (줄이 레일에 달려 있다는 것을 보여 준다)
+        CreateFrontPiece(lamp.transform, "Canopy", new Vector2(0f, cordTop), new Vector2(0.22f, 0.09f), new Color(0.2f, 0.2f, 0.23f), Order);
 
         // 어두운 금속 갓 (둥근 돔)
         GameObject shade = CreateCircleSprite("Shade");
@@ -249,7 +279,15 @@ public static partial class TestSceneSetupTool
         shadeSr.color = new Color(0.12f, 0.12f, 0.14f);
         shadeSr.sortingOrder = Order;
 
-        // 갓 아래로 비치는 전구
+        // 갓 아래로 비치는 전구와 작은 빛무리
+        GameObject halo = CreateCircleSprite("Halo");
+        halo.transform.SetParent(lamp.transform, false);
+        halo.transform.localPosition = new Vector3(0f, -0.1f, 0f);
+        halo.transform.localScale = new Vector3(0.9f, 0.6f, 1f);
+        SpriteRenderer haloSr = halo.GetComponent<SpriteRenderer>();
+        haloSr.color = new Color(1f, 0.85f, 0.55f, 0.14f);
+        haloSr.sortingOrder = Order - 1;
+
         GameObject bulb = CreateCircleSprite("Bulb");
         bulb.transform.SetParent(lamp.transform, false);
         bulb.transform.localPosition = new Vector3(0f, -0.05f, 0f);
