@@ -7,6 +7,9 @@ using UnityEngine;
 //              술병 진열장과 횃불은 이 정면에 건다.
 //  - 남쪽(아래): 방 안쪽(펍 쪽)으로 올라오는 반투명 벽. 출구 문 앞은 열어 두고, 캐릭터가 비쳐 보인다.
 //  - 동/서쪽(양옆): 윗면을 세로로 길게 이어 좌우 테두리를 막는다.
+//  - 네 모서리: 직선 벽은 코너 앞에서 끝나고, 모서리마다 코너 전용 조각(Corner_NW/NE/SW/SE)을 둔다.
+//              북쪽 코너는 좌우 벽의 안쪽 징두리 기둥이 북쪽 벽 끝으로 이어 올라가고 바깥 테두리(윗면)가 ㄱ자로 꺾인다.
+//              남쪽 코너는 바깥 테두리가 이어지며, 외벽/반투명 두 상태 모두 코너 조각이 있다.
 //
 // 충돌/레이어 규칙
 //  - Wall_Front: 보이기만 하고 충돌체 없음. 플레이어 뒤(낮은 Order)에 그려진다.
@@ -46,11 +49,13 @@ public static partial class TestSceneSetupTool
         float fullWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
         Color invisible = new Color(0f, 0f, 0f, 0f);
 
-        // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음) ──
+        // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음). 보이는 폭은 두 코너 사이까지만 ──
         BuildNorthWallFront(walls, northBase, northFrontTop);
         CreateWallTop(walls, "Wall_Top_North",
-            new Vector2(0f, northTopCenter), new Vector2(fullWidth, PubWallTopThickness),
+            new Vector2(0f, northTopCenter), new Vector2(PubRoomHalfWidth * 2f, PubWallTopThickness),
             new Vector2(0f, (northBase + northEdge) * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, northEdge - northBase));
+        BuildNorthCorner(walls, "Corner_NW", -1f, northBase, northFrontTop);
+        BuildNorthCorner(walls, "Corner_NE", 1f, northBase, northFrontTop);
 
         // ── 남쪽: 벽이 방 안쪽(펍 쪽)으로 올라오고 반투명. 정면(벽지) 구성은 북쪽과 같다 ──
         // 충돌은 바닥 경계 바깥쪽이라 걸을 수 있는 영역은 그대로이고, 벽은 위에 겹쳐 보이는 투명한 막이다.
@@ -63,7 +68,7 @@ public static partial class TestSceneSetupTool
 
         // 출구 문(Door_To_Farm, x=0) 앞은 벽을 열어 둔다: 왼쪽/오른쪽 두 조각
         float halfGap = PubSouthDoorGap * 0.5f;
-        float segmentLength = fullWidth * 0.5f - halfGap;
+        float segmentLength = PubRoomHalfWidth - halfGap;   // 문 개구부 가장자리 ~ 코너 시작(x=16)
         float segmentCenter = halfGap + segmentLength * 0.5f;
 
         // 평소: 불투명한 펍 외벽 모양. 플레이어가 벽에 가려지면: 반투명 내부 벽 모양(PubWallFader가 전환한다)
@@ -81,15 +86,34 @@ public static partial class TestSceneSetupTool
             AddWallBands(interior, "Interior_" + sideName, new Vector2(side * segmentCenter, southBase), segmentLength, PubSouthWallHeight,
                 new Vector2(0f, -1f), PubWallSouthAlpha);
         }
+
+        // 남쪽 코너 조각(SW/SE): 바깥 테두리가 이어지도록 외벽/반투명 두 상태 모두 만든다
+        foreach (float side in new[] { -1f, 1f })
+        {
+            string cornerName = side < 0f ? "SW" : "SE";
+            float faceLength = PubSideWallVisual - PubWallTopThickness;                 // 테두리를 뺀 벽면 폭
+            Vector2 faceCenter = new Vector2(side * (PubRoomHalfWidth + faceLength * 0.5f), southBase);
+            Vector2 rimCenter = new Vector2(side * (PubRoomHalfWidth + faceLength + PubWallTopThickness * 0.5f), southBase + PubSouthWallHeight * 0.5f);
+            Vector2 rimSize = new Vector2(PubWallTopThickness, PubSouthWallHeight);
+
+            Transform exteriorCorner = BuildSouthExteriorFace(exterior, "Exterior_Corner_" + cornerName, faceCenter, faceLength, PubSouthWallHeight);
+            CreateFrontPiece(exteriorCorner, "Rim", rimCenter, rimSize, PubWallTopColor, PubWallTopOrder + 1);
+
+            Transform interiorCorner = AddWallBands(interior, "Interior_Corner_" + cornerName, faceCenter, faceLength, PubSouthWallHeight,
+                new Vector2(0f, -1f), PubWallSouthAlpha);
+            Color rimColor = PubWallTopColor;
+            rimColor.a = PubWallSouthAlpha;
+            CreateFrontPiece(interiorCorner, "Rim", rimCenter, rimSize, rimColor, PubWallTopOrder + 1);
+        }
         southWall.gameObject.AddComponent<PubWallFader>().Setup(exterior, interior);
 
-        // ── 동/서쪽: 남쪽 벽 윗선에서 북쪽 맨 위까지 세로로 길게 ──
-        // 보이는 모양은 남쪽 벽과 겹치지 않게 남쪽 벽 윗선에서 시작하고, 충돌은 남쪽 끝까지 이어진다.
+        // ── 동/서쪽: 남쪽 코너 윗선에서 북쪽 코너 아래까지 세로로 길게 ──
+        // 보이는 모양은 코너 조각과 겹치지 않게 그 사이만 그리고, 충돌은 남쪽 끝~북쪽 맨 위까지 이어진다.
         float colBottom = southBase - PubWallCollider;
         float colCenterY = (colBottom + northEdge) * 0.5f;
         float colLength = northEdge - colBottom;
-        float visCenterY = (southTop + northEdge) * 0.5f;
-        float visLength = northEdge - southTop;
+        float visCenterY = (southTop + northBase) * 0.5f;   // 보이는 벽은 두 코너 조각 사이
+        float visLength = northBase - southTop;
 
         CreateWallTop(walls, "Wall_Top_West",
             new Vector2(-PubRoomHalfWidth - PubSideWallVisual * 0.5f, visCenterY), new Vector2(PubSideWallVisual, visLength),
@@ -110,7 +134,7 @@ public static partial class TestSceneSetupTool
     /// 남쪽 벽의 평소 모양: 펍 바깥 건물(Pub_Exterior)과 같은 어두운 나무색 외벽.
     /// 아래에서 위로 돌 기단 → 나무 판자(가로 줄) → 지붕 끝 순서이고, 모두 불투명이다.
     /// </summary>
-    private static void BuildSouthExteriorFace(Transform parent, string name, Vector2 baseCenter, float length, float height)
+    private static Transform BuildSouthExteriorFace(Transform parent, string name, Vector2 baseCenter, float length, float height)
     {
         const float Foundation = 0.5f;
         const float RoofEdge = 0.5f;
@@ -130,6 +154,8 @@ public static partial class TestSceneSetupTool
         // 판자 사이 가로 줄
         for (float y = bodyBottom + 0.85f; y < bodyTop - 0.1f; y += 0.85f)
             CreateFrontPiece(root, "Plank", baseCenter + new Vector2(0f, y), new Vector2(length, 0.07f), new Color(0.30f, 0.21f, 0.13f), order + 1);
+
+        return root;
     }
 
     /// <summary>
@@ -138,7 +164,7 @@ public static partial class TestSceneSetupTool
     /// innerEdgeCenter는 벽이 방과 닿는 선의 가운데, inward는 벽에서 방 쪽으로 향하는 단위 벡터, alpha는 불투명도.
     /// 조각들이 서로 겹치지 않아서 반투명(남쪽 벽)이어도 겹친 부분이 진해지지 않는다.
     /// </summary>
-    private static void AddWallBands(Transform parent, string name, Vector2 innerEdgeCenter, float length, float thickness, Vector2 inward, float alpha)
+    private static Transform AddWallBands(Transform parent, string name, Vector2 innerEdgeCenter, float length, float thickness, Vector2 inward, float alpha)
     {
         const float Wainscot = 0.6f;
         const float Trim = 0.12f;
@@ -178,6 +204,8 @@ public static partial class TestSceneSetupTool
                 CreateFrontPiece(root, "Stripe", center, size, PubWallStripe, PubWallTopOrder + 2);
             }
         }
+
+        return root;
     }
 
     /// <summary>
@@ -211,7 +239,7 @@ public static partial class TestSceneSetupTool
         front.SetParent(walls, false);
 
         float height = topY - baseY;
-        float width = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
+        float width = PubRoomHalfWidth * 2f; // 두 코너 조각 사이 (코너는 BuildNorthCorner가 그린다)
 
         // 벽지 바탕
         CreateFrontPiece(front, "Paper", new Vector2(0f, baseY + height * 0.5f), new Vector2(width, height), PubWallPaper, PubWallFrontOrder);
@@ -233,6 +261,43 @@ public static partial class TestSceneSetupTool
         BuildWallTorch(front, new Vector2(-12f, baseY + 2.6f));
         BuildWallTorch(front, new Vector2(-5f, baseY + 2.6f));
         BuildWallTorch(front, new Vector2(PubStairsX, baseY + 2.6f));
+    }
+
+    /// <summary>
+    /// 북쪽 모서리 조각(NW/NE). 북쪽 벽 정면의 끝이면서 좌우 벽이 올라오는 자리이다.
+    ///  - 벽지 바탕, 아래쪽 징두리/장식선: 북쪽 벽과 똑같이 이어진다.
+    ///  - 안쪽 기둥: 좌우 벽의 안쪽 징두리/장식선이 북쪽 벽 끝으로 이어 올라온 것(세로 띠).
+    ///  - 윗면: 북쪽 벽 윗면과 바깥 테두리가 ㄱ자로 꺾여 만난다 (플레이어보다 위).
+    /// side: -1 = 서쪽(NW), 1 = 동쪽(NE). 충돌은 Wall_Top_* 쪽에 있고 여기에는 없다.
+    /// </summary>
+    private static void BuildNorthCorner(Transform walls, string name, float side, float baseY, float topY)
+    {
+        Transform root = new GameObject(name).transform;
+        root.SetParent(walls, false);
+
+        float thickness = PubSideWallVisual;
+        const float Wainscot = 0.6f;
+        const float Trim = 0.12f;
+
+        // d0~d1: 방 안쪽 가장자리(x=±16)에서 바깥쪽으로 떨어진 거리
+        void Piece(string pieceName, float d0, float d1, float y0, float y1, Color color, int order)
+        {
+            CreateFrontPiece(root, pieceName,
+                new Vector2(side * (PubRoomHalfWidth + (d0 + d1) * 0.5f), (y0 + y1) * 0.5f),
+                new Vector2(d1 - d0, y1 - y0), color, order);
+        }
+
+        Piece("Paper", 0f, thickness, baseY, topY, PubWallPaper, PubWallFrontOrder);
+        Piece("Wainscot", 0f, thickness, baseY, baseY + 0.9f, PubWallWainscot, PubWallFrontOrder + 2);
+        Piece("WainscotTrim", 0f, thickness, baseY + 0.84f, baseY + 0.96f, PubWallTrim, PubWallFrontOrder + 3);
+
+        // 안쪽 기둥 (좌우 벽의 징두리 + 장식선이 위로 이어진 것)
+        Piece("PostWood", 0f, Wainscot, baseY + 0.96f, topY, PubWallWainscot, PubWallFrontOrder + 2);
+        Piece("PostTrim", Wainscot, Wainscot + Trim, baseY + 0.96f, topY, PubWallTrim, PubWallFrontOrder + 3);
+
+        // 윗면: 북쪽 윗면(가로) + 바깥 테두리(세로)가 ㄱ자로 만난다
+        Piece("CapTop", 0f, thickness, topY, topY + PubWallTopThickness, PubWallTopColor, PubWallTopOrder);
+        Piece("CapRim", thickness - PubWallTopThickness, thickness, baseY, topY, PubWallTopColor, PubWallTopOrder);
     }
 
     private static void CreateFrontPiece(Transform parent, string name, Vector2 center, Vector2 size, Color color, int order)
