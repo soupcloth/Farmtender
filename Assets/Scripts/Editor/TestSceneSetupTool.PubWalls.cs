@@ -6,9 +6,7 @@ using UnityEngine;
 //  - 북쪽(위): 벽 정면(Wall_Front, 벽지)을 방 위쪽 바깥에 세우고, 그 위에 윗면(Wall_Top, 단면)을 얹는다.
 //              술병 진열장(선반 아래 LED 띠 포함)은 이 정면에 건다.
 //  - 남쪽(아래): 방 안쪽(펍 쪽)으로 올라오는 반투명 벽. 출구 문 앞은 열어 두고, 캐릭터가 비쳐 보인다.
-//  - 동/서쪽(양옆): 윗면을 세로로 길게 이어 좌우 테두리를 막는다.
-//  - 네 모서리: 벽은 끝까지 이어 두고, 걸을 수 있는 바닥의 네 모서리(±16, ±12)에 기둥을 세워 벽 이음새를 가린다.
-//              기둥의 밑동이 바닥 모서리 좌표에 놓이고 위로 벽 높이만큼 솟는다(남쪽 기둥은 외벽/반투명 두 상태).
+//  - 동/서쪽(양옆): 스타듀밸리처럼 일자 경계. 벽 모양은 그리지 않고 충돌만 둔다(바닥 밖은 검은 배경).
 //
 // 충돌/레이어 규칙
 //  - Wall_Front: 보이기만 하고 충돌체 없음. 플레이어 뒤(낮은 Order)에 그려진다.
@@ -19,11 +17,9 @@ public static partial class TestSceneSetupTool
     // 방 안쪽 가장자리: x ±16, y ±12 (PubRoomHalfWidth/Height)
     private const float PubWallFrontHeight = 5f;     // 북쪽 벽 정면 높이 (높게)
     private const float PubWallTopThickness = 0.5f;  // 윗면(단면) 두께
-    private const float PubSideWallVisual = 2.6f;    // 동/서쪽 벽 폭 (높은 벽으로 보이도록 두껍게)
     private const float PubSouthWallHeight = 3.5f;   // 남쪽 벽 높이(방 안쪽으로 올라오는 길이, 윗면 포함)
     private const float PubSouthDoorGap = 5f;        // 남쪽 벽에서 출구 문 앞을 비워 두는 폭
-    private const float PubWallCollider = 2.6f;      // 남/동/서쪽 충돌 두께 (방 바깥쪽)
-    private const float PubPillarWidth = 1.8f;       // 모서리 기둥 폭 (바닥 모서리를 중심으로 절반은 안쪽, 절반은 바깥쪽)
+    private const float PubWallCollider = 2.6f;      // 남/동/서쪽 충돌 두께 (방 바깥쪽, 보이지 않음)
 
     private const int PubWallFrontOrder = -6;
     private const int PubWallDecorOrder = -4;
@@ -46,33 +42,28 @@ public static partial class TestSceneSetupTool
         float northFrontTop = northBase + PubWallFrontHeight;      // 정면 윗선
         float northTopCenter = northFrontTop + PubWallTopThickness * 0.5f;
         float northEdge = northFrontTop + PubWallTopThickness;     // 벽 맨 위
-        float fullWidth = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f;
         Color invisible = new Color(0f, 0f, 0f, 0f);
 
-        // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음). 양끝 이음새는 모서리 기둥이 가린다 ──
+        // 바닥 바깥은 검은 배경 (좌우 벽이 안 보이므로 그 너머가 카메라 배경색으로 비치지 않게 한다)
+        CreateFrontPiece(walls, "Backdrop", Vector2.zero, new Vector2(90f, 80f), Color.black, -20);
+
+        // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음). 폭은 바닥 폭과 같다 ──
         BuildNorthWallFront(walls, northBase, northFrontTop);
         CreateWallTop(walls, "Wall_Top_North",
-            new Vector2(0f, northTopCenter), new Vector2(fullWidth, PubWallTopThickness),
+            new Vector2(0f, northTopCenter), new Vector2(PubRoomHalfWidth * 2f, PubWallTopThickness),
             new Vector2(0f, (northBase + northEdge) * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, northEdge - northBase));
-
-        // 북쪽 모서리 기둥: 바닥 모서리(±16, 12)에 밑동을 두고 북쪽 벽 맨 위까지 솟는다.
-        // 북쪽 바닥 경계(y=12) 위는 이미 벽 충돌이라 기둥에 따로 충돌을 달 필요가 없다.
-        float northPillarHeight = northEdge - northBase;
-        BuildPillar(walls, "Pillar_NW", new Vector2(-PubRoomHalfWidth, northBase), PubPillarWidth, northPillarHeight, 1f);
-        BuildPillar(walls, "Pillar_NE", new Vector2(PubRoomHalfWidth, northBase), PubPillarWidth, northPillarHeight, 1f);
 
         // ── 남쪽: 벽이 방 안쪽(펍 쪽)으로 올라오고 반투명. 정면(벽지) 구성은 북쪽과 같다 ──
         // 충돌은 바닥 경계 바깥쪽이라 걸을 수 있는 영역은 그대로이고, 벽은 위에 겹쳐 보이는 투명한 막이다.
         float southBase = -PubRoomHalfHeight;
-        float southTop = southBase + PubSouthWallHeight;
         CreateWallTop(walls, "Wall_Top_South",
-            new Vector2(0f, southBase - PubWallCollider * 0.5f), new Vector2(fullWidth, PubWallCollider),
+            new Vector2(0f, southBase - PubWallCollider * 0.5f), new Vector2(PubRoomHalfWidth * 2f, PubWallCollider),
             new Vector2(0f, southBase - PubWallCollider * 0.5f), new Vector2((PubRoomHalfWidth + PubWallCollider) * 2f, PubWallCollider),
             invisible);
 
-        // 출구 문(Door_To_Farm, x=0) 앞은 벽을 열어 둔다: 왼쪽/오른쪽 두 조각
+        // 출구 문(Door_To_Farm, x=0) 앞은 벽을 열어 둔다: 왼쪽/오른쪽 두 조각 (바닥 폭 안쪽까지만)
         float halfGap = PubSouthDoorGap * 0.5f;
-        float segmentLength = fullWidth * 0.5f - halfGap;   // 문 개구부 가장자리 ~ 벽 바깥 끝
+        float segmentLength = PubRoomHalfWidth - halfGap;
         float segmentCenter = halfGap + segmentLength * 0.5f;
 
         // 평소: 불투명한 펍 외벽 모양. 플레이어가 벽에 가려지면: 반투명 내부 벽 모양(PubWallFader가 전환한다)
@@ -90,40 +81,14 @@ public static partial class TestSceneSetupTool
             AddWallBands(interior, "Interior_" + sideName, new Vector2(side * segmentCenter, southBase), segmentLength, PubSouthWallHeight,
                 new Vector2(0f, -1f), PubWallSouthAlpha);
         }
-
-        // 남쪽 모서리 기둥(SW/SE): 바닥 모서리(±16, -12)에 밑동을 둔다. 외벽 상태/반투명 상태 모두 만들어 남쪽 벽과 함께 전환한다.
-        // 충돌은 외벽 쪽 기둥에만 달아서(밑동 0.8칸) 걸을 때 기둥 자리를 통과하지 못하게 한다.
-        foreach (float side in new[] { -1f, 1f })
-        {
-            string cornerName = side < 0f ? "SW" : "SE";
-            Vector2 pillarBase = new Vector2(side * PubRoomHalfWidth, southBase);
-            BuildPillar(exterior, "Exterior_Pillar_" + cornerName, pillarBase, PubPillarWidth, PubSouthWallHeight, 1f, true);
-            BuildPillar(interior, "Interior_Pillar_" + cornerName, pillarBase, PubPillarWidth, PubSouthWallHeight, PubWallSouthAlpha);
-        }
         southWall.gameObject.AddComponent<PubWallFader>().Setup(exterior, interior);
 
-        // ── 동/서쪽: 남쪽 벽 윗선에서 북쪽 맨 위까지 세로로 길게 ──
-        // 보이는 모양은 남쪽 벽과 겹치지 않게 남쪽 벽 윗선에서 시작하고, 충돌은 남쪽 끝까지 이어진다.
-        // 북쪽 벽과 만나는 이음새는 모서리 기둥이 가린다.
+        // ── 동/서쪽: 보이지 않는 일자 경계 (충돌만). 남쪽 끝~북쪽 맨 위까지 막는다 ──
         float colBottom = southBase - PubWallCollider;
         float colCenterY = (colBottom + northEdge) * 0.5f;
         float colLength = northEdge - colBottom;
-        float visCenterY = (southTop + northEdge) * 0.5f;
-        float visLength = northEdge - southTop;
-
-        CreateWallTop(walls, "Wall_Top_West",
-            new Vector2(-PubRoomHalfWidth - PubSideWallVisual * 0.5f, visCenterY), new Vector2(PubSideWallVisual, visLength),
-            new Vector2(-PubRoomHalfWidth - PubWallCollider * 0.5f, colCenterY), new Vector2(PubWallCollider, colLength),
-            invisible);
-        AddWallBands(walls, "Bands_West", new Vector2(-PubRoomHalfWidth, visCenterY), visLength, PubSideWallVisual,
-            new Vector2(1f, 0f), 1f);
-
-        CreateWallTop(walls, "Wall_Top_East",
-            new Vector2(PubRoomHalfWidth + PubSideWallVisual * 0.5f, visCenterY), new Vector2(PubSideWallVisual, visLength),
-            new Vector2(PubRoomHalfWidth + PubWallCollider * 0.5f, colCenterY), new Vector2(PubWallCollider, colLength),
-            invisible);
-        AddWallBands(walls, "Bands_East", new Vector2(PubRoomHalfWidth, visCenterY), visLength, PubSideWallVisual,
-            new Vector2(-1f, 0f), 1f);
+        CreateWall(walls, "Wall_West", new Vector3(-PubRoomHalfWidth - PubWallCollider * 0.5f, colCenterY, 0f), new Vector2(PubWallCollider, colLength));
+        CreateWall(walls, "Wall_East", new Vector3(PubRoomHalfWidth + PubWallCollider * 0.5f, colCenterY, 0f), new Vector2(PubWallCollider, colLength));
     }
 
     /// <summary>
@@ -235,13 +200,13 @@ public static partial class TestSceneSetupTool
         front.SetParent(walls, false);
 
         float height = topY - baseY;
-        float width = PubRoomHalfWidth * 2f + PubSideWallVisual * 2f; // 벽 끝까지 (양끝 이음새는 모서리 기둥이 가린다)
+        float width = PubRoomHalfWidth * 2f; // 바닥 폭과 같게 (좌우는 일자 경계)
 
         // 벽지 바탕
         CreateFrontPiece(front, "Paper", new Vector2(0f, baseY + height * 0.5f), new Vector2(width, height), PubWallPaper, PubWallFrontOrder);
 
         // 세로 줄무늬 (2칸마다)
-        for (float x = -PubRoomHalfWidth - 1f; x < PubRoomHalfWidth + PubSideWallVisual; x += 2f)
+        for (float x = -PubRoomHalfWidth + 1f; x < PubRoomHalfWidth; x += 2f)
             CreateFrontPiece(front, "Stripe", new Vector2(x, baseY + height * 0.5f), new Vector2(0.7f, height), PubWallStripe, PubWallFrontOrder + 1);
 
         // 아래쪽 징두리(나무 패널)와 윗선 장식
@@ -253,63 +218,6 @@ public static partial class TestSceneSetupTool
         BuildBottleShelf(front, 3f, 11f, baseY + 2.4f);
         BuildBottleShelf(front, 3f, 11f, baseY + 3.3f);
 
-    }
-
-    /// <summary>
-    /// 모서리 기둥. 아래부터 받침(플린스) → 기둥 몸통(왼쪽 밝고 오른쪽 어두운 세로 띠) → 주두(윗부분 장식) → 윗면 순서이다.
-    /// 조각들이 서로 겹치지 않아서 반투명(alpha &lt; 1)이어도 겹친 부분이 진해지지 않는다.
-    /// baseCenter는 기둥 바닥 가운데(바닥 모서리 좌표), width는 기둥 폭, height는 윗면까지 합친 전체 높이이다. 충돌은 벽은 Wall_Top_* 쪽에, 바닥에 서는 기둥은 withFootCollider로 밑동에만 둔다.
-    /// </summary>
-    private static Transform BuildPillar(Transform parent, string name, Vector2 baseCenter, float width, float height, float alpha, bool withFootCollider = false)
-    {
-        Transform root = new GameObject(name).transform;
-        root.SetParent(parent, false);
-
-        const int Order = PubWallTopOrder + 3;     // 플레이어와 벽 조각들보다 위 (벽 이음새를 확실히 가림)
-        const float Plinth = 0.55f;
-        const float PlinthTrim = 0.1f;
-        const float Capital = 0.5f;
-        const float CapitalTrim = 0.1f;
-        float shaftWidth = width - 0.5f;
-        float shaftBottom = Plinth + PlinthTrim;
-        float shaftTop = height - PubWallTopThickness - Capital - CapitalTrim;
-        float highlight = 0.3f;
-        float shade = 0.35f;
-
-        // y0~y1: 기둥 바닥에서의 높이, x0~x1: 기둥 왼쪽 끝에서의 거리
-        void Piece(string pieceName, float x0, float x1, float y0, float y1, Color color, int order)
-        {
-            color.a = alpha;
-            CreateFrontPiece(root, pieceName,
-                new Vector2(baseCenter.x - width * 0.5f + (x0 + x1) * 0.5f, baseCenter.y + (y0 + y1) * 0.5f),
-                new Vector2(x1 - x0, y1 - y0), color, order);
-        }
-
-        float shaftLeft = (width - shaftWidth) * 0.5f;
-        Piece("Plinth", 0f, width, 0f, Plinth, new Color(0.30f, 0.27f, 0.26f), Order);
-        Piece("PlinthTrim", 0.1f, width - 0.1f, Plinth, shaftBottom, PubWallTrim, Order);
-
-        // 몸통: 왼쪽 하이라이트 / 가운데 / 오른쪽 그늘 (겹치지 않는 세 띠)
-        Piece("ShaftLight", shaftLeft, shaftLeft + highlight, shaftBottom, shaftTop, new Color(0.46f, 0.31f, 0.18f), Order);
-        Piece("ShaftMid", shaftLeft + highlight, shaftLeft + shaftWidth - shade, shaftBottom, shaftTop, new Color(0.34f, 0.21f, 0.12f), Order);
-        Piece("ShaftShade", shaftLeft + shaftWidth - shade, shaftLeft + shaftWidth, shaftBottom, shaftTop, new Color(0.21f, 0.13f, 0.08f), Order);
-
-        Piece("CapitalTrim", 0.1f, width - 0.1f, shaftTop, shaftTop + CapitalTrim, PubWallTrim, Order);
-        Piece("Capital", 0f, width, shaftTop + CapitalTrim, shaftTop + CapitalTrim + Capital, new Color(0.26f, 0.17f, 0.10f), Order);
-        Piece("Top", 0f, width, height - PubWallTopThickness, height, PubWallTopColor, Order);
-
-        // 밑동 충돌: 바닥에 서는 기둥을 걸어서 통과하지 못하게 한다 (머리는 걸리지 않게 밑동 0.8칸만)
-        if (withFootCollider)
-        {
-            const float FootDepth = 0.8f;
-            GameObject foot = new GameObject("FootCollider");
-            foot.transform.SetParent(root, false);
-            foot.transform.position = new Vector3(baseCenter.x, baseCenter.y + FootDepth * 0.5f, 0f);
-            BoxCollider2D col = foot.AddComponent<BoxCollider2D>();
-            col.size = new Vector2(width, FootDepth);
-        }
-
-        return root;
     }
 
     private static void CreateFrontPiece(Transform parent, string name, Vector2 center, Vector2 size, Color color, int order)
