@@ -49,6 +49,9 @@ public static partial class TestSceneSetupTool
         // 펍 홀의 빈 바닥을 비추는 넓은 조명들 (ㄴ자 배치)
         BuildHallLights(bar);
 
+        // 가장자리에 아주 약한 고정 색 조명 (핑크/보라/시안)
+        BuildAccentLights(bar);
+
         // 현대식 펜던트 조명을 바를 따라 촘촘하게 단다
         BuildBarPendantLights(bar);
 
@@ -192,6 +195,48 @@ public static partial class TestSceneSetupTool
         light.pointLightOuterRadius = radius;
         light.pointLightInnerRadius = 1.5f;
         light.shadowsEnabled = false;
+    }
+
+    // 가장자리 은은한 색 조명 설정 (움직임 없이 고정)
+    private const float AccentLightIntensity = 0.25f;
+    private const float AccentLightRadius = 6.5f;
+    private static readonly Color[] AccentColors =
+    {
+        new Color(1f, 0.25f, 0.7f),   // 핑크
+        new Color(0.6f, 0.3f, 1f),    // 보라
+        new Color(0.2f, 0.75f, 1f),   // 시안
+    };
+
+    /// <summary>
+    /// 펍 가장자리(왼쪽 벽, 아래쪽, 오른쪽)에 놓는 아주 약한 색 조명 8개. 깜빡이거나 색이 변하지 않는다.
+    /// 핑크 → 보라 → 시안 순으로 돌아가며 배정해 가장자리를 은은하게 물들인다.
+    /// </summary>
+    private static void BuildAccentLights(Transform bar)
+    {
+        Transform accents = new GameObject("Accent_Lights").transform;
+        accents.SetParent(bar, false);
+
+        Vector2[] positions =
+        {
+            new Vector2(-13f, 10f), new Vector2(-13f, 3f), new Vector2(-13f, -4f),
+            new Vector2(-9f, -10f), new Vector2(0f, -10f), new Vector2(9f, -10f),
+            new Vector2(14f, -4f), new Vector2(14f, 2f),
+        };
+
+        for (int i = 0; i < positions.Length; i++)
+        {
+            GameObject obj = new GameObject($"AccentLight_{i + 1}");
+            obj.transform.SetParent(accents, false);
+            obj.transform.localPosition = new Vector3(positions[i].x, positions[i].y, 0f);
+
+            UnityEngine.Rendering.Universal.Light2D light = obj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+            light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+            light.color = AccentColors[i % AccentColors.Length];
+            light.intensity = AccentLightIntensity;
+            light.pointLightOuterRadius = AccentLightRadius;
+            light.pointLightInnerRadius = 1f;
+            light.shadowsEnabled = false;
+        }
     }
 
     // 펜던트 조명 설정
