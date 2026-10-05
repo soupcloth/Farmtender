@@ -7,6 +7,7 @@ using UnityEngine.Rendering.Universal;
 /// <summary>
 /// 메뉴 'Tools > Setup Bar Lighting': 바(Pub) 실내의 분위기 있는 조명 환경을 클릭 한 번으로 만든다.
 ///  1) Global Light 2D  : 어두운 남보라 톤, 낮은 세기 → 끈적하고 어두운 베이스
+//                         (씬에 AreaLightingController가 이미 있으면 그쪽이 펍 안 분위기를 담당하므로 만들지 않는다)
 ///  2) Global Volume    : Bloom 오버라이드(네온이 번지도록) + 메인 카메라의 후처리 켜기
 ///  3) Point Light 2D   : 바 카운터/테이블을 비추는 따뜻한 주황색 샘플 조명 1개 (+ NeonLightFlicker 붙임)
 /// 이미 만들어져 있으면 새로 만들지 않고 값만 다시 맞춘다(여러 번 눌러도 안전).
@@ -29,8 +30,8 @@ public static class BarLightingSetupTool
     private const string LitShaderName = "Universal Render Pipeline/2D/Sprite-Lit-Default";
 
     // ── 초기값 (조절하려면 여기 숫자를 바꾼다) ──
-    private static readonly Color GlobalColor = new Color(0.16f, 0.14f, 0.38f);   // 어두운 남보라
-    private const float GlobalIntensity = 0.25f;                                   // 0.2 ~ 0.3
+    private static readonly Color GlobalColor = new Color(0.42f, 0.38f, 0.80f);   // 남보라 (TestSceneSetupTool.Lighting.cs의 펍 분위기와 같은 값)
+    private const float GlobalIntensity = 0.3f;                                    // 0.2 ~ 0.3
     private const float BloomIntensity = 1.4f;
     private const float BloomThreshold = 0.85f;
     private const float BloomScatter = 0.7f;
@@ -58,6 +59,15 @@ public static class BarLightingSetupTool
 
     private static void SetupGlobalLight()
     {
+        // 펍 안 분위기(남보라 + 낮은 세기)는 AreaLightingController가 구역별로 적용한다.
+        // 여기서 전역 조명을 또 만들면 밝기가 더해져 야외까지 어두워지므로 건너뛴다.
+        if (Object.FindFirstObjectByType<AreaLightingController>() != null)
+        {
+            Debug.Log("[BarLighting] 씬에 AreaLightingController가 있어 전역 조명은 새로 만들지 않았습니다 " +
+                      "(펍 안에서만 남보라 분위기가 적용됩니다).");
+            return;
+        }
+
         GameObject obj = FindOrCreate(GlobalLightName);
         Light2D light = obj.GetComponent<Light2D>();
         if (light == null) light = Undo.AddComponent<Light2D>(obj);
@@ -82,7 +92,7 @@ public static class BarLightingSetupTool
     //  2) Global Volume (Bloom)
     // ═══════════════════════════════════════════════════════════
 
-    private static void SetupBloomVolume()
+    internal static void SetupBloomVolume()
     {
         VolumeProfile profile = LoadOrCreateProfile();
 
@@ -113,6 +123,14 @@ public static class BarLightingSetupTool
         volume.weight = 1f;
         volume.sharedProfile = profile;
         EditorUtility.SetDirty(volume);
+
+        // 구역 컨트롤러가 있으면 Bloom을 펍 안에서만 켜도록 연결한다 (야외에서는 번지지 않게)
+        AreaLightingController controller = Object.FindFirstObjectByType<AreaLightingController>();
+        if (controller != null)
+        {
+            controller.SetBloomVolume(volume);
+            EditorUtility.SetDirty(controller);
+        }
     }
 
     private static VolumeProfile LoadOrCreateProfile()
@@ -163,7 +181,7 @@ public static class BarLightingSetupTool
     // ═══════════════════════════════════════════════════════════
 
     // 볼륨(Bloom)은 카메라의 Post Processing이 켜져 있어야 적용된다
-    private static void EnableCameraPostProcessing()
+    internal static void EnableCameraPostProcessing()
     {
         Camera cam = Camera.main;
         if (cam == null)
