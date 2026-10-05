@@ -185,7 +185,8 @@ public static partial class TestSceneSetupTool
     }
 
     // 펜던트 조명 설정
-    private const float PendantSpacing = 1.6f;          // 조명 간격 (촘촘하게)
+    private const float PendantSpacing = 1.6f;          // 세로 부분 조명 간격 (촘촘하게)
+    private const int HorizontalPendantCount = 5;       // 가로 부분 조명 개수
     private const float PendantLightIntensity = 1.0f;
     private const float PendantLightRadius = 3.8f;
     // 아래(화면의 -y 방향)를 향하는 원뿔 조명. 갓이 위쪽과 옆을 가려서 빛이 테이블과 그 아래 주변에만 떨어진다.
@@ -226,8 +227,12 @@ public static partial class TestSceneSetupTool
         int index = 1;
         const float LampHeightAboveCounter = 1.2f;   // 조명이 카운터에서 떠 있는 높이(화면상 위쪽으로 밀려 보임)
         float counterMidY = BarHorizontalY + 0.4f;   // 윗면(y 1.8~3.0)의 가운데
-        for (float x = 1.8f; x <= BarRightEndX - 0.8f; x += PendantSpacing)
+        // 가로 부분: 카운터 길이에 걸쳐 같은 간격으로 HorizontalPendantCount개 (첫 조명 x=1.8, 마지막 x=BarRightEndX-0.9)
+        float firstX = 1.8f;
+        float lastX = BarRightEndX - 0.9f;
+        for (int i = 0; i < HorizontalPendantCount; i++)
         {
+            float x = HorizontalPendantCount > 1 ? Mathf.Lerp(firstX, lastX, i / (float)(HorizontalPendantCount - 1)) : firstX;
             Vector2 lamp = new Vector2(x, counterMidY + LampHeightAboveCounter);
             CreatePendantLight(lights, $"Pendant_{index++:00}", lamp, horizontalRailY - (lamp.y + 0.2f));
         }
