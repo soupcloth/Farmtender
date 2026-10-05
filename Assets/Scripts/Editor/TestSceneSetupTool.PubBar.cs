@@ -49,9 +49,6 @@ public static partial class TestSceneSetupTool
         // 펍 홀의 빈 바닥을 비추는 넓은 조명들 (ㄴ자 배치)
         BuildHallLights(bar);
 
-        // 클럽 분위기: 가장자리에서 색이 돌아가며 박자에 맞춰 출렁이는 네온 조명
-        BuildClubLights(bar);
-
         // 현대식 펜던트 조명을 바를 따라 촘촘하게 단다
         BuildBarPendantLights(bar);
 
@@ -195,45 +192,6 @@ public static partial class TestSceneSetupTool
         light.pointLightOuterRadius = radius;
         light.pointLightInnerRadius = 1.5f;
         light.shadowsEnabled = false;
-    }
-
-    // 클럽 네온 조명 설정
-    private const float ClubLightIntensity = 1.0f;
-    private const float ClubLightRadius = 6.5f;
-
-    /// <summary>
-    /// 펍 가장자리(왼쪽 벽, 아래쪽, 오른쪽)에 놓는 네온 조명 8개. 색 순환과 박자는 ClubLightShow가 맡는다.
-    /// 호박색 홀 조명이 가운데를 따뜻하게 밝히고, 네온이 바깥쪽을 핑크/보라/시안으로 물들인다.
-    /// </summary>
-    private static void BuildClubLights(Transform bar)
-    {
-        Transform club = new GameObject("Club_Lights").transform;
-        club.SetParent(bar, false);
-
-        Vector2[] positions =
-        {
-            new Vector2(-13f, 10f), new Vector2(-13f, 3f), new Vector2(-13f, -4f),
-            new Vector2(-9f, -10f), new Vector2(0f, -10f), new Vector2(9f, -10f),
-            new Vector2(14f, -4f), new Vector2(14f, 2f),
-        };
-
-        UnityEngine.Rendering.Universal.Light2D[] lights = new UnityEngine.Rendering.Universal.Light2D[positions.Length];
-        for (int i = 0; i < positions.Length; i++)
-        {
-            GameObject obj = new GameObject($"ClubLight_{i + 1}");
-            obj.transform.SetParent(club, false);
-            obj.transform.localPosition = new Vector3(positions[i].x, positions[i].y, 0f);
-
-            UnityEngine.Rendering.Universal.Light2D light = obj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
-            light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-            light.intensity = ClubLightIntensity;
-            light.pointLightOuterRadius = ClubLightRadius;
-            light.pointLightInnerRadius = 1f;
-            light.shadowsEnabled = false;
-            lights[i] = light;
-        }
-
-        club.gameObject.AddComponent<ClubLightShow>().Setup(lights);
     }
 
     // 펜던트 조명 설정
