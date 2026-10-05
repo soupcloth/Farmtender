@@ -30,7 +30,7 @@ public static class BarLightingSetupTool
     private const string LitShaderName = "Universal Render Pipeline/2D/Sprite-Lit-Default";
 
     // ── 초기값 (조절하려면 여기 숫자를 바꾼다) ──
-    private static readonly Color GlobalColor = new Color(20f / 255f, 25f / 255f, 40f / 255f);   // 새벽녘의 짙은 남색 (TestSceneSetupTool.Lighting.cs의 펍 분위기와 같은 값)
+    private static readonly Color GlobalColor = new Color(45f / 255f, 58f / 255f, 95f / 255f);   // 새벽녘의 짙은 남색 (TestSceneSetupTool.Lighting.cs의 펍 분위기와 같은 값)
     private const float GlobalIntensity = 1f;
     // 은은한 빛 번짐: 강도는 낮추고 Scatter(퍼짐)를 넓게 잡아 안개처럼 부드럽게 퍼지게 한다
     private const float BloomIntensity = 0.5f;
