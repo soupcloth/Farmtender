@@ -89,13 +89,12 @@ public static partial class TestSceneSetupTool
         GameObject globalObj = new GameObject("Global Light 2D");
         UnityEngine.Rendering.Universal.Light2D globalLight = globalObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         globalLight.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Global;
-        globalLight.intensity = GlobalLightIntensity;
+        globalLight.intensity = OutdoorLightIntensity; // 메인맵은 원래대로 밝게 (낮/밤은 나중에 컨트롤러가 조절)
         globalLight.color = Color.white;
-    }
 
-    // 전역 조명 세기. 2D 라이트 그림자는 "그 라이트의 빛"만 가려서, 전역 조명이 밝으면 그림자가 옅어진다.
-    // 그림자가 잘 보이도록 낮춘다(1 = 가장 밝음). 농장 등 씬 전체에 적용되는 값이다.
-    private const float GlobalLightIntensity = 0.55f;
+        // 펍 실내와 지하 양조장 안에서만 전역 조명을 낮춘다 (TestSceneSetupTool.Lighting.cs)
+        SetupAreaLighting(globalObj, globalLight);
+    }
 
     /// <summary>
     /// 현재 열려 있는(방금 생성한) 씬을 Generated 폴더의 TestScene.unity로 저장합니다.

@@ -49,6 +49,9 @@ public static partial class TestSceneSetupTool
         // 라이트로 만드는 그림자 (실험): 바에 그림자 캐스터를 달고, 그림자를 켠 라이트를 바 옆에 둔다
         BuildBarShadows(bar);
 
+        // 현대식 펜던트 조명을 바를 따라 촘촘하게 단다
+        BuildBarPendantLights(bar);
+
         // 의자: 세로 부분 왼쪽 6개, 가로 부분 아래 6개
         Transform stools = new GameObject("Stools").transform;
         stools.SetParent(bar, false);
@@ -148,7 +151,7 @@ public static partial class TestSceneSetupTool
     }
 
     // 바 그림자용 라이트 설정 (그림자가 너무 약하거나 강하면 이 값들을 조절한다)
-    private const float BarLightIntensity = 0.6f;
+    private const float BarLightIntensity = 0.4f;
     private const float BarLightRadius = 10f;
     private const float BarShadowIntensity = 0.85f;
     private const float BarShadowSoftness = 0.25f;
@@ -185,6 +188,83 @@ public static partial class TestSceneSetupTool
         light.shadowsEnabled = true;
         light.shadowIntensity = BarShadowIntensity;
         light.shadowSoftness = BarShadowSoftness;
+    }
+
+    // 펜던트 조명 설정
+    private const float PendantSpacing = 1.6f;          // 조명 간격 (촘촘하게)
+    private const float PendantLightIntensity = 0.4f;
+    private const float PendantLightRadius = 3.2f;
+
+    /// <summary>
+    /// 바를 따라 천장에서 늘어뜨린 현대식 펜던트 조명을 ㄴ자 전체에 일정한 간격으로 단다.
+    /// 각 조명은 줄, 어두운 금속 갓, 빛나는 전구, 은은한 빛무리와 실제 Light2D로 이루어진다.
+    /// 조명은 바 위(천장 쪽)에 떠 있으므로 화면에서는 카운터 중심보다 위에 그려지고, 플레이어보다 위에 그려진다.
+    /// 그림자는 켜지 않는다(카운터 바로 위에 있어 자기 그림자가 생기기 때문).
+    /// </summary>
+    private static void BuildBarPendantLights(Transform bar)
+    {
+        Transform lights = new GameObject("Pendant_Lights").transform;
+        lights.SetParent(bar, false);
+
+        float horizontalLeft = BarVerticalX - BarThickness * 0.5f;
+        float horizontalCenterY = BarHorizontalY;
+        float joinY = BarHorizontalY + BarThickness * 0.5f;
+
+        // 가로 부분: 카운터 가운데 위쪽에 일정 간격
+        int index = 1;
+        for (float x = 1.6f; x <= BarRightEndX - 0.8f; x += PendantSpacing)
+            CreatePendantLight(lights, $"Pendant_{index++:00}", new Vector2(x, horizontalCenterY + 1.5f));
+
+        // 세로 부분: 위쪽 벽을 향해 같은 간격
+        for (float y = joinY + 2.2f; y <= PubRoomHalfHeight - 0.4f; y += PendantSpacing)
+            CreatePendantLight(lights, $"Pendant_{index++:00}", new Vector2(BarVerticalX, y + 1.2f));
+    }
+
+    private static void CreatePendantLight(Transform parent, string name, Vector2 position)
+    {
+        GameObject lamp = new GameObject(name);
+        lamp.transform.SetParent(parent, false);
+        lamp.transform.localPosition = new Vector3(position.x, position.y, 0f);
+
+        const int Order = 9; // 천장에 매달린 조명: 플레이어(5)와 벽 윗면(8)보다 위
+
+        // 빛무리(전구 주변의 은은한 광채)
+        GameObject halo = CreateCircleSprite("Halo");
+        halo.transform.SetParent(lamp.transform, false);
+        halo.transform.localPosition = new Vector3(0f, -0.1f, 0f);
+        halo.transform.localScale = new Vector3(1.5f, 1.0f, 1f);
+        SpriteRenderer haloSr = halo.GetComponent<SpriteRenderer>();
+        haloSr.color = new Color(1f, 0.85f, 0.55f, 0.16f);
+        haloSr.sortingOrder = Order - 1;
+
+        // 줄 (위로 올라가 천장에 닿음)
+        CreateFrontPiece(lamp.transform, "Cord", new Vector2(0f, 0.55f), new Vector2(0.04f, 0.7f), new Color(0.08f, 0.08f, 0.09f), Order);
+
+        // 어두운 금속 갓 (둥근 돔)
+        GameObject shade = CreateCircleSprite("Shade");
+        shade.transform.SetParent(lamp.transform, false);
+        shade.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+        shade.transform.localScale = new Vector3(0.62f, 0.4f, 1f);
+        SpriteRenderer shadeSr = shade.GetComponent<SpriteRenderer>();
+        shadeSr.color = new Color(0.12f, 0.12f, 0.14f);
+        shadeSr.sortingOrder = Order;
+
+        // 갓 아래로 비치는 전구
+        GameObject bulb = CreateCircleSprite("Bulb");
+        bulb.transform.SetParent(lamp.transform, false);
+        bulb.transform.localPosition = new Vector3(0f, -0.05f, 0f);
+        bulb.transform.localScale = new Vector3(0.32f, 0.2f, 1f);
+        SpriteRenderer bulbSr = bulb.GetComponent<SpriteRenderer>();
+        bulbSr.color = new Color(1f, 0.93f, 0.7f);
+        bulbSr.sortingOrder = Order + 1;
+
+        UnityEngine.Rendering.Universal.Light2D light = lamp.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+        light.color = new Color(1f, 0.85f, 0.6f);
+        light.intensity = PendantLightIntensity;
+        light.pointLightOuterRadius = PendantLightRadius;
+        light.pointLightInnerRadius = 0.3f;
+        light.shadowsEnabled = false;
     }
 
     /// <summary>바 의자: 어두운 받침 위에 붉은 방석. 작은 충돌이 있어 걸어 다닐 때 막히지만 의자 사이로는 지나갈 수 있다.</summary>

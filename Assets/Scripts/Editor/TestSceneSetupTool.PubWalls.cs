@@ -4,7 +4,7 @@ using UnityEngine;
 //
 // 탑다운 3/4 시점의 벽 구성:
 //  - 북쪽(위): 벽 정면(Wall_Front, 벽지)을 방 위쪽 바깥에 세우고, 그 위에 윗면(Wall_Top, 단면)을 얹는다.
-//              술병 진열장과 횃불은 이 정면에 건다.
+//              술병 진열장(선반 아래 LED 띠 포함)은 이 정면에 건다.
 //  - 남쪽(아래): 방 안쪽(펍 쪽)으로 올라오는 반투명 벽. 출구 문 앞은 열어 두고, 캐릭터가 비쳐 보인다.
 //  - 동/서쪽(양옆): 윗면을 세로로 길게 이어 좌우 테두리를 막는다.
 //  - 네 모서리: 직선 벽은 코너 앞에서 끝나고, 모서리마다 코너 전용 조각(Corner_NW/NE/SW/SE)을 둔다.
@@ -257,10 +257,6 @@ public static partial class TestSceneSetupTool
         BuildBottleShelf(front, 3f, 11f, baseY + 2.4f);
         BuildBottleShelf(front, 3f, 11f, baseY + 3.3f);
 
-        // ── 횃불: 벽 양쪽과 계단 위 ──
-        BuildWallTorch(front, new Vector2(-12f, baseY + 2.6f));
-        BuildWallTorch(front, new Vector2(-5f, baseY + 2.6f));
-        BuildWallTorch(front, new Vector2(PubStairsX, baseY + 2.6f));
     }
 
     /// <summary>
@@ -316,6 +312,8 @@ public static partial class TestSceneSetupTool
     {
         float length = xTo - xFrom;
         CreateFrontPiece(parent, "Shelf", new Vector2((xFrom + xTo) * 0.5f, shelfY - 0.06f), new Vector2(length, 0.12f), PubWallTrim, PubWallDecorOrder);
+        // 선반 아래 LED 띠 (현대식 간접 조명 느낌)
+        CreateFrontPiece(parent, "LedStrip", new Vector2((xFrom + xTo) * 0.5f, shelfY - 0.16f), new Vector2(length - 0.2f, 0.06f), new Color(1f, 0.93f, 0.74f), PubWallDecorOrder + 1);
 
         Color[] bottleColors =
         {
@@ -335,44 +333,5 @@ public static partial class TestSceneSetupTool
             CreateFrontPiece(parent, "BottleNeck", new Vector2(x, shelfY + bodyHeight + 0.1f), new Vector2(0.11f, 0.2f), color, PubWallDecorOrder);
             index++;
         }
-    }
-
-    /// <summary>벽에 걸린 횃불: 어두운 받침대 + 불꽃 + 은은한 따뜻한 조명.</summary>
-    private static void BuildWallTorch(Transform parent, Vector2 center)
-    {
-        GameObject torch = new GameObject("Torch");
-        torch.transform.SetParent(parent, false);
-        torch.transform.localPosition = new Vector3(center.x, center.y, 0f);
-
-        CreateFrontPiece(torch.transform, "Handle", new Vector2(0f, -0.2f), new Vector2(0.16f, 0.6f), new Color(0.22f, 0.14f, 0.08f), PubWallDecorOrder);
-        CreateFrontPiece(torch.transform, "Bracket", new Vector2(0f, -0.35f), new Vector2(0.4f, 0.1f), new Color(0.25f, 0.25f, 0.28f), PubWallDecorOrder + 1);
-
-        GameObject outer = CreateCircleSprite("FlameOuter");
-        outer.transform.SetParent(torch.transform, false);
-        outer.transform.localPosition = new Vector3(0f, 0.25f, 0f);
-        outer.transform.localScale = new Vector3(0.42f, 0.5f, 1f);
-        SpriteRenderer outerSr = outer.GetComponent<SpriteRenderer>();
-        outerSr.color = new Color(0.95f, 0.45f, 0.12f);
-        outerSr.sortingOrder = PubWallDecorOrder + 1;
-
-        GameObject inner = CreateCircleSprite("FlameInner");
-        inner.transform.SetParent(torch.transform, false);
-        inner.transform.localPosition = new Vector3(0f, 0.22f, 0f);
-        inner.transform.localScale = new Vector3(0.22f, 0.3f, 1f);
-        SpriteRenderer innerSr = inner.GetComponent<SpriteRenderer>();
-        innerSr.color = new Color(1f, 0.85f, 0.35f);
-        innerSr.sortingOrder = PubWallDecorOrder + 2;
-
-        UnityEngine.Rendering.Universal.Light2D light = torch.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
-        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-        light.color = new Color(1f, 0.7f, 0.4f);
-        light.intensity = 0.4f;
-        light.pointLightOuterRadius = 3.5f;
-        light.pointLightInnerRadius = 0.5f;
-
-        // 라이트 그림자(실험): 그림자 캐스터가 있는 물체가 이 횃불 빛을 가린다
-        light.shadowsEnabled = true;
-        light.shadowIntensity = 0.6f;
-        light.shadowSoftness = 0.3f;
     }
 }
