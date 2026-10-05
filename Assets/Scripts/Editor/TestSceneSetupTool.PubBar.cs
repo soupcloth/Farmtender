@@ -80,7 +80,7 @@ public static partial class TestSceneSetupTool
 
     /// <summary>
     /// ㄴ자 바의 입체 모양. 위에서 비스듬히 내려다보는 시점이라, 남쪽(화면 아래)을 향한 앞면이 보이고
-    /// 윗면은 그 위에 놓인다. 서쪽/동쪽 끝에는 좁은 측면, 바닥에는 그림자를 깐다.
+    /// 윗면은 그 위에 놓인다. 서쪽/동쪽 끝에는 좁은 측면, 
     /// 좌표는 모두 Pub_Interior 기준 로컬 좌표(Bar 부모 스케일은 1).
     /// </summary>
     private static void BuildBarVisuals(Transform bar)
@@ -103,16 +103,11 @@ public static partial class TestSceneSetupTool
         Color lipColor = new Color(0.76f, 0.56f, 0.34f);
         Color grainColor = new Color(0.50f, 0.32f, 0.17f, 0.55f);
         Color brass = new Color(0.78f, 0.60f, 0.25f);
-        Color metal = new Color(0.62f, 0.64f, 0.68f);
 
         void Piece(string pieceName, float x0, float x1, float y0, float y1, Color color, int order)
         {
             CreateFrontPiece(bar, pieceName, new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f), new Vector2(x1 - x0, y1 - y0), color, order);
         }
-
-        // ── 바닥 그림자 (앞쪽과 서쪽) ──
-        Piece("Shadow_Front", left - 0.4f, right + 0.5f, floorY - 0.9f, floorY, new Color(0f, 0f, 0f, 0.28f), -3);
-        Piece("Shadow_West", left - 0.6f, left, floorY, topY, new Color(0f, 0f, 0f, 0.18f), -3);
 
         // ── 앞면: 세로 나무 패널 (기둥 + 들어간 판) + 하단 받침 ──
         Piece("Face", left, right, floorY, surfaceBottom, faceColor, 1);
@@ -147,28 +142,6 @@ public static partial class TestSceneSetupTool
         Piece("FootRail", left + 0.3f, right - 0.3f, floorY - 0.28f, floorY - 0.2f, brass, 2);
         for (float x = left + 0.9f; x < right - 0.5f; x += 3f)
             Piece("RailBracket", x, x + 0.1f, floorY - 0.28f, floorY, postColor, 2);
-
-        // ── 윗면 소품: 맥주 탭 3개 ──
-        Color[] handleColors = { new Color(0.8f, 0.2f, 0.2f), new Color(0.2f, 0.5f, 0.8f), new Color(0.9f, 0.7f, 0.2f) };
-        for (int i = 0; i < 3; i++)
-        {
-            float x = 3.2f + 0.6f * i;
-            Piece("TapTower", x - 0.07f, x + 0.07f, 2.10f, 2.60f, metal, 4);
-            Piece("TapHead", x - 0.14f, x + 0.14f, 2.60f, 2.74f, metal, 4);
-            Piece("TapHandle", x - 0.05f, x + 0.05f, 2.74f, 3.05f, handleColors[i], 4);
-        }
-
-        // ── 맥주잔 4개 (몸통 + 거품 + 손잡이) ──
-        foreach (float mx in new[] { 6.6f, 7.6f, 9.2f, 10.4f })
-        {
-            Piece("MugBody", mx - 0.17f, mx + 0.17f, 2.05f, 2.45f, new Color(0.88f, 0.62f, 0.16f), 4);
-            Piece("MugFoam", mx - 0.17f, mx + 0.17f, 2.45f, 2.57f, new Color(0.96f, 0.94f, 0.86f), 4);
-            Piece("MugHandle", mx + 0.17f, mx + 0.29f, 2.15f, 2.38f, new Color(0.70f, 0.48f, 0.12f), 4);
-        }
-
-        // ── 병 하나 ──
-        Piece("BottleBody", 11.18f, 11.42f, 2.05f, 2.50f, new Color(0.22f, 0.42f, 0.26f), 4);
-        Piece("BottleNeck", 11.25f, 11.35f, 2.50f, 2.76f, new Color(0.22f, 0.42f, 0.26f), 4);
     }
 
     /// <summary>바 의자: 어두운 받침 위에 붉은 방석. 작은 충돌이 있어 걸어 다닐 때 막히지만 의자 사이로는 지나갈 수 있다.</summary>
