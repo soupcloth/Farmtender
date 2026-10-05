@@ -30,34 +30,21 @@ public static partial class TestSceneSetupTool
         Transform bar = new GameObject("Bar").transform;
         bar.SetParent(pubInterior, false);
 
-        Color counterColor = new Color(0.36f, 0.22f, 0.12f);
-        Color counterTopColor = new Color(0.55f, 0.36f, 0.20f);
-
         // 세로 부분: 위쪽 벽(y=12)에서 가로 부분 윗면(y=3)까지
         float verticalTop = PubRoomHalfHeight;
         float verticalBottom = BarHorizontalY + BarThickness * 0.5f;
         CreateBarBlock(bar, "Counter_Vertical",
             new Vector2(BarVerticalX, (verticalTop + verticalBottom) * 0.5f),
-            new Vector2(BarThickness, verticalTop - verticalBottom), counterColor);
+            new Vector2(BarThickness, verticalTop - verticalBottom));
 
         // 가로 부분: 세로 부분 왼쪽 끝(x=0)에서 오른쪽 끝까지
         float horizontalLeft = BarVerticalX - BarThickness * 0.5f;
         CreateBarBlock(bar, "Counter_Horizontal",
             new Vector2((horizontalLeft + BarRightEndX) * 0.5f, BarHorizontalY),
-            new Vector2(BarRightEndX - horizontalLeft, BarThickness), counterColor);
+            new Vector2(BarRightEndX - horizontalLeft, BarThickness));
 
-        // 윗면: 두 카운터를 가장자리에서 0.2칸 안쪽으로 덮되, 세로 윗면이 가로 부분 안쪽까지 내려와 모서리가 겹친다.
-        // (같은 색 조각이 겹치므로 이음새 없이 하나로 이어진 ㄴ자 윗면이 된다)
-        const float Inset = 0.2f;
-        float horizontalBottom = BarHorizontalY - BarThickness * 0.5f;
-        float verticalSurfaceTop = verticalTop - Inset;
-        float verticalSurfaceBottom = horizontalBottom + Inset;
-        CreateBarSurface(bar, "Surface_Vertical",
-            new Vector2(BarVerticalX, (verticalSurfaceTop + verticalSurfaceBottom) * 0.5f),
-            new Vector2(BarThickness - Inset * 2f, verticalSurfaceTop - verticalSurfaceBottom), counterTopColor);
-        CreateBarSurface(bar, "Surface_Horizontal",
-            new Vector2((horizontalLeft + Inset + BarRightEndX - Inset) * 0.5f, BarHorizontalY),
-            new Vector2(BarRightEndX - horizontalLeft - Inset * 2f, BarThickness - Inset * 2f), counterTopColor);
+        // 눈에 보이는 입체 모양 (충돌 몸통 위에 얹는다)
+        BuildBarVisuals(bar);
 
         // 의자: 세로 부분 왼쪽 6개, 가로 부분 아래 6개
         Transform stools = new GameObject("Stools").transform;
@@ -72,8 +59,11 @@ public static partial class TestSceneSetupTool
             CreateBarStool(stools, $"Stool_Bottom_{i + 1}", new Vector2(1.4f + 1.8f * i, bottomStoolY));
     }
 
-    /// <summary>충돌이 있는 카운터 한 덩어리(몸통). 밝은 윗면은 CreateBarSurface로 따로 얹는다.</summary>
-    private static void CreateBarBlock(Transform parent, string name, Vector2 center, Vector2 size, Color body)
+    /// <summary>
+    /// 충돌 전용 카운터 한 덩어리. 보이지 않고(알파 0) 걸을 수 있는 영역만 정한다.
+    /// 눈에 보이는 모양은 BuildBarVisuals가 입체로 그린다.
+    /// </summary>
+    private static void CreateBarBlock(Transform parent, string name, Vector2 center, Vector2 size)
     {
         GameObject obj = CreateQuadSprite(name);
         obj.transform.SetParent(parent, false);
@@ -81,27 +71,104 @@ public static partial class TestSceneSetupTool
         obj.transform.localScale = new Vector3(size.x, size.y, 1f);
 
         SpriteRenderer sr = obj.GetComponent<SpriteRenderer>();
-        sr.color = body;
+        sr.color = new Color(0f, 0f, 0f, 0f);
         sr.sortingOrder = 1;
 
         BoxCollider2D col = obj.AddComponent<BoxCollider2D>();
         col.size = Vector2.one; // 스케일에 맞춰 자동 계산됨
-
     }
 
     /// <summary>
-    /// 카운터 윗면(밝은 면) 한 조각. 부모(Bar) 스케일이 1이라 월드 크기 그대로 지정한다.
-    /// 두 카운터의 윗면 조각을 모서리에서 겹치게 놓아 하나로 이어진 ㄴ자 식탁으로 보이게 한다.
+    /// ㄴ자 바의 입체 모양. 위에서 비스듬히 내려다보는 시점이라, 남쪽(화면 아래)을 향한 앞면이 보이고
+    /// 윗면은 그 위에 놓인다. 서쪽/동쪽 끝에는 좁은 측면, 바닥에는 그림자를 깐다.
+    /// 좌표는 모두 Pub_Interior 기준 로컬 좌표(Bar 부모 스케일은 1).
     /// </summary>
-    private static void CreateBarSurface(Transform parent, string name, Vector2 center, Vector2 size, Color color)
+    private static void BuildBarVisuals(Transform bar)
     {
-        GameObject surface = CreateQuadSprite(name);
-        surface.transform.SetParent(parent, false);
-        surface.transform.localPosition = new Vector3(center.x, center.y, 0f);
-        surface.transform.localScale = new Vector3(size.x, size.y, 1f);
-        SpriteRenderer sr = surface.GetComponent<SpriteRenderer>();
-        sr.color = color;
-        sr.sortingOrder = 2;
+        float left = BarVerticalX - BarThickness * 0.5f;      // 0
+        float right = BarRightEndX;                           // 12.3
+        float floorY = BarHorizontalY - BarThickness * 0.5f;  // 가로 부분 바닥(앞면 아랫선)
+        float joinY = BarHorizontalY + BarThickness * 0.5f;   // 세로 부분이 이어지는 선
+        float topY = PubRoomHalfHeight;                       // 세로 부분 위쪽 끝(벽에 닿음)
+        const float FaceHeight = 0.8f;                        // 앞면(세로 면) 높이
+        const float SideWidth = 0.3f;                         // 좁은 측면 폭
+        float surfaceBottom = floorY + FaceHeight;            // 윗면 시작 높이
+        float verticalRight = BarVerticalX + BarThickness * 0.5f;
+
+        Color faceColor = new Color(0.30f, 0.18f, 0.10f);
+        Color panelColor = new Color(0.36f, 0.22f, 0.13f);
+        Color postColor = new Color(0.20f, 0.12f, 0.07f);
+        Color sideColor = new Color(0.24f, 0.14f, 0.08f);
+        Color topColor = new Color(0.60f, 0.40f, 0.22f);
+        Color lipColor = new Color(0.76f, 0.56f, 0.34f);
+        Color grainColor = new Color(0.50f, 0.32f, 0.17f, 0.55f);
+        Color brass = new Color(0.78f, 0.60f, 0.25f);
+        Color metal = new Color(0.62f, 0.64f, 0.68f);
+
+        void Piece(string pieceName, float x0, float x1, float y0, float y1, Color color, int order)
+        {
+            CreateFrontPiece(bar, pieceName, new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f), new Vector2(x1 - x0, y1 - y0), color, order);
+        }
+
+        // ── 바닥 그림자 (앞쪽과 서쪽) ──
+        Piece("Shadow_Front", left - 0.4f, right + 0.5f, floorY - 0.9f, floorY, new Color(0f, 0f, 0f, 0.28f), -3);
+        Piece("Shadow_West", left - 0.6f, left, floorY, topY, new Color(0f, 0f, 0f, 0.18f), -3);
+
+        // ── 앞면: 세로 나무 패널 (기둥 + 들어간 판) + 하단 받침 ──
+        Piece("Face", left, right, floorY, surfaceBottom, faceColor, 1);
+        for (float x = left; x < right - 0.5f; x += 1.5f)
+        {
+            Piece("FacePost", x, x + 0.3f, floorY, surfaceBottom, postColor, 2);
+            if (x + 1.5f <= right)
+                Piece("FacePanel", x + 0.42f, x + 1.38f, floorY + 0.15f, surfaceBottom - 0.15f, panelColor, 2);
+        }
+        Piece("KickPlate", left, right, floorY, floorY + 0.12f, postColor, 3);
+
+        // ── 좁은 측면 (서쪽: 세로 부분 왼쪽, 동쪽: 가로 부분 끝) ──
+        Piece("Side_West", left, left + SideWidth, surfaceBottom, topY, sideColor, 1);
+        Piece("Side_East", right - SideWidth, right, surfaceBottom, joinY, sideColor, 1);
+
+        // ── 윗면: 세로 부분과 가로 부분이 이어진 ㄴ자 ──
+        Piece("Top_Vertical", left + SideWidth, verticalRight, surfaceBottom, topY, topColor, 2);
+        Piece("Top_Horizontal", left + SideWidth, right - SideWidth, surfaceBottom, joinY, topColor, 2);
+
+        // 모서리 하이라이트(앞 가장자리, 서쪽 가장자리, 동쪽 끝)
+        Piece("Lip_Front", left + SideWidth, right - SideWidth, surfaceBottom, surfaceBottom + 0.12f, lipColor, 3);
+        Piece("Lip_West", left + SideWidth, left + SideWidth + 0.1f, surfaceBottom, topY, lipColor, 3);
+        Piece("Lip_East", right - SideWidth - 0.1f, right - SideWidth, surfaceBottom, joinY, lipColor, 3);
+
+        // 나뭇결 (윗면 위의 얇은 줄)
+        for (int i = 1; i <= 3; i++)
+            Piece("Grain_H" + i, left + 0.6f, right - 0.6f, surfaceBottom + 0.3f * i, surfaceBottom + 0.3f * i + 0.04f, grainColor, 3);
+        foreach (float gx in new[] { 0.7f, 1.1f, 1.5f })
+            Piece("Grain_V", gx, gx + 0.04f, joinY, topY - 0.3f, grainColor, 3);
+
+        // ── 놋쇠 발걸이(바 앞 바닥 쪽, 충돌 없음) ──
+        Piece("FootRail", left + 0.3f, right - 0.3f, floorY - 0.28f, floorY - 0.2f, brass, 2);
+        for (float x = left + 0.9f; x < right - 0.5f; x += 3f)
+            Piece("RailBracket", x, x + 0.1f, floorY - 0.28f, floorY, postColor, 2);
+
+        // ── 윗면 소품: 맥주 탭 3개 ──
+        Color[] handleColors = { new Color(0.8f, 0.2f, 0.2f), new Color(0.2f, 0.5f, 0.8f), new Color(0.9f, 0.7f, 0.2f) };
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 3.2f + 0.6f * i;
+            Piece("TapTower", x - 0.07f, x + 0.07f, 2.10f, 2.60f, metal, 4);
+            Piece("TapHead", x - 0.14f, x + 0.14f, 2.60f, 2.74f, metal, 4);
+            Piece("TapHandle", x - 0.05f, x + 0.05f, 2.74f, 3.05f, handleColors[i], 4);
+        }
+
+        // ── 맥주잔 4개 (몸통 + 거품 + 손잡이) ──
+        foreach (float mx in new[] { 6.6f, 7.6f, 9.2f, 10.4f })
+        {
+            Piece("MugBody", mx - 0.17f, mx + 0.17f, 2.05f, 2.45f, new Color(0.88f, 0.62f, 0.16f), 4);
+            Piece("MugFoam", mx - 0.17f, mx + 0.17f, 2.45f, 2.57f, new Color(0.96f, 0.94f, 0.86f), 4);
+            Piece("MugHandle", mx + 0.17f, mx + 0.29f, 2.15f, 2.38f, new Color(0.70f, 0.48f, 0.12f), 4);
+        }
+
+        // ── 병 하나 ──
+        Piece("BottleBody", 11.18f, 11.42f, 2.05f, 2.50f, new Color(0.22f, 0.42f, 0.26f), 4);
+        Piece("BottleNeck", 11.25f, 11.35f, 2.50f, 2.76f, new Color(0.22f, 0.42f, 0.26f), 4);
     }
 
     /// <summary>바 의자: 어두운 받침 위에 붉은 방석. 작은 충돌이 있어 걸어 다닐 때 막히지만 의자 사이로는 지나갈 수 있다.</summary>
