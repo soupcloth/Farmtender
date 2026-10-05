@@ -19,6 +19,7 @@ public static partial class TestSceneSetupTool
     private const float PubWallTopThickness = 0.5f;  // 윗면(단면) 두께
     private const float PubSouthWallHeight = 3.5f;   // 남쪽 벽 높이(방 안쪽으로 올라오는 길이, 윗면 포함)
     private const float PubSouthDoorGap = 5f;        // 남쪽 벽에서 출구 문 앞을 비워 두는 폭
+    private const float PubSideStripWidth = 1.2f;   // 좌우 갈색 띠 폭 (바닥 바깥쪽)
     private const float PubWallCollider = 2.6f;      // 남/동/서쪽 충돌 두께 (방 바깥쪽, 보이지 않음)
 
     private const int PubWallFrontOrder = -6;
@@ -45,7 +46,7 @@ public static partial class TestSceneSetupTool
         Color invisible = new Color(0f, 0f, 0f, 0f);
 
         // 바닥 바깥은 검은 배경 (좌우 벽이 안 보이므로 그 너머가 카메라 배경색으로 비치지 않게 한다)
-        CreateFrontPiece(walls, "Backdrop", Vector2.zero, new Vector2(90f, 80f), Color.black, -20);
+        CreateFrontPiece(walls, "Backdrop", Vector2.zero, new Vector2(45f, 40f), Color.black, -20);
 
         // ── 북쪽: 정면(충돌 없음) + 윗면(충돌: 정면 영역까지 덮음). 폭은 바닥 폭과 같다 ──
         BuildNorthWallFront(walls, northBase, northFrontTop);
@@ -83,12 +84,43 @@ public static partial class TestSceneSetupTool
         }
         southWall.gameObject.AddComponent<PubWallFader>().Setup(exterior, interior);
 
-        // ── 동/서쪽: 보이지 않는 일자 경계 (충돌만). 남쪽 끝~북쪽 맨 위까지 막는다 ──
+        // ── 동/서쪽: 입체감 없는 일자 경계. 위아래 벽과 같은 갈색 나무 타일 띠를 남쪽 끝~북쪽 맨 위까지 길게 깐다 ──
         float colBottom = southBase - PubWallCollider;
         float colCenterY = (colBottom + northEdge) * 0.5f;
         float colLength = northEdge - colBottom;
         CreateWall(walls, "Wall_West", new Vector3(-PubRoomHalfWidth - PubWallCollider * 0.5f, colCenterY, 0f), new Vector2(PubWallCollider, colLength));
         CreateWall(walls, "Wall_East", new Vector3(PubRoomHalfWidth + PubWallCollider * 0.5f, colCenterY, 0f), new Vector2(PubWallCollider, colLength));
+
+        float stripBottom = southBase;
+        float stripCenterY = (stripBottom + northEdge) * 0.5f;
+        float stripLength = northEdge - stripBottom;
+        BuildSideStrip(walls, "Strip_West", new Vector2(-PubRoomHalfWidth - PubSideStripWidth * 0.5f, stripCenterY), stripLength, -1f);
+        BuildSideStrip(walls, "Strip_East", new Vector2(PubRoomHalfWidth + PubSideStripWidth * 0.5f, stripCenterY), stripLength, 1f);
+    }
+
+    /// <summary>
+    /// 좌우 일자 경계의 갈색 띠. 남쪽 벽 외벽(BuildSouthExteriorFace)과 같은 나무 갈색/판자 색을 쓰고,
+    /// 입체감 없이 납작하게 길게 뻗는다. side: -1 = 서쪽, 1 = 동쪽 (바깥쪽 가장자리를 어둡게 하는 방향).
+    /// </summary>
+    private static void BuildSideStrip(Transform parent, string name, Vector2 center, float length, float side)
+    {
+        Transform root = new GameObject(name).transform;
+        root.SetParent(parent, false);
+
+        int order = PubWallTopOrder; // 바닥 바깥이라 플레이어와 겹치지 않는다
+        const float OuterEdge = 0.15f;
+
+        // 몸통: 남쪽 외벽 몸통과 같은 나무 갈색
+        CreateFrontPiece(root, "Body", center, new Vector2(PubSideStripWidth, length), new Color(0.40f, 0.30f, 0.20f), order);
+
+        // 판자 줄(세로): 폭을 3등분하는 얇은 어두운 줄 두 개
+        foreach (float fraction in new[] { -1f / 6f, 1f / 6f })
+            CreateFrontPiece(root, "Plank", center + new Vector2(PubSideStripWidth * fraction, 0f),
+                new Vector2(0.07f, length), new Color(0.30f, 0.21f, 0.13f), order + 1);
+
+        // 바깥쪽 가장자리: 남쪽 외벽 지붕 끝과 같은 어두운 갈색
+        CreateFrontPiece(root, "OuterEdge", center + new Vector2(side * (PubSideStripWidth - OuterEdge) * 0.5f, 0f),
+            new Vector2(OuterEdge, length), new Color(0.27f, 0.18f, 0.12f), order + 1);
     }
 
     /// <summary>
