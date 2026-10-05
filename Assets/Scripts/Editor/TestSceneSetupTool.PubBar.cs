@@ -108,7 +108,6 @@ public static partial class TestSceneSetupTool
         Color topColor = new Color(0.14f, 0.08f, 0.05f);      // 윗면: 앞면/받침(0.20~0.36)보다 더 어둡게
         Color lipColor = new Color(0.22f, 0.14f, 0.08f);      // 모서리 하이라이트도 어두운 톤 안에서 살짝만 밝게
         Color grainColor = new Color(0.08f, 0.05f, 0.03f, 0.6f);
-        Color brass = new Color(0.78f, 0.60f, 0.25f);
 
         void Piece(string pieceName, float x0, float x1, float y0, float y1, Color color, int order)
         {
@@ -143,11 +142,6 @@ public static partial class TestSceneSetupTool
             Piece("Grain_H" + i, left + 0.6f, right - 0.6f, surfaceBottom + 0.3f * i, surfaceBottom + 0.3f * i + 0.04f, grainColor, 3);
         foreach (float gx in new[] { 0.7f, 1.1f, 1.5f })
             Piece("Grain_V", gx, gx + 0.04f, joinY, topY - 0.3f, grainColor, 3);
-
-        // ── 놋쇠 발걸이(바 앞 바닥 쪽, 충돌 없음) ──
-        Piece("FootRail", left + 0.3f, right - 0.3f, floorY - 0.28f, floorY - 0.2f, brass, 2);
-        for (float x = left + 0.9f; x < right - 0.5f; x += 3f)
-            Piece("RailBracket", x, x + 0.1f, floorY - 0.28f, floorY, postColor, 2);
     }
 
     // 바 그림자용 라이트 설정 (그림자가 너무 약하거나 강하면 이 값들을 조절한다)
