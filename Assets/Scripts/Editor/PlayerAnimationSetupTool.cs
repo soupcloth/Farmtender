@@ -15,7 +15,7 @@ using UnityEngine;
 public static class PlayerAnimationSetupTool
 {
     public const string SheetPath = "Assets/Sprites/Characters/Racoon_walking_down-sheet.png";
-    public const string IdleSpritePath = "Assets/Sprites/Characters/_Pose_Racoon_final_.png";
+    public const string IdleSpritePath = "Assets/Sprites/Characters/_Pose_Racoon_idle.png";
 
     public const string AnimFolder = "Assets/Animations";
     public const string WalkClipPath = AnimFolder + "/Raccoon_Walk_Down.anim";
@@ -59,7 +59,8 @@ public static class PlayerAnimationSetupTool
         AnimationClip walkClip = CreateOrUpdateClip(WalkClipPath, walkFrames, WalkFps, true);
 
         // 대기 클립: 기존 포즈 이미지가 있으면 그것을, 없으면 걷기 첫 프레임
-        Sprite idleSprite = AssetDatabase.LoadAssetAtPath<Sprite>(IdleSpritePath);
+        // (새로 넣은 PNG는 임포트 기본값(100 PPU, 중앙 피벗)이므로 걷기 시트와 같은 설정으로 맞춘 뒤 사용)
+        Sprite idleSprite = TestSceneSetupTool.LoadPixelSprite(IdleSpritePath, PixelsPerUnit, pivotBottom: true);
         if (idleSprite == null) idleSprite = walkFrames[0];
         AnimationClip idleClip = CreateOrUpdateClip(IdleClipPath, new[] { idleSprite }, WalkFps, true);
 

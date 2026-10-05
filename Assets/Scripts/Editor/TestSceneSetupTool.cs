@@ -80,7 +80,7 @@ public static class TestSceneSetupTool
     private static void CreateGlobalLight2D()
     {
         // 2D 렌더러에서 쓸모없는 기본 Directional Light는 제거
-        Light[] defaultLights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        Light[] defaultLights = Object.FindObjectsByType<Light>();
         foreach (Light l in defaultLights)
         {
             if (l.type == LightType.Directional) Object.DestroyImmediate(l.gameObject);
@@ -477,12 +477,12 @@ public static class TestSceneSetupTool
     //  플레이어 생성
     // ═══════════════════════════════════════════════════════════
 
-    private const string PlayerIdleSpritePath = "Assets/Sprites/Characters/_Pose_Racoon_final_.png";
+    private const string PlayerIdleSpritePath = PlayerAnimationSetupTool.IdleSpritePath; // _Pose_Racoon_idle.png
 
     /// <summary>
     /// 픽셀아트 PNG를 Sprite(Point 필터, 무압축)로 임포트 설정한 뒤 로드합니다. 파일이 없으면 null.
     /// </summary>
-    private static Sprite LoadPixelSprite(string path, int pixelsPerUnit, bool pivotBottom = false)
+    internal static Sprite LoadPixelSprite(string path, int pixelsPerUnit, bool pivotBottom = false)
     {
         if (!System.IO.File.Exists(path)) return null;
 
