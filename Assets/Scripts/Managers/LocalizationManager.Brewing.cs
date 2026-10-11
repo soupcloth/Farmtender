@@ -53,7 +53,7 @@ public partial class LocalizationManager
         // ── UI ──
         Add("brew_ui_select_recipe", "레시피를 선택하세요", "SELECT A RECIPE");
         Add("brew_ui_no_recipes", "사용할 수 있는 레시피가 없습니다.", "NO RECIPES AVAILABLE.");
-        Add("brew_ui_recipe_time", "(끓임 {0}초 / 발효 {1}초)", "(BOIL {0}S / FERMENT {1}S)");
+        Add("brew_ui_recipe_time", "(끓임 {0}시간 / 발효 {1}시간)", "(BOIL {0}H / FERMENT {1}H)"); // 게임 시간 기준
         Add("brew_ui_add_ingredients", "{0} - 재료를 넣으세요", "{0} - ADD INGREDIENTS");
         Add("brew_ui_owned", "보유 {0}", "OWNED {0}");
         Add("brew_ui_all", "전부", "ALL");
@@ -67,7 +67,7 @@ public partial class LocalizationManager
         Add("brew_ui_ignite_hint", "스페이스바를 누르세요", "PRESS SPACE");
         Add("brew_ui_ignite_failed", "점화에 실패했습니다. 재료를 돌려받았습니다.", "IGNITION FAILED. INGREDIENTS RETURNED.");
         Add("brew_ui_ignite_retry", "점화 실패! 인벤토리가 가득 차 재료를 돌려줄 수 없어 다시 도전합니다.", "IGNITION FAILED. INVENTORY FULL, SO TRY AGAIN.");
-        Add("brew_ui_remaining", "남은 시간 {0}", "TIME LEFT {0}");
+        Add("brew_ui_remaining", "남은 시간 {0} (게임 시간)", "TIME LEFT {0} (GAME TIME)");
         Add("brew_ui_boil_hint", "끓이는 동안 다른 솥도 사용할 수 있습니다.", "YOU CAN USE OTHER KETTLES WHILE THIS ONE BOILS.");
         Add("brew_ui_choose_tank", "원액을 보낼 발효통을 선택하세요 (빈 통)", "CHOOSE AN EMPTY TANK FOR THE WORT");
         Add("brew_ui_transfer", "이송 시작", "TRANSFER");

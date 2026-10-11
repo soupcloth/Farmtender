@@ -20,7 +20,6 @@ MonoBehaviour:
   ingredients:
   - item: {fileID: 11400000, guid: 038e106af0e1fca4eabb19a5d6534711, type: 2}
     amount: 5
-  boilSeconds: 15
-  fermentSeconds: 60
+  fermentHours: 48
   resultItem: {fileID: 11400000, guid: 3736dda9dc8a9eb4995b1d3eb2594654, type: 2}
   resultAmount: 3

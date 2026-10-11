@@ -52,11 +52,16 @@ public class BrewRecipe : ScriptableObject
     [Header("Ingredients")]
     public List<IngredientRequirement> ingredients = new List<IngredientRequirement>();
 
-    [Header("Timing (real seconds)")]
-    [Tooltip("솥에서 끓이는 시간(초)")]
-    [Min(0.1f)] public float boilSeconds = 20f;
-    [Tooltip("발효통에서 발효하는 시간(초)")]
-    [Min(0.1f)] public float fermentSeconds = 40f;
+    /// <summary>솥에서 끓이는 시간. 모든 술이 게임 시간 1시간으로 같다.</summary>
+    public const float BoilHours = 1f;
+    public const float BoilMinutes = BoilHours * 60f;
+
+    [Header("Timing (in-game hours)")]
+    [Tooltip("발효통에서 발효하는 시간 (게임 시간 기준, 시간 단위). 24 = 게임 하루")]
+    [Min(0.1f)] public float fermentHours = 24f;
+
+    /// <summary>발효 시간을 게임 분으로.</summary>
+    public float FermentMinutes => Mathf.Max(1f, fermentHours * 60f);
 
     [Header("Result")]
     [Tooltip("발효가 끝났을 때 발효통에서 받는 아이템")]

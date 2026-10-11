@@ -46,7 +46,8 @@ public class SavedKettle
     public string state;      // KettleState 이름 (숫자가 아니라 이름으로 저장해서 단계가 추가돼도 어긋나지 않는다)
     public string recipeName; // 레시피 에셋 이름
     public string recipeId;   // BrewRecipe.recipeId
-    public float remainingSeconds;
+    public float remainingSeconds; // 예전(version 2) 저장 파일용. 지금은 finishMinute를 쓴다
+    public double finishMinute;    // 끓이기가 끝나는 시각 (누적 게임 분)
     public List<SavedIngredient> loaded = new List<SavedIngredient>();
 }
 
@@ -58,14 +59,19 @@ public class SavedTank
     public string state;      // TankState 이름
     public string recipeName;
     public string recipeId;
-    public float remainingSeconds;
+    public float remainingSeconds; // 예전(version 2) 저장 파일용
+    public double finishMinute;    // 발효가 끝나는 시각 (누적 게임 분)
 }
 
 [Serializable]
 public class GameData
 {
-    // 저장 형식 버전. 0 = 버전 표시가 없던 예전 파일(양조/카메라 정보 없음), 2 = 양조/카메라/ID 포함.
+    // 저장 형식 버전. 0 = 버전 표시가 없던 예전 파일(양조/카메라 정보 없음), 2 = 양조/카메라/ID 포함,
+    // 3 = 양조 타이머를 "끝나는 게임 시각"으로 저장 (elapsedGameMinutes, finishMinute).
     public int version;
+
+    // 누적 게임 시간(분). 양조 타이머의 기준 시계 (TimeManager.ElapsedGameMinutes)
+    public double elapsedGameMinutes;
 
     public float[] playerPosition = new float[3];
     public int year;

@@ -24,7 +24,15 @@ public class FermentationTank : MonoBehaviour, IInteractable
 
     public TankState State { get; private set; } = TankState.Empty;
     public WortData Wort { get; private set; }
-    public float RemainingSeconds { get; private set; }
+    // 발효가 끝나는 시각 (누적 게임 분, BrewingUtil.NowMinutes 기준)
+    private double finishMinute;
+
+    /// <summary>발효가 끝나는 시각 (저장용).</summary>
+    public double FinishMinute => finishMinute;
+
+    /// <summary>발효가 끝날 때까지 남은 게임 시간(분). 발효 중이 아니면 0.</summary>
+    public float RemainingMinutes =>
+        State == TankState.Fermenting ? (float)Math.Max(0.0, finishMinute - BrewingUtil.NowMinutes) : 0f;
     public bool IsEmpty => State == TankState.Empty;
 
     /// <summary>현재 언어의 표시 이름.</summary>
@@ -32,7 +40,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
 
     public event Action<FermentationTank> StateChanged;
 
-    // 상태 글자는 "상태 / 남은 초 / 언어"가 바뀔 때만 다시 만든다 (매 프레임 문자열을 만들지 않게)
+    // 상태 글자는 "상태 / 남은 분 / 언어"가 바뀔 때만 다시 만든다 (매 프레임 문자열을 만들지 않게)
     private int lastLabelStamp = int.MinValue;
 
     public void SetStatusLabel(TextMeshPro label)
@@ -54,7 +62,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
         if ((State != TankState.Empty && State != TankState.Receiving) || wort == null || wort.recipe == null) return false;
 
         Wort = wort;
-        RemainingSeconds = wort.recipe.fermentSeconds;
+        finishMinute = BrewingUtil.NowMinutes + wort.recipe.FermentMinutes;
         State = TankState.Fermenting;
         NotifyChanged();
         return true;
@@ -87,10 +95,10 @@ public class FermentationTank : MonoBehaviour, IInteractable
     public TankState SaveState => State == TankState.Receiving ? TankState.Empty : State;
 
     /// <summary>저장된 상태로 되돌린다. 레시피를 찾지 못했으면 빈 통으로 만든다.</summary>
-    public void RestoreState(TankState state, BrewRecipe recipe, float remainingSeconds)
+    public void RestoreState(TankState state, BrewRecipe recipe, double savedFinishMinute)
     {
         Wort = null;
-        RemainingSeconds = 0f;
+        finishMinute = 0;
         State = TankState.Empty;
 
         if (recipe != null && (state == TankState.Fermenting || state == TankState.Ready))
@@ -98,7 +106,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
             Wort = new WortData(recipe);
             State = state;
             if (state == TankState.Fermenting)
-                RemainingSeconds = Mathf.Clamp(remainingSeconds, 0f, recipe.fermentSeconds);
+                finishMinute = Math.Min(savedFinishMinute, BrewingUtil.NowMinutes + recipe.FermentMinutes);
         }
 
         NotifyChanged();
@@ -106,15 +114,10 @@ public class FermentationTank : MonoBehaviour, IInteractable
 
     private void Update()
     {
-        if (State == TankState.Fermenting)
+        if (State == TankState.Fermenting && BrewingUtil.NowMinutes >= finishMinute)
         {
-            RemainingSeconds -= Time.deltaTime;
-            if (RemainingSeconds <= 0f)
-            {
-                RemainingSeconds = 0f;
-                State = TankState.Ready;
-                NotifyChanged();
-            }
+            State = TankState.Ready;
+            NotifyChanged();
         }
 
         RefreshLabel(); // 상태/초/언어가 바뀔 때만 실제로 갱신한다
@@ -140,7 +143,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
         InventoryManager.Instance.AddItem(r.resultItem, r.resultAmount);
 
         Wort = null;
-        RemainingSeconds = 0f;
+        finishMinute = 0;
         State = TankState.Empty;
         NotifyChanged();
         return true;
@@ -156,7 +159,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
         switch (State)
         {
             case TankState.Fermenting:
-                return BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatSeconds(RemainingSeconds);
+                return BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatGameMinutes(RemainingMinutes);
             case TankState.Ready:
                 return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
             case TankState.Receiving:
@@ -172,7 +175,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
         switch (State)
         {
             case TankState.Fermenting:
-                return Wort.recipe.GetDisplayName() + " " + BrewingUtil.FormatSeconds(RemainingSeconds);
+                return Wort.recipe.GetDisplayName() + " " + BrewingUtil.FormatGameMinutes(RemainingMinutes);
             case TankState.Ready:
                 return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
             case TankState.Receiving:
@@ -186,7 +189,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
     {
         if (statusLabel == null) return;
 
-        int stamp = BrewingUtil.LabelStamp((int)State, State == TankState.Fermenting ? RemainingSeconds : 0f);
+        int stamp = BrewingUtil.LabelStamp((int)State, State == TankState.Fermenting ? RemainingMinutes : 0f);
         if (stamp == lastLabelStamp) return;
 
         lastLabelStamp = stamp;
@@ -213,7 +216,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
                 return BrewingUtil.F("brew_prompt_collect", BrewingUtil.ItemName(Wort.recipe.resultItem), Wort.recipe.resultAmount);
             case TankState.Fermenting:
                 return DisplayName + ": " + BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName())
-                    + " (" + BrewingUtil.FormatSeconds(RemainingSeconds) + ")";
+                    + " (" + BrewingUtil.FormatGameMinutes(RemainingMinutes) + ")";
             case TankState.Receiving:
                 return DisplayName + ": " + BrewingUtil.T("brew_status_transferring");
             default:

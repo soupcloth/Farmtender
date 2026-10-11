@@ -34,14 +34,22 @@ public class BoilKettle : MonoBehaviour, IInteractable
 
     public KettleState State { get; private set; } = KettleState.Empty;
     public BrewRecipe Recipe { get; private set; }
-    public float RemainingSeconds { get; private set; }
+    // 끓이기가 끝나는 시각 (누적 게임 분, BrewingUtil.NowMinutes 기준). 남은 시간을 깎는 대신 끝나는 시각을 기억한다.
+    private double finishMinute;
+
+    /// <summary>끓이기가 끝나는 시각 (저장용).</summary>
+    public double FinishMinute => finishMinute;
+
+    /// <summary>끓이기가 끝날 때까지 남은 게임 시간(분). 끓이는 중이 아니면 0.</summary>
+    public float RemainingMinutes =>
+        State == KettleState.Boiling ? (float)Math.Max(0.0, finishMinute - BrewingUtil.NowMinutes) : 0f;
 
     public event Action<BoilKettle> StateChanged;
 
     private readonly Dictionary<ItemData, int> loaded = new Dictionary<ItemData, int>();
     private WortData wort;
 
-    // 상태 글자는 "상태 / 남은 초 / 언어"가 바뀔 때만 다시 만든다 (매 프레임 문자열을 만들지 않게)
+    // 상태 글자는 "상태 / 남은 분 / 언어"가 바뀔 때만 다시 만든다 (매 프레임 문자열을 만들지 않게)
     private int lastLabelStamp = int.MinValue;
 
     private static readonly Color EmptyColor = new Color(0.22f, 0.22f, 0.25f);
@@ -189,23 +197,18 @@ public class BoilKettle : MonoBehaviour, IInteractable
     private void StartBoiling()
     {
         loaded.Clear(); // 재료는 솥에 투입되어 소모됨
-        RemainingSeconds = Recipe.boilSeconds;
+        finishMinute = BrewingUtil.NowMinutes + BrewRecipe.BoilMinutes; // 게임 시간 1시간 뒤
         State = KettleState.Boiling;
         NotifyChanged();
     }
 
     private void Update()
     {
-        if (State == KettleState.Boiling)
+        if (State == KettleState.Boiling && BrewingUtil.NowMinutes >= finishMinute)
         {
-            RemainingSeconds -= Time.deltaTime;
-            if (RemainingSeconds <= 0f)
-            {
-                RemainingSeconds = 0f;
-                wort = new WortData(Recipe); // 원액 보관
-                State = KettleState.Done;
-                NotifyChanged();
-            }
+            wort = new WortData(Recipe); // 원액 보관
+            State = KettleState.Done;
+            NotifyChanged();
         }
 
         RefreshVisuals();
@@ -266,7 +269,7 @@ public class BoilKettle : MonoBehaviour, IInteractable
         wort = null;
         Recipe = null;
         loaded.Clear();
-        RemainingSeconds = 0f;
+        finishMinute = 0;
         State = KettleState.Empty;
         NotifyChanged();
     }
@@ -278,7 +281,7 @@ public class BoilKettle : MonoBehaviour, IInteractable
         {
             if (State == KettleState.Done) return 1f;
             if (State != KettleState.Boiling || Recipe == null) return 0f;
-            return 1f - Mathf.Clamp01(RemainingSeconds / Recipe.boilSeconds);
+            return 1f - Mathf.Clamp01(RemainingMinutes / BrewRecipe.BoilMinutes);
         }
     }
 
@@ -304,12 +307,12 @@ public class BoilKettle : MonoBehaviour, IInteractable
     /// 저장된 상태로 되돌린다. 레시피를 찾지 못했거나 값이 맞지 않으면 빈 솥으로 만든다.
     /// 이송 중이던 솥은 불러올 수 없으므로 "완료"로 취급한다.
     /// </summary>
-    public void RestoreState(KettleState state, BrewRecipe recipe, List<KeyValuePair<ItemData, int>> loadedItems, float remainingSeconds)
+    public void RestoreState(KettleState state, BrewRecipe recipe, List<KeyValuePair<ItemData, int>> loadedItems, double savedFinishMinute)
     {
         wort = null;
         loaded.Clear();
         Recipe = null;
-        RemainingSeconds = 0f;
+        finishMinute = 0;
         State = KettleState.Empty;
 
         if (state == KettleState.Transferring) state = KettleState.Done;
@@ -336,7 +339,8 @@ public class BoilKettle : MonoBehaviour, IInteractable
             }
             else if (state == KettleState.Boiling)
             {
-                RemainingSeconds = Mathf.Clamp(remainingSeconds, 0f, recipe.boilSeconds);
+                // 끝나는 시각이 이미 지났으면 다음 프레임에 바로 완료된다. 너무 먼 미래 값은 정상 범위로 줄인다.
+                finishMinute = Math.Min(savedFinishMinute, BrewingUtil.NowMinutes + BrewRecipe.BoilMinutes);
             }
             else if (state == KettleState.Done)
             {
@@ -361,7 +365,7 @@ public class BoilKettle : MonoBehaviour, IInteractable
             case KettleState.Igniting:
                 return Recipe.GetDisplayName() + "\n" + BrewingUtil.T("brew_status_igniting");
             case KettleState.Boiling:
-                return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatSeconds(RemainingSeconds);
+                return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatGameMinutes(RemainingMinutes);
             case KettleState.Done:
                 return BrewingUtil.F("brew_status_done", Recipe.GetDisplayName()) + "\n" + BrewingUtil.T("brew_status_wait");
             case KettleState.Transferring:
@@ -381,7 +385,7 @@ public class BoilKettle : MonoBehaviour, IInteractable
             case KettleState.Igniting:
                 return BrewingUtil.T("brew_status_igniting");
             case KettleState.Boiling:
-                return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + " (" + BrewingUtil.FormatSeconds(RemainingSeconds) + ")";
+                return BrewingUtil.F("brew_status_boiling", Recipe.GetDisplayName()) + " (" + BrewingUtil.FormatGameMinutes(RemainingMinutes) + ")";
             case KettleState.Done:
                 return BrewingUtil.F("brew_status_done", Recipe.GetDisplayName());
             case KettleState.Transferring:
@@ -396,7 +400,7 @@ public class BoilKettle : MonoBehaviour, IInteractable
         if (statusLabel != null)
         {
             // 글자에 영향을 주는 값(상태, 표시되는 초, 언어)이 바뀌었을 때만 문자열을 다시 만든다
-            int stamp = BrewingUtil.LabelStamp((int)State, State == KettleState.Boiling ? RemainingSeconds : 0f);
+            int stamp = BrewingUtil.LabelStamp((int)State, State == KettleState.Boiling ? RemainingMinutes : 0f);
             if (stamp != lastLabelStamp)
             {
                 lastLabelStamp = stamp;
@@ -451,7 +455,7 @@ public class BoilKettle : MonoBehaviour, IInteractable
             case KettleState.Empty: return BrewingUtil.F("brew_prompt_select", DisplayName);
             case KettleState.Loading: return BrewingUtil.F("brew_prompt_load", DisplayName);
             case KettleState.Igniting: return BrewingUtil.F("brew_prompt_ignite", DisplayName);
-            case KettleState.Boiling: return BrewingUtil.F("brew_prompt_boiling", DisplayName, BrewingUtil.FormatSeconds(RemainingSeconds));
+            case KettleState.Boiling: return BrewingUtil.F("brew_prompt_boiling", DisplayName, BrewingUtil.FormatGameMinutes(RemainingMinutes));
             case KettleState.Transferring: return DisplayName + ": " + BrewingUtil.T("brew_status_transferring");
             default: return BrewingUtil.F("brew_prompt_done", DisplayName);
         }

@@ -15,6 +15,21 @@ public class TimeManager : MonoBehaviour
     
     private float timer;
 
+    // 게임을 시작한 뒤 흐른 게임 시간(분)의 누적값. 달력(연/월/일)과 달리 항상 일정하게 늘기만 해서,
+    // 양조처럼 "언제 끝나는지"를 기록하는 타이머의 기준 시계로 쓴다. 시간 배속(F8)도 그대로 반영된다.
+    private double elapsedMinutes;
+
+    /// <summary>누적 게임 시간(분). 분과 분 사이도 부드럽게 이어지도록 소수 부분을 포함한다.</summary>
+    public double ElapsedGameMinutes =>
+        elapsedMinutes + (realSecondsPerGameMinute > 0f ? Mathf.Clamp01(timer / realSecondsPerGameMinute) : 0f);
+
+    /// <summary>저장된 누적 게임 시간으로 되돌린다 (불러오기용).</summary>
+    public void SetElapsedGameMinutes(double minutes)
+    {
+        elapsedMinutes = minutes < 0 ? 0 : System.Math.Floor(minutes);
+        timer = 0f;
+    }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     // 테스트용 시간 가속 (F8로 순환): 1배 → 10배 → 60배(게임 1시간=현실 1초) → 360배 → 1배
     private static readonly float[] DebugSpeedSteps = { 1f, 10f, 60f, 360f };
@@ -102,6 +117,7 @@ public class TimeManager : MonoBehaviour
             // 시각을 먼저 올바른 값으로 맞춘 뒤에 이벤트를 알린다.
             // (이벤트를 먼저 부르면 구독자가 06:60이나 24시 같은 중간 값을 읽게 된다)
             Minute++;
+            elapsedMinutes += 1;
             bool hourChanged = false;
 
             if (Minute >= 60)

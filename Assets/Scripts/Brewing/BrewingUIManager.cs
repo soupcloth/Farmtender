@@ -296,7 +296,7 @@ public class BrewingUIManager : MonoBehaviour
         }
 
         // 시간
-        Place(Text("Time", c, BrewingUtil.F("brew_ui_recipe_time", Mathf.CeilToInt(recipe.boilSeconds), Mathf.CeilToInt(recipe.fermentSeconds)),
+        Place(Text("Time", c, BrewingUtil.F("brew_ui_recipe_time", BrewRecipe.BoilHours.ToString("0.#"), recipe.fermentHours.ToString("0.#")),
                 17, Muted, TextAlignmentOptions.Left).rectTransform,
             new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 10f), new Vector2(246f, 26f));
     }
@@ -611,7 +611,7 @@ public class BrewingUIManager : MonoBehaviour
     {
         switch (tank.State)
         {
-            case TankState.Fermenting: return BrewingUtil.FormatSeconds(tank.RemainingSeconds);
+            case TankState.Fermenting: return BrewingUtil.FormatGameMinutes(tank.RemainingMinutes);
             case TankState.Ready: return "!";
             default: return string.Empty;
         }
@@ -658,7 +658,7 @@ public class BrewingUIManager : MonoBehaviour
         if (activeKettle.State == KettleState.Boiling)
         {
             if (liveText != null)
-                liveText.text = BrewingUtil.F("brew_ui_remaining", BrewingUtil.FormatSeconds(activeKettle.RemainingSeconds));
+                liveText.text = BrewingUtil.F("brew_ui_remaining", BrewingUtil.FormatGameMinutes(activeKettle.RemainingMinutes));
             if (liveFill != null)
                 liveFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(activeKettle.BoilProgress), 1f);
             if (liveIcon != null)

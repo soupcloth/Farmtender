@@ -243,15 +243,15 @@ public static partial class TestSceneSetupTool
 
         GetOrCreateRecipe("Recipe_Beer", "recipe_beer", "맥주", BrewCategory.Beer,
             "밀의 단맛과 홉의 쌉쌀함이 어우러진 기본 맥주.",
-            new[] { Req(wheat, 3), Req(hop, 2) }, 20f, 40f, beer, 3);
+            new[] { Req(wheat, 3), Req(hop, 2) }, 24f, beer, 3);
 
         GetOrCreateRecipe("Recipe_Wine", "recipe_wine", "와인", BrewCategory.Wine,
             "포도를 눌러 발효한 달콤한 와인.",
-            new[] { Req(grape, 5) }, 15f, 60f, wine, 3);
+            new[] { Req(grape, 5) }, 48f, wine, 3);
 
         GetOrCreateRecipe("Recipe_Whiskey", "recipe_whiskey", "위스키", BrewCategory.Whiskey,
             "보리와 밀을 오래 끓여 만든 독한 술.",
-            new[] { Req(barley, 4), Req(wheat, 2) }, 25f, 90f, whiskey, 2);
+            new[] { Req(barley, 4), Req(wheat, 2) }, 72f, whiskey, 2);
 
         AssetDatabase.SaveAssets();
     }
@@ -367,7 +367,7 @@ public static partial class TestSceneSetupTool
     }
 
     private static BrewRecipe GetOrCreateRecipe(string fileName, string id, string displayName, BrewCategory category, string description,
-        IngredientRequirement[] ingredients, float boilSeconds, float fermentSeconds, ItemData result, int resultAmount)
+        IngredientRequirement[] ingredients, float fermentHours, ItemData result, int resultAmount)
     {
         EnsureFolderExists(RecipesFolder);
         string path = $"{RecipesFolder}/{fileName}.asset";
@@ -381,8 +381,7 @@ public static partial class TestSceneSetupTool
         recipe.category = category;
         recipe.description = description;
         recipe.ingredients = new List<IngredientRequirement>(ingredients);
-        recipe.boilSeconds = boilSeconds;
-        recipe.fermentSeconds = fermentSeconds;
+        recipe.fermentHours = fermentHours; // 끓이는 시간은 모든 술이 게임 1시간으로 고정 (BrewRecipe.BoilHours)
         recipe.resultItem = result;
         recipe.resultAmount = resultAmount;
         AssetDatabase.CreateAsset(recipe, path);

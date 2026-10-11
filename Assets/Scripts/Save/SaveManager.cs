@@ -14,7 +14,7 @@ public class SaveManager : MonoBehaviour
     public static SaveManager Instance { get; private set; }
 
     /// <summary>저장 형식 버전 (GameData.version 참고).</summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     // [Fix #1] MainMenuController가 저장 파일 존재 여부를 확인할 때도 같은 경로를 쓰도록
     // static 프로퍼티로 노출 (기존에는 MainMenuController가 "GameData.json"이라는
@@ -175,6 +175,7 @@ public class SaveManager : MonoBehaviour
             data.day = TimeManager.Instance.Day;
             data.hour = TimeManager.Instance.Hour;
             data.minute = TimeManager.Instance.Minute;
+            data.elapsedGameMinutes = TimeManager.Instance.ElapsedGameMinutes;
         }
         else
         {
@@ -239,7 +240,7 @@ public class SaveManager : MonoBehaviour
             saved.state = kettle.SaveState.ToString();
             saved.recipeName = kettle.Recipe != null ? kettle.Recipe.name : "";
             saved.recipeId = kettle.Recipe != null ? kettle.Recipe.recipeId ?? "" : "";
-            saved.remainingSeconds = kettle.RemainingSeconds;
+            saved.finishMinute = kettle.FinishMinute;
             foreach (KeyValuePair<ItemData, int> pair in kettle.GetLoadedItems())
             {
                 saved.loaded.Add(new SavedIngredient { itemName = pair.Key.name, itemId = pair.Key.itemID, amount = pair.Value });
@@ -255,7 +256,7 @@ public class SaveManager : MonoBehaviour
             saved.state = tank.SaveState.ToString();
             saved.recipeName = recipe != null ? recipe.name : "";
             saved.recipeId = recipe != null ? recipe.recipeId ?? "" : "";
-            saved.remainingSeconds = tank.RemainingSeconds;
+            saved.finishMinute = tank.FinishMinute;
             data.tankData.Add(saved);
         }
 
@@ -406,6 +407,8 @@ public class SaveManager : MonoBehaviour
         if (TimeManager.Instance != null)
         {
             TimeManager.Instance.SetTime(data.year, data.month, data.day, data.hour, data.minute);
+            // 양조 타이머의 기준 시계도 저장 시점으로 되돌린다 (끝나는 시각과 같은 기준이어야 한다)
+            if (data.version >= 3) TimeManager.Instance.SetElapsedGameMinutes(data.elapsedGameMinutes);
         }
 
         // 3. 인벤토리: 전부 비운 뒤 저장된 내용으로 채운다
@@ -527,7 +530,7 @@ public class SaveManager : MonoBehaviour
             }
 
             BrewRecipe recipe = state == KettleState.Empty ? null : FindRecipe(saved.recipeId, saved.recipeName);
-            kettle.RestoreState(state, recipe, loaded, saved.remainingSeconds);
+            kettle.RestoreState(state, recipe, loaded, FinishMinuteOf(data, saved.finishMinute, saved.remainingSeconds));
         }
 
         foreach (FermentationTank tank in FindObjectsByType<FermentationTank>(FindObjectsInactive.Include))
@@ -540,8 +543,16 @@ public class SaveManager : MonoBehaviour
             }
 
             BrewRecipe recipe = state == TankState.Empty ? null : FindRecipe(saved.recipeId, saved.recipeName);
-            tank.RestoreState(state, recipe, saved.remainingSeconds);
+            tank.RestoreState(state, recipe, FinishMinuteOf(data, saved.finishMinute, saved.remainingSeconds));
         }
+    }
+
+    // 끝나는 시각을 구한다. 예전(version 2) 파일은 "남은 초"만 있으므로 지금 시각에 더해서 만든다
+    // (당시 현실 1초 = 게임 1분이었으므로 숫자를 그대로 분으로 쓴다).
+    private static double FinishMinuteOf(GameData data, double finishMinute, float legacyRemainingSeconds)
+    {
+        if (data.version >= 3) return finishMinute;
+        return BrewingUtil.NowMinutes + Mathf.Max(0f, legacyRemainingSeconds);
     }
 
     // ═══════════════════════════════════════════════════════════
