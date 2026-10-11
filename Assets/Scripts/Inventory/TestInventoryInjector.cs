@@ -11,12 +11,22 @@ public class TestInventoryInjector : MonoBehaviour
     public ItemData slot2Item;
     public int slot2Count = 10;
 
+    [Header("Extra test items (e.g. brewing ingredients)")]
+    public ItemData[] extraItems;
+    public int extraItemCount = 10;
+
     private void Start()
     {
         if (InventoryManager.Instance != null)
         {
             if (slot1Item != null) InventoryManager.Instance.AddItem(slot1Item, slot1Count);
             if (slot2Item != null) InventoryManager.Instance.AddItem(slot2Item, slot2Count);
+
+            if (extraItems != null)
+            {
+                foreach (ItemData extra in extraItems)
+                    if (extra != null) InventoryManager.Instance.AddItem(extra, extraItemCount);
+            }
         }
         
         // 주입 완료 후 스스로를 제거합니다.

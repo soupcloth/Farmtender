@@ -71,6 +71,7 @@ public class PlayerCarDriver : MonoBehaviour
     {
         if (Time.timeScale == 0f) return;
         if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) return;
+        if (BrewingUIManager.IsOpen) return;
 
         if (IsDriving)
         {

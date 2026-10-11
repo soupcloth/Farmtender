@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+
+// 양조 시스템(솥/발효통/레시피/재료)의 번역 데이터. LocalizationManager.cs와 충돌하지 않게 별도 파일로 분리했다.
+// {0}, {1}은 string.Format 자리표시자다 (BrewingUtil.F 로 채운다).
+public partial class LocalizationManager
+{
+    private void InitializeBrewingData()
+    {
+        // ── 아이템 ──
+        Add("crop_grape", "포도", "GRAPE");
+        Add("crop_barley", "보리", "BARLEY");
+        Add("bev_beer", "맥주", "BEER");
+        Add("bev_wine", "와인", "WINE");
+        Add("bev_whiskey", "위스키", "WHISKEY");
+
+        // ── 레시피 / 카테고리 ──
+        Add("brew_cat_beer", "맥주", "BEER");
+        Add("brew_cat_wine", "와인", "WINE");
+        Add("brew_cat_whiskey", "위스키", "WHISKEY");
+        Add("recipe_beer", "맥주", "BEER");
+        Add("recipe_wine", "와인", "WINE");
+        Add("recipe_whiskey", "위스키", "WHISKEY");
+        Add("recipe_beer_desc", "밀의 단맛과 홉의 쌉쌀함이 어우러진 기본 맥주.", "A BASIC BEER WITH SWEET WHEAT AND BITTER HOPS.");
+        Add("recipe_wine_desc", "포도를 눌러 발효한 달콤한 와인.", "A SWEET WINE FERMENTED FROM PRESSED GRAPES.");
+        Add("recipe_whiskey_desc", "보리와 밀을 오래 끓여 만든 독한 술.", "A STRONG SPIRIT MADE FROM BARLEY AND WHEAT.");
+
+        // ── 솥 / 발효통 이름 ──
+        Add("brew_kettle_left", "왼쪽 솥", "LEFT KETTLE");
+        Add("brew_kettle_center", "가운데 솥", "CENTER KETTLE");
+        Add("brew_kettle_right", "오른쪽 솥", "RIGHT KETTLE");
+        Add("brew_tank", "발효통 {0}", "TANK {0}");
+
+        // ── 상태 (오브젝트 위 글자 / 목록) ──
+        Add("brew_status_empty", "비어 있음", "EMPTY");
+        Add("brew_status_loading", "재료 투입 중", "ADDING INGREDIENTS");
+        Add("brew_status_boiling", "{0} 끓이는 중", "BOILING {0}");
+        Add("brew_status_done", "{0} 원액 완료", "{0} WORT READY");
+        Add("brew_status_wait", "이송 대기", "READY TO TRANSFER");
+        Add("brew_status_transferring", "이송 중...", "TRANSFERRING...");
+        Add("brew_tank_fermenting", "{0} 발효 중", "FERMENTING {0}");
+        Add("brew_tank_ready", "{0} 완성!", "{0} READY!");
+
+        // ── 상호작용 안내 ──
+        Add("brew_prompt_select", "[E] {0}: 레시피 선택", "[E] {0}: SELECT RECIPE");
+        Add("brew_prompt_load", "[E] {0}: 재료 투입", "[E] {0}: ADD INGREDIENTS");
+        Add("brew_prompt_boiling", "[E] {0}: 끓이는 중 ({1})", "[E] {0}: BOILING ({1})");
+        Add("brew_prompt_done", "[E] {0}: 발효통으로 보내기", "[E] {0}: SEND TO TANK");
+        Add("brew_prompt_collect", "[E] 수확하기 ({0} x{1})", "[E] COLLECT ({0} x{1})");
+        Add("brew_prompt_full", "{0}: 인벤토리가 가득 찼습니다", "{0}: INVENTORY FULL");
+
+        // ── UI ──
+        Add("brew_ui_select_recipe", "레시피를 선택하세요", "SELECT A RECIPE");
+        Add("brew_ui_no_recipes", "사용할 수 있는 레시피가 없습니다.", "NO RECIPES AVAILABLE.");
+        Add("brew_ui_recipe_time", "(끓임 {0}초 / 발효 {1}초)", "(BOIL {0}S / FERMENT {1}S)");
+        Add("brew_ui_add_ingredients", "{0} - 재료를 넣으세요", "{0} - ADD INGREDIENTS");
+        Add("brew_ui_owned", "보유 {0}", "OWNED {0}");
+        Add("brew_ui_all", "전부", "ALL");
+        Add("brew_ui_add_all", "모두 넣기", "ADD ALL");
+        Add("brew_ui_tap_hint", "재료를 누르면 하나씩 들어갑니다", "CLICK AN INGREDIENT TO ADD ONE");
+        Add("brew_ui_cancel", "이전으로", "BACK");
+        Add("brew_ui_cancel_full", "인벤토리가 가득 차서 재료를 돌려줄 수 없습니다.", "INVENTORY FULL. CANNOT RETURN INGREDIENTS.");
+        Add("brew_ui_remaining", "남은 시간 {0}", "TIME LEFT {0}");
+        Add("brew_ui_boil_hint", "끓이는 동안 다른 솥도 사용할 수 있습니다.", "YOU CAN USE OTHER KETTLES WHILE THIS ONE BOILS.");
+        Add("brew_ui_choose_tank", "원액을 보낼 발효통을 선택하세요 (빈 통)", "CHOOSE AN EMPTY TANK FOR THE WORT");
+        Add("brew_ui_transfer", "이송 시작", "TRANSFER");
+        Add("brew_ui_transferred", "{0} 원액을 {1}(으)로 보냈습니다. 발효가 시작됩니다.", "{0} WORT SENT TO {1}. FERMENTATION STARTED.");
+        Add("brew_ui_transfer_failed", "이송에 실패했습니다.", "TRANSFER FAILED.");
+        Add("brew_ui_close", "닫기 (ESC)", "CLOSE (ESC)");
+    }
+
+    private void Add(string key, string korean, string english)
+    {
+        localizationData[key] = new Dictionary<Language, string>
+        {
+            { Language.Korean, korean },
+            { Language.English, english }
+        };
+    }
+}

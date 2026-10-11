@@ -1,0 +1,191 @@
+using System;
+using TMPro;
+using UnityEngine;
+
+public enum TankState
+{
+    Empty,      // 비어 있음 (원액을 받을 수 있음)
+    Receiving,  // 호스로 원액을 받는 중 (이송 연출 동안 다른 솥이 고르지 못하게 예약)
+    Fermenting, // 발효 중
+    Ready       // 발효 완료 (플레이어가 수확)
+}
+
+/// <summary>
+/// 발효통. InjectWort()로 원액을 넣으면 발효가 시작되고,
+/// 끝나면 플레이어가 상호작용해서 결과물을 인벤토리로 받는다.
+/// 솥과 마찬가지로 각 통이 자기 타이머를 가지므로 여러 통이 동시에 발효할 수 있다.
+/// </summary>
+public class FermentationTank : MonoBehaviour, IInteractable
+{
+    [Tooltip("통 번호 (예: T01). 표시 이름은 현재 언어로 '발효통 T01' / 'TANK T01'이 된다")]
+    public string tankId = "01";
+
+    [SerializeField] private TextMeshPro statusLabel; // 통 앞에 항상 보이는 현재 상태
+
+    public TankState State { get; private set; } = TankState.Empty;
+    public WortData Wort { get; private set; }
+    public float RemainingSeconds { get; private set; }
+    public bool IsEmpty => State == TankState.Empty;
+
+    /// <summary>현재 언어의 표시 이름.</summary>
+    public string DisplayName => BrewingUtil.F("brew_tank", tankId);
+
+    public event Action<FermentationTank> StateChanged;
+
+    private string lastLabel;
+
+    public void SetStatusLabel(TextMeshPro label)
+    {
+        statusLabel = label;
+        RefreshLabel();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  원액 주입
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// 솥에서 넘어온 원액을 받아 발효를 시작한다. 비어 있지 않거나 데이터가 잘못되면 false.
+    /// </summary>
+    public bool InjectWort(WortData wort)
+    {
+        if ((State != TankState.Empty && State != TankState.Receiving) || wort == null || wort.recipe == null) return false;
+
+        Wort = wort;
+        RemainingSeconds = wort.recipe.fermentSeconds;
+        State = TankState.Fermenting;
+        NotifyChanged();
+        return true;
+    }
+
+    /// <summary>이송 연출이 시작될 때 이 통을 예약한다. 비어 있지 않으면 false.</summary>
+    public bool BeginReceive()
+    {
+        if (!IsEmpty) return false;
+
+        State = TankState.Receiving;
+        NotifyChanged();
+        return true;
+    }
+
+    private void Update()
+    {
+        if (State == TankState.Fermenting)
+        {
+            RemainingSeconds -= Time.deltaTime;
+            if (RemainingSeconds <= 0f)
+            {
+                RemainingSeconds = 0f;
+                State = TankState.Ready;
+                NotifyChanged();
+            }
+        }
+
+        RefreshLabel(); // 글자가 바뀔 때만 실제로 갱신하므로 언어 변경도 바로 반영된다
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  수확
+    // ═══════════════════════════════════════════════════════════
+
+    public bool CanCollect()
+    {
+        if (State != TankState.Ready || Wort == null || Wort.recipe == null) return false;
+        BrewRecipe r = Wort.recipe;
+        return InventoryManager.Instance != null && r.resultItem != null
+            && InventoryManager.Instance.CanAddItem(r.resultItem, r.resultAmount);
+    }
+
+    public bool TryCollect()
+    {
+        if (!CanCollect()) return false;
+
+        BrewRecipe r = Wort.recipe;
+        InventoryManager.Instance.AddItem(r.resultItem, r.resultAmount);
+
+        Wort = null;
+        RemainingSeconds = 0f;
+        State = TankState.Empty;
+        NotifyChanged();
+        return true;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  상태 표시
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>통 앞 글자에 쓰는 현재 상태. 비어 있으면 빈 문자열.</summary>
+    public string GetStatusText()
+    {
+        switch (State)
+        {
+            case TankState.Fermenting:
+                return BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName()) + "\n" + BrewingUtil.FormatSeconds(RemainingSeconds);
+            case TankState.Ready:
+                return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
+            case TankState.Receiving:
+                return BrewingUtil.T("brew_status_transferring");
+            default:
+                return string.Empty;
+        }
+    }
+
+    /// <summary>UI 목록에 쓰는 한 줄 상태 (비어 있는 통도 표시).</summary>
+    public string GetListStatus()
+    {
+        switch (State)
+        {
+            case TankState.Fermenting:
+                return Wort.recipe.GetDisplayName() + " " + BrewingUtil.FormatSeconds(RemainingSeconds);
+            case TankState.Ready:
+                return BrewingUtil.F("brew_tank_ready", Wort.recipe.GetDisplayName());
+            case TankState.Receiving:
+                return BrewingUtil.T("brew_status_transferring");
+            default:
+                return BrewingUtil.T("brew_status_empty");
+        }
+    }
+
+    private void RefreshLabel()
+    {
+        if (statusLabel == null) return;
+
+        string text = GetStatusText();
+        if (text == lastLabel) return;
+
+        lastLabel = text;
+        statusLabel.text = text;
+    }
+
+    private void NotifyChanged()
+    {
+        RefreshLabel();
+        StateChanged?.Invoke(this);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  IInteractable
+    // ═══════════════════════════════════════════════════════════
+
+    public string GetPromptText()
+    {
+        switch (State)
+        {
+            case TankState.Ready:
+                if (!CanCollect()) return BrewingUtil.F("brew_prompt_full", DisplayName);
+                return BrewingUtil.F("brew_prompt_collect", BrewingUtil.ItemName(Wort.recipe.resultItem), Wort.recipe.resultAmount);
+            case TankState.Fermenting:
+                return DisplayName + ": " + BrewingUtil.F("brew_tank_fermenting", Wort.recipe.GetDisplayName())
+                    + " (" + BrewingUtil.FormatSeconds(RemainingSeconds) + ")";
+            case TankState.Receiving:
+                return DisplayName + ": " + BrewingUtil.T("brew_status_transferring");
+            default:
+                return DisplayName + ": " + BrewingUtil.T("brew_status_empty");
+        }
+    }
+
+    public void Interact(GameObject player)
+    {
+        if (State == TankState.Ready) TryCollect();
+    }
+}

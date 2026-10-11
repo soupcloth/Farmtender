@@ -9,7 +9,7 @@ using UnityEngine.Tilemaps;
 /// 메뉴 'Tools > Farmtender > Setup Test Scene' 을 통해
 /// 테스트에 필요한 오브젝트, 레이어, ScriptableObject를 원클릭으로 자동 생성하는 에디터 툴입니다.
 /// </summary>
-public static class TestSceneSetupTool
+public static partial class TestSceneSetupTool
 {
     private const string InteractableLayerName = "Interactable";
     private const string WheatAssetPath = "Assets/Resources/Items/Item_Wheat.asset";
@@ -89,8 +89,11 @@ public static class TestSceneSetupTool
         GameObject globalObj = new GameObject("Global Light 2D");
         UnityEngine.Rendering.Universal.Light2D globalLight = globalObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         globalLight.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Global;
-        globalLight.intensity = 1f;
+        globalLight.intensity = OutdoorLightIntensity; // 메인맵은 원래대로 밝게 (낮/밤은 나중에 컨트롤러가 조절)
         globalLight.color = Color.white;
+
+        // 펍 실내와 지하 양조장 안에서만 전역 조명을 낮춘다 (TestSceneSetupTool.Lighting.cs)
+        SetupAreaLighting(globalObj, globalLight);
     }
 
     /// <summary>
@@ -660,6 +663,7 @@ public static class TestSceneSetupTool
         injector.slot1Count = 10;
         injector.slot2Item = hopItem;
         injector.slot2Count = 10;
+        injector.extraItems = BrewingExtraStock(); // 양조 테스트용 재료 (포도, 보리)
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -1906,10 +1910,8 @@ public static class TestSceneSetupTool
         floorSr.sortingOrder = -10;
 
         // 실내 벽 콜라이더 (상하좌우 이탈 방지)
-        CreateWall(pubInterior.transform, "Wall_Top", new Vector3(0f, 12.5f, 0f), new Vector2(32f, 1f));
-        CreateWall(pubInterior.transform, "Wall_Bottom", new Vector3(0f, -12.5f, 0f), new Vector2(32f, 1f));
-        CreateWall(pubInterior.transform, "Wall_Left", new Vector3(-16.5f, 0f, 0f), new Vector2(1f, 24f));
-        CreateWall(pubInterior.transform, "Wall_Right", new Vector3(16.5f, 0f, 0f), new Vector2(1f, 24f));
+        // 펍 실내 벽: 눈에 보이는 윗면/정면 + 충돌을 함께 만든다 (코드는 TestSceneSetupTool.PubWalls.cs)
+        BuildPubWalls(pubInterior.transform);
 
         // 실내 입구 문 오브젝트
         GameObject doorToFarm = new GameObject("Door_To_Farm");
@@ -1937,13 +1939,14 @@ public static class TestSceneSetupTool
         // 지하 양조장 연결 계단 (술집 실내 위치)
         GameObject stairsToBrewery = new GameObject("Stairs_To_Brewery");
         stairsToBrewery.transform.SetParent(pubInterior.transform);
-        stairsToBrewery.transform.localPosition = new Vector3(14f, 10.5f, 0f); // 우측 상단으로 이동
+        stairsToBrewery.transform.localPosition = new Vector3(PubStairsX, PubStairsY, 0f); // 우측 상단 (세로로 긴 계단)
         stairsToBrewery.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsSr = stairsToBrewery.AddComponent<SpriteRenderer>();
         stairsSr.sprite = GetOrCreateSquareSprite();
         stairsSr.color = Color.black;
-        stairsToBrewery.transform.localScale = new Vector3(2f, 2f, 1f);
+        stairsToBrewery.transform.localScale = new Vector3(PubStairsWidth, PubStairsHeight, 1f);
         stairsSr.sortingOrder = 1;
+        AddStairSteps(stairsToBrewery.transform);
         BoxCollider2D stairsDownCol = stairsToBrewery.AddComponent<BoxCollider2D>();
         stairsDownCol.isTrigger = true;
         stairsDownCol.size = new Vector2(1f, 1f);
@@ -1951,7 +1954,10 @@ public static class TestSceneSetupTool
 
         GameObject spawnPubStairs = new GameObject("Spawn_PubInterior_Stairs");
         spawnPubStairs.transform.SetParent(pubInterior.transform);
-        spawnPubStairs.transform.localPosition = new Vector3(14f, 8.5f, 0f); // 계단 바로 앞(겹치지 않게 여유 거리)
+        spawnPubStairs.transform.localPosition = new Vector3(PubStairsX, PubStairsSpawnY, 0f); // 계단 아래쪽 끝 바로 앞(겹치지 않게 여유 거리)
+
+        // 펍 바 (오른쪽 위 계단을 가리지 않는 ㄴ자 카운터와 의자). 코드는 TestSceneSetupTool.PubBar.cs
+        BuildPubBar(pubInterior.transform);
 
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
@@ -1978,7 +1984,7 @@ public static class TestSceneSetupTool
         // 양조장 -> 술집으로 올라가는 계단
         GameObject stairsToPub = new GameObject("Stairs_To_Pub");
         stairsToPub.transform.SetParent(breweryBasement.transform);
-        stairsToPub.transform.localPosition = new Vector3(10f, 6.5f, 0f); // 우측 상단 (여유 있게 배치)
+        stairsToPub.transform.localPosition = new Vector3(11f, 6.75f, 0f); // 우측 상단 모서리: 양조통 한 칸(x 10~12)을 대신 차지
         stairsToPub.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsUpSr = stairsToPub.AddComponent<SpriteRenderer>();
         stairsUpSr.sprite = GetOrCreateSquareSprite();
@@ -1992,7 +1998,10 @@ public static class TestSceneSetupTool
 
         GameObject spawnBrewery = new GameObject("Spawn_Brewery");
         spawnBrewery.transform.SetParent(breweryBasement.transform);
-        spawnBrewery.transform.localPosition = new Vector3(10f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
+        spawnBrewery.transform.localPosition = new Vector3(11f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
+
+        // 발효통(벽을 따라), 끓임 솥 3개, 양조 UI를 만든다. 코드는 TestSceneSetupTool.Brewery.cs
+        BuildBrewery(breweryBasement.transform, new Vector2(11f, 6.75f), new Vector2(2f, 2f));
 
         // 진짜 2D 조명 연출 (상단 3개, 중앙 3개, 하단 3개 - 총 9개)
         float[] lightXPositions = { -8f, 0f, 8f };

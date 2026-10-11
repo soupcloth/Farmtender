@@ -1,0 +1,726 @@
+using System.Collections.Generic;
+using System.Text;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+/// <summary>
+/// 양조 UI 매니저. 솥과 상호작용하면 솥의 상태에 맞는 화면을 팝업한다:
+/// 빈 솥 → 레시피 카드 선택, 재료 투입 중 → 재료 슬롯, 끓이는 중 → 진행 상태, 원액 완료 → 보낼 발효통 선택(이송).
+/// UI는 코드로 만들기 때문에 프리팹이나 씬 배선이 필요 없다. 모든 글자는 LocalizationManager에서 가져오며,
+/// 솥/발효통 상태나 언어가 바뀌면 자동으로 다시 그린다.
+/// </summary>
+public class BrewingUIManager : MonoBehaviour
+{
+    public static BrewingUIManager Instance { get; private set; }
+
+    /// <summary>양조 UI가 열려 있는 동안 플레이어 이동/상호작용을 막는 데 쓴다.</summary>
+    public static bool IsOpen { get; private set; }
+
+    [SerializeField] private TMP_FontAsset font;
+
+    private BoilKettle activeKettle;
+
+    // 이송(원액 완료) 화면의 선택 상태
+    private FermentationTank selectedTank;
+    private string feedback = string.Empty;
+
+    // UI 오브젝트
+    private GameObject canvasObj;
+    private RectTransform panelRect;
+    private TextMeshProUGUI titleText;
+    private RectTransform content;
+    private TextMeshProUGUI feedbackText;
+    private TextMeshProUGUI closeHint;
+
+    // 매 프레임 갱신하는 요소
+    private TextMeshProUGUI liveText;
+    private Image liveFill;
+    private RectTransform liveIcon;
+    private readonly List<KeyValuePair<FermentationTank, TextMeshProUGUI>> liveTankTexts = new List<KeyValuePair<FermentationTank, TextMeshProUGUI>>();
+
+    private string lastSignature;
+    private float nextCheckTime;
+    private float openTime;
+
+    // ── 색상 팔레트 (나무 + 구리 톤) ──
+    private static readonly Color Outline = new Color(0.10f, 0.06f, 0.04f, 1f);
+    private static readonly Color WoodFrame = new Color(0.50f, 0.33f, 0.18f, 1f);
+    private static readonly Color PanelFill = new Color(0.21f, 0.15f, 0.11f, 0.98f);
+    private static readonly Color CardFill = new Color(0.30f, 0.22f, 0.15f, 1f);
+    private static readonly Color SlotFill = new Color(0.14f, 0.10f, 0.08f, 1f);
+    private static readonly Color Gold = new Color(1f, 0.80f, 0.36f, 1f);
+    private static readonly Color Cream = new Color(0.97f, 0.92f, 0.80f, 1f);
+    private static readonly Color Muted = new Color(0.72f, 0.64f, 0.52f, 1f);
+    private static readonly Color Good = new Color(0.45f, 0.80f, 0.40f, 1f);
+    private static readonly Color Bad = new Color(0.92f, 0.38f, 0.32f, 1f);
+    private static readonly Color Amber = new Color(0.95f, 0.60f, 0.18f, 1f);
+    private static readonly Color Blue = new Color(0.40f, 0.70f, 0.95f, 1f);
+    private static readonly Color ButtonGreen = new Color(0.30f, 0.52f, 0.26f, 1f);
+    private static readonly Color ButtonBrown = new Color(0.42f, 0.29f, 0.18f, 1f);
+    private static readonly Color ButtonRed = new Color(0.62f, 0.22f, 0.18f, 1f);
+
+    public void SetFont(TMP_FontAsset newFont)
+    {
+        font = newFont;
+    }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+            IsOpen = false;
+        }
+        if (canvasObj != null) Destroy(canvasObj);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  열기 / 닫기
+    // ═══════════════════════════════════════════════════════════
+
+    public void OpenKettle(BoilKettle kettle)
+    {
+        if (kettle == null) return;
+
+        activeKettle = kettle;
+        selectedTank = null;
+        feedback = string.Empty;
+
+        EnsureBuilt();
+        canvasObj.SetActive(true);
+        IsOpen = true;
+        openTime = Time.unscaledTime;
+        panelRect.localScale = Vector3.one * 0.9f;
+        lastSignature = null;
+        Rebuild();
+    }
+
+    public void Close()
+    {
+        activeKettle = null;
+        IsOpen = false;
+        if (canvasObj != null) canvasObj.SetActive(false);
+    }
+
+    private void Update()
+    {
+        if (!IsOpen) return;
+
+        // 일시정지 메뉴가 없는 환경에서만 여기서 ESC를 처리한다 (평소에는 PauseManager가 먼저 닫아 준다)
+        if (Input.GetKeyDown(KeyCode.Escape) && PauseManager.Instance == null)
+        {
+            Close();
+            return;
+        }
+
+        // 열릴 때 살짝 커지며 나타나는 연출
+        float pop = Mathf.Clamp01((Time.unscaledTime - openTime) / 0.12f);
+        panelRect.localScale = Vector3.one * Mathf.Lerp(0.9f, 1f, 1f - (1f - pop) * (1f - pop));
+
+        UpdateLive();
+
+        // 상태(또는 언어)가 바뀌었을 때만 화면을 다시 그린다
+        if (Time.unscaledTime >= nextCheckTime)
+        {
+            nextCheckTime = Time.unscaledTime + 0.2f;
+            if (BuildSignature() != lastSignature) Rebuild();
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  화면 구성
+    // ═══════════════════════════════════════════════════════════
+
+    private void Rebuild()
+    {
+        if (!IsOpen || activeKettle == null) return;
+
+        for (int i = content.childCount - 1; i >= 0; i--)
+        {
+            Transform child = content.GetChild(i);
+            child.SetParent(null);
+            Destroy(child.gameObject);
+        }
+        liveText = null;
+        liveFill = null;
+        liveIcon = null;
+        liveTankTexts.Clear();
+
+        BoilKettle kettle = activeKettle;
+        titleText.text = kettle.DisplayName;
+        closeHint.text = BrewingUtil.T("brew_ui_close");
+
+        switch (kettle.State)
+        {
+            case KettleState.Empty:
+                BuildRecipeScreen(kettle);
+                break;
+            case KettleState.Loading:
+                BuildIngredientScreen(kettle);
+                break;
+            case KettleState.Boiling:
+                BuildBoilingScreen(kettle);
+                break;
+            case KettleState.Transferring:
+                Close(); // 이송 연출 중에는 UI를 띄우지 않는다
+                return;
+            default:
+                BuildTransferScreen(kettle);
+                break;
+        }
+
+        feedbackText.text = feedback;
+        lastSignature = BuildSignature();
+    }
+
+    // ── 1) 레시피 선택: 카드 그리드 ─────────────────────────────
+
+    private void BuildRecipeScreen(BoilKettle kettle)
+    {
+        Header(BrewingUtil.T("brew_ui_select_recipe"));
+
+        BrewRecipe[] recipes = BrewRecipe.LoadAll();
+        if (recipes.Length == 0)
+        {
+            Place(Text("Empty", content, BrewingUtil.T("brew_ui_no_recipes"), 24, Cream, TextAlignmentOptions.Center).rectTransform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 60f));
+            return;
+        }
+
+        GameObject gridObj = new GameObject("RecipeGrid", typeof(RectTransform));
+        RectTransform gridRect = gridObj.GetComponent<RectTransform>();
+        gridRect.SetParent(content, false);
+        gridRect.anchorMin = new Vector2(0f, 0f);
+        gridRect.anchorMax = new Vector2(1f, 1f);
+        gridRect.offsetMin = new Vector2(0f, 0f);
+        gridRect.offsetMax = new Vector2(0f, -56f);
+
+        GridLayoutGroup grid = gridObj.AddComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(270f, 196f);
+        grid.spacing = new Vector2(16f, 16f);
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = 3;
+        grid.childAlignment = TextAnchor.UpperCenter;
+
+        foreach (BrewCategory category in System.Enum.GetValues(typeof(BrewCategory)))
+        {
+            foreach (BrewRecipe recipe in recipes)
+            {
+                if (recipe.category == category) BuildRecipeCard(gridRect, kettle, recipe);
+            }
+        }
+    }
+
+    private void BuildRecipeCard(Transform parent, BoilKettle kettle, BrewRecipe recipe)
+    {
+        Color accent = CategoryColor(recipe.category);
+        Image card = Frame("RecipeCard", parent, accent, CardFill, 3f);
+        BrewRecipe captured = recipe;
+        MakeButton(card, CardFill, true, () =>
+        {
+            kettle.SelectRecipe(captured);
+            Rebuild();
+        });
+        Transform c = card.transform;
+
+        // 결과물 아이콘
+        Image slot = Frame("IconSlot", c, Outline, SlotFill, 2f);
+        Place(Outer(slot), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(72f, 72f));
+        Icon(slot.transform, recipe.resultItem, 8f);
+
+        // 이름 + 카테고리 + 결과 수량
+        Place(Text("Name", c, recipe.GetDisplayName(), 28, Cream, TextAlignmentOptions.Left).rectTransform,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, -12f), new Vector2(160f, 36f));
+        Place(Text("Category", c, BrewRecipe.GetCategoryLabel(recipe.category) + "  x" + recipe.resultAmount, 18, accent, TextAlignmentOptions.Left).rectTransform,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, -50f), new Vector2(160f, 26f));
+
+        // 재료 칩 (보유량이 모자라면 빨간색)
+        GameObject rowObj = new GameObject("Ingredients", typeof(RectTransform));
+        RectTransform row = rowObj.GetComponent<RectTransform>();
+        row.SetParent(c, false);
+        Place(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -98f), new Vector2(246f, 40f));
+        HorizontalLayoutGroup h = rowObj.AddComponent<HorizontalLayoutGroup>();
+        h.spacing = 6f;
+        h.childAlignment = TextAnchor.MiddleLeft;
+        h.childControlWidth = false;
+        h.childControlHeight = false;
+        h.childForceExpandWidth = false;
+        h.childForceExpandHeight = false;
+
+        foreach (IngredientRequirement req in recipe.ingredients)
+        {
+            if (req.item == null) continue;
+            int owned = InventoryManager.Instance != null ? InventoryManager.Instance.GetItemCount(req.item) : 0;
+
+            Image chip = Frame("Chip", row, Outline, SlotFill, 2f);
+            Outer(chip).sizeDelta = new Vector2(78f, 38f);
+            RectTransform iconRect = Icon(chip.transform, req.item, 0f);
+            if (iconRect != null) Place(iconRect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(28f, 28f));
+            Place(Text("Count", chip.transform, "x" + req.amount, 20, owned >= req.amount ? Cream : Bad, TextAlignmentOptions.Left).rectTransform,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(40f, 30f));
+        }
+
+        // 시간
+        Place(Text("Time", c, BrewingUtil.F("brew_ui_recipe_time", Mathf.CeilToInt(recipe.boilSeconds), Mathf.CeilToInt(recipe.fermentSeconds)),
+                17, Muted, TextAlignmentOptions.Left).rectTransform,
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 10f), new Vector2(246f, 26f));
+    }
+
+    // ── 2) 재료 투입: 재료 슬롯을 눌러 하나씩, 또는 한 번에 ─────
+
+    private void BuildIngredientScreen(BoilKettle kettle)
+    {
+        BrewRecipe recipe = kettle.Recipe;
+        RecipeBanner(recipe, BrewingUtil.F("brew_ui_add_ingredients", recipe.GetDisplayName()), recipe.GetDescription());
+
+        GameObject rowObj = new GameObject("Slots", typeof(RectTransform));
+        RectTransform row = rowObj.GetComponent<RectTransform>();
+        row.SetParent(content, false);
+        Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(820f, 190f));
+        HorizontalLayoutGroup h = rowObj.AddComponent<HorizontalLayoutGroup>();
+        h.spacing = 22f;
+        h.childAlignment = TextAnchor.MiddleCenter;
+        h.childControlWidth = false;
+        h.childControlHeight = false;
+        h.childForceExpandWidth = false;
+        h.childForceExpandHeight = false;
+
+        bool anyAddable = false;
+        foreach (IngredientRequirement req in recipe.ingredients)
+        {
+            if (req.item == null) continue;
+
+            ItemData item = req.item;
+            int loadedAmount = kettle.GetLoadedAmount(item);
+            int owned = InventoryManager.Instance != null ? InventoryManager.Instance.GetItemCount(item) : 0;
+            bool complete = loadedAmount >= req.amount;
+            bool canAdd = !complete && owned > 0;
+            anyAddable |= canAdd;
+
+            Color border = complete ? Good : (owned > 0 ? WoodFrame : Bad);
+            Image slot = Frame("IngredientSlot", row, border, CardFill, 3f);
+            Outer(slot).sizeDelta = new Vector2(150f, 190f);
+            MakeButton(slot, CardFill, canAdd, () => { kettle.TryLoadIngredient(item, 1); Rebuild(); });
+            Transform s = slot.transform;
+
+            Image iconSlot = Frame("IconSlot", s, Outline, SlotFill, 2f);
+            Place(Outer(iconSlot), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(76f, 76f));
+            Icon(iconSlot.transform, item, 8f);
+
+            Place(Text("Name", s, BrewingUtil.ItemName(item), 22, Cream, TextAlignmentOptions.Center).rectTransform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(140f, 28f));
+            Place(Text("Count", s, loadedAmount + " / " + req.amount, 28, complete ? Good : Gold, TextAlignmentOptions.Center).rectTransform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -118f), new Vector2(140f, 34f));
+            Place(Text("Owned", s, BrewingUtil.F("brew_ui_owned", owned), 17, owned > 0 ? Muted : Bad, TextAlignmentOptions.Center).rectTransform,
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(140f, 24f));
+        }
+
+        Place(Text("Hint", content, BrewingUtil.T("brew_ui_tap_hint"), 18, Muted, TextAlignmentOptions.Center).rectTransform,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 66f), new Vector2(800f, 26f));
+
+        RectTransform addAll = TextButton(content, BrewingUtil.T("brew_ui_add_all"), 24, ButtonGreen, anyAddable, () =>
+        {
+            foreach (IngredientRequirement req in recipe.ingredients)
+            {
+                if (req.item != null) kettle.TryLoadIngredient(req.item, req.amount);
+            }
+            Rebuild();
+        });
+        Place(addAll, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(-10f, 6f), new Vector2(260f, 52f));
+
+        RectTransform cancel = TextButton(content, BrewingUtil.T("brew_ui_cancel"), 20, ButtonRed, true, () =>
+        {
+            if (!kettle.CancelLoading()) feedback = BrewingUtil.T("brew_ui_cancel_full");
+            Rebuild();
+        });
+        Place(cancel, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(10f, 6f), new Vector2(340f, 52f));
+    }
+
+    // ── 3) 끓이는 중: 레시피 대신 현재 상태 ─────────────────────
+
+    private void BuildBoilingScreen(BoilKettle kettle)
+    {
+        Header(BrewingUtil.F("brew_status_boiling", kettle.Recipe.GetDisplayName()));
+
+        Image iconSlot = Frame("IconSlot", content, Amber, SlotFill, 3f);
+        liveIcon = Outer(iconSlot);
+        Place(liveIcon, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(120f, 120f));
+        Icon(iconSlot.transform, kettle.Recipe.resultItem, 14f);
+
+        liveText = Text("Timer", content, string.Empty, 44, Gold, TextAlignmentOptions.Center);
+        Place(liveText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(700f, 56f));
+
+        Image bar = Frame("ProgressBar", content, Outline, SlotFill, 3f);
+        Place(Outer(bar), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -100f), new Vector2(600f, 36f));
+        liveFill = Img("Fill", bar.transform, Amber);
+        liveFill.rectTransform.anchorMin = Vector2.zero;
+        liveFill.rectTransform.anchorMax = new Vector2(0f, 1f);
+        liveFill.rectTransform.offsetMin = Vector2.zero;
+        liveFill.rectTransform.offsetMax = Vector2.zero;
+
+        Place(Text("Hint", content, BrewingUtil.T("brew_ui_boil_hint"), 18, Muted, TextAlignmentOptions.Center).rectTransform,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(800f, 26f));
+
+        UpdateLive();
+    }
+
+    // ── 4) 원액 완료: 보낼 발효통 선택 (방 배치와 같은 위/아래 두 줄) ──
+
+    private void BuildTransferScreen(BoilKettle kettle)
+    {
+        TransferMachine machine = TransferMachine.Instance;
+        RecipeBanner(kettle.Recipe, BrewingUtil.F("brew_status_done", kettle.Recipe.GetDisplayName()), BrewingUtil.T("brew_ui_choose_tank"));
+        if (machine == null) return;
+
+        if (selectedTank != null && !selectedTank.IsEmpty) selectedTank = null;
+
+        // 통 번호의 첫 글자(T = 위쪽 벽, B = 아래쪽 벽)로 줄을 나눈다
+        List<List<FermentationTank>> rows = new List<List<FermentationTank>>();
+        string currentPrefix = null;
+        foreach (FermentationTank tank in machine.Tanks)
+        {
+            string prefix = string.IsNullOrEmpty(tank.tankId) ? string.Empty : tank.tankId.Substring(0, 1);
+            if (prefix != currentPrefix)
+            {
+                rows.Add(new List<FermentationTank>());
+                currentPrefix = prefix;
+            }
+            rows[rows.Count - 1].Add(tank);
+        }
+
+        float y = 60f;
+        foreach (List<FermentationTank> rowTanks in rows)
+        {
+            GameObject rowObj = new GameObject("TankRow", typeof(RectTransform));
+            RectTransform row = rowObj.GetComponent<RectTransform>();
+            row.SetParent(content, false);
+            Place(row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(830f, 84f));
+            HorizontalLayoutGroup h = rowObj.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = 5f;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = false;
+            h.childControlHeight = false;
+            h.childForceExpandWidth = false;
+            h.childForceExpandHeight = false;
+
+            foreach (FermentationTank tank in rowTanks) BuildTankTile(row, tank);
+            y -= 94f;
+        }
+
+        RectTransform transfer = TextButton(content, BrewingUtil.T("brew_ui_transfer"), 26, ButtonGreen, machine.CanTransfer(kettle, selectedTank), () =>
+        {
+            // 성공하면 UI를 닫고 호스 연출(TransferMachine)을 보여준다
+            if (machine.TryTransfer(kettle, selectedTank))
+            {
+                Close();
+                return;
+            }
+
+            feedback = BrewingUtil.T("brew_ui_transfer_failed");
+            selectedTank = null;
+            Rebuild();
+        });
+        Place(transfer, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(320f, 56f));
+    }
+
+    private void BuildTankTile(Transform parent, FermentationTank tank)
+    {
+        bool selected = tank == selectedTank;
+        Color stateColor = tank.State == TankState.Empty ? Good : (tank.State == TankState.Ready ? Blue : Amber);
+        Color fill = tank.IsEmpty ? CardFill : SlotFill;
+
+        Image tile = Frame("TankTile", parent, selected ? Gold : stateColor, fill, selected ? 4f : 2f);
+        Outer(tile).sizeDelta = new Vector2(64f, 84f);
+        FermentationTank t = tank;
+        MakeButton(tile, fill, tank.IsEmpty, () =>
+        {
+            selectedTank = t;
+            feedback = string.Empty;
+            Rebuild();
+        });
+
+        Place(Text("Id", tile.transform, tank.tankId, 18, Cream, TextAlignmentOptions.Center).rectTransform,
+            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(60f, 24f));
+
+        // 통 모양(색 = 상태)
+        Image barrel = Img("Barrel", tile.transform, selected ? Gold : stateColor);
+        Place(barrel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -2f), new Vector2(26f, 22f));
+
+        TextMeshProUGUI status = Text("Status", tile.transform, TankTileStatus(tank), 14, Muted, TextAlignmentOptions.Center);
+        Place(status.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 3f), new Vector2(60f, 20f));
+        liveTankTexts.Add(new KeyValuePair<FermentationTank, TextMeshProUGUI>(tank, status));
+    }
+
+    private static string TankTileStatus(FermentationTank tank)
+    {
+        switch (tank.State)
+        {
+            case TankState.Fermenting: return BrewingUtil.FormatSeconds(tank.RemainingSeconds);
+            case TankState.Ready: return "!";
+            default: return string.Empty;
+        }
+    }
+
+    // ── 공통 조각 ───────────────────────────────────────────────
+
+    private void Header(string text)
+    {
+        Place(Text("Header", content, text, 28, Gold, TextAlignmentOptions.Center).rectTransform,
+            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(820f, 44f));
+    }
+
+    // 화면 위쪽의 "아이콘 + 제목 + 설명" 묶음
+    private void RecipeBanner(BrewRecipe recipe, string title, string subtitle)
+    {
+        Image slot = Frame("IconSlot", content, CategoryColor(recipe.category), SlotFill, 3f);
+        Place(Outer(slot), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, 0f), new Vector2(84f, 84f));
+        Icon(slot.transform, recipe.resultItem, 10f);
+
+        Place(Text("Title", content, title, 28, Gold, TextAlignmentOptions.Left).rectTransform,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(108f, -4f), new Vector2(720f, 40f));
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            Place(Text("Subtitle", content, subtitle, 20, Cream, TextAlignmentOptions.Left).rectTransform,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(108f, -46f), new Vector2(720f, 34f));
+        }
+    }
+
+    private static Color CategoryColor(BrewCategory category)
+    {
+        switch (category)
+        {
+            case BrewCategory.Beer: return new Color(0.95f, 0.72f, 0.25f, 1f);
+            case BrewCategory.Wine: return new Color(0.78f, 0.30f, 0.45f, 1f);
+            default: return new Color(0.80f, 0.50f, 0.25f, 1f);
+        }
+    }
+
+    private void UpdateLive()
+    {
+        if (activeKettle == null) return;
+
+        if (activeKettle.State == KettleState.Boiling)
+        {
+            if (liveText != null)
+                liveText.text = BrewingUtil.F("brew_ui_remaining", BrewingUtil.FormatSeconds(activeKettle.RemainingSeconds));
+            if (liveFill != null)
+                liveFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(activeKettle.BoilProgress), 1f);
+            if (liveIcon != null)
+                liveIcon.localScale = Vector3.one * (1f + 0.05f * Mathf.Sin(Time.unscaledTime * 5f)); // 보글보글
+        }
+
+        foreach (KeyValuePair<FermentationTank, TextMeshProUGUI> pair in liveTankTexts)
+        {
+            if (pair.Key != null && pair.Value != null) pair.Value.text = TankTileStatus(pair.Key);
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  갱신 감지
+    // ═══════════════════════════════════════════════════════════
+
+    // 화면을 다시 그려야 하는지 판단하는 "상태 지문". 남은 시간처럼 매 프레임 바뀌는 값은 넣지 않는다.
+    private string BuildSignature()
+    {
+        StringBuilder sb = new StringBuilder();
+        if (LocalizationManager.Instance != null) sb.Append(LocalizationManager.Instance.currentLanguage);
+        if (activeKettle == null) return sb.ToString();
+
+        sb.Append('|').Append(activeKettle.State);
+        if (activeKettle.Recipe != null)
+        {
+            sb.Append('|').Append(activeKettle.Recipe.name);
+            foreach (IngredientRequirement req in activeKettle.Recipe.ingredients)
+            {
+                if (req.item == null) continue;
+                int owned = InventoryManager.Instance != null ? InventoryManager.Instance.GetItemCount(req.item) : 0;
+                sb.Append('|').Append(activeKettle.GetLoadedAmount(req.item)).Append('/').Append(owned);
+            }
+        }
+
+        if (activeKettle.State == KettleState.Done && TransferMachine.Instance != null)
+        {
+            foreach (FermentationTank t in TransferMachine.Instance.Tanks)
+                sb.Append('|').Append(t.State).Append(t == selectedTank ? "*" : string.Empty);
+        }
+
+        sb.Append('|').Append(feedback);
+        return sb.ToString();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  UI 생성 도우미
+    // ═══════════════════════════════════════════════════════════
+
+    private void EnsureBuilt()
+    {
+        if (canvasObj != null) return;
+
+        canvasObj = new GameObject("BrewingUI_Canvas");
+        Canvas canvas = canvasObj.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 110; // HUD(100)보다 위
+
+        CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasObj.AddComponent<GraphicRaycaster>();
+
+        // 화면 전체를 덮는 어두운 배경 (뒤쪽 클릭 차단)
+        Image dim = Img("Dim", canvasObj.transform, new Color(0f, 0f, 0f, 0.6f));
+        dim.raycastTarget = true;
+        Stretch(dim.rectTransform, 0f);
+
+        // 패널: 어두운 외곽선 → 나무 테두리 → 안쪽 바탕
+        Image outline = Img("Panel", canvasObj.transform, Outline);
+        panelRect = outline.rectTransform;
+        Place(panelRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 640f));
+        Image wood = Img("Wood", outline.transform, WoodFrame);
+        Stretch(wood.rectTransform, 4f);
+        Image body = Img("Body", wood.transform, PanelFill);
+        Stretch(body.rectTransform, 10f);
+
+        // 제목 리본 (패널 위쪽에 걸쳐 있음)
+        Image ribbon = Frame("TitleRibbon", outline.transform, Outline, WoodFrame, 4f);
+        Place(Outer(ribbon), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(420f, 64f));
+        Image ribbonInner = Img("Inner", ribbon.transform, new Color(0.36f, 0.23f, 0.12f, 1f));
+        Stretch(ribbonInner.rectTransform, 5f);
+        titleText = Text("Title", ribbon.transform, string.Empty, 32, Gold, TextAlignmentOptions.Center);
+        Stretch(titleText.rectTransform, 0f);
+
+        // 닫기 버튼 (오른쪽 위 모서리)
+        RectTransform close = TextButton(outline.transform, "X", 28, ButtonRed, true, Close);
+        Place(close, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-10f, -10f), new Vector2(52f, 52f));
+
+        // 내용 영역
+        GameObject contentObj = new GameObject("Content", typeof(RectTransform));
+        content = contentObj.GetComponent<RectTransform>();
+        content.SetParent(body.transform, false);
+        content.anchorMin = Vector2.zero;
+        content.anchorMax = Vector2.one;
+        content.offsetMin = new Vector2(24f, 56f);
+        content.offsetMax = new Vector2(-24f, -44f);
+
+        // 하단: 알림 글자 + ESC 안내
+        feedbackText = Text("Feedback", body.transform, string.Empty, 20, Gold, TextAlignmentOptions.Center);
+        Place(feedbackText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(640f, 32f));
+        closeHint = Text("CloseHint", body.transform, string.Empty, 16, Muted, TextAlignmentOptions.Right);
+        Place(closeHint.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-16f, 10f), new Vector2(200f, 24f));
+    }
+
+    private static RectTransform Place(RectTransform rect, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = anchor;
+        rect.anchorMax = anchor;
+        rect.pivot = pivot;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+        return rect;
+    }
+
+    private static void Stretch(RectTransform rect, float inset)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(inset, inset);
+        rect.offsetMax = new Vector2(-inset, -inset);
+    }
+
+    /// <summary>장식용 사각형. 기본은 클릭을 받지 않는다(버튼만 받게).</summary>
+    private static Image Img(string name, Transform parent, Color color)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform));
+        obj.transform.SetParent(parent, false);
+        Image image = obj.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    /// <summary>테두리가 있는 상자. 반환값은 안쪽 채움 Image이고, 바깥(테두리) RectTransform은 Outer()로 얻는다.</summary>
+    private static Image Frame(string name, Transform parent, Color border, Color fill, float thickness)
+    {
+        Image outer = Img(name, parent, border);
+        Image inner = Img("Fill", outer.transform, fill);
+        Stretch(inner.rectTransform, thickness);
+        return inner;
+    }
+
+    private static RectTransform Outer(Image frameFill)
+    {
+        return (RectTransform)frameFill.transform.parent;
+    }
+
+    private TextMeshProUGUI Text(string name, Transform parent, string text, float size, Color color, TextAlignmentOptions align)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform));
+        obj.transform.SetParent(parent, false);
+        TextMeshProUGUI tmp = obj.AddComponent<TextMeshProUGUI>();
+        if (font != null) tmp.font = font;
+        tmp.text = text;
+        tmp.fontSize = size;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.raycastTarget = false;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.overflowMode = TextOverflowModes.Overflow;
+        return tmp;
+    }
+
+    /// <summary>아이템 아이콘을 부모 안에 꽉 채워(inset만큼 여백) 넣는다. 아이콘이 없으면 null.</summary>
+    private static RectTransform Icon(Transform parent, ItemData item, float inset)
+    {
+        if (item == null || item.icon == null) return null;
+
+        Image icon = Img("Icon", parent, Color.white);
+        icon.sprite = item.icon;
+        icon.preserveAspect = true;
+        Stretch(icon.rectTransform, inset);
+        return icon.rectTransform;
+    }
+
+    /// <summary>프레임의 채움 Image를 버튼으로 만든다 (호버/누름/비활성 색 포함).</summary>
+    private static Button MakeButton(Image fill, Color normal, bool interactable, UnityAction onClick)
+    {
+        fill.color = Color.white;
+        fill.raycastTarget = true;
+
+        Button button = fill.gameObject.AddComponent<Button>();
+        button.targetGraphic = fill;
+
+        ColorBlock colors = button.colors;
+        colors.normalColor = normal;
+        colors.highlightedColor = Color.Lerp(normal, Color.white, 0.22f);
+        colors.pressedColor = Color.Lerp(normal, Color.black, 0.25f);
+        colors.selectedColor = normal;
+        colors.disabledColor = Color.Lerp(normal, Color.black, 0.45f);
+        colors.fadeDuration = 0.06f;
+        button.colors = colors;
+        button.interactable = interactable;
+        if (onClick != null) button.onClick.AddListener(onClick);
+        return button;
+    }
+
+    /// <summary>글자가 있는 버튼. 반환값은 위치를 잡을 바깥 RectTransform.</summary>
+    private RectTransform TextButton(Transform parent, string label, float fontSize, Color color, bool interactable, UnityAction onClick)
+    {
+        Image fill = Frame("Button", parent, Outline, color, 3f);
+        MakeButton(fill, color, interactable, onClick);
+        TextMeshProUGUI text = Text("Label", fill.transform, label, fontSize, interactable ? Cream : Muted, TextAlignmentOptions.Center);
+        Stretch(text.rectTransform, 0f);
+        return Outer(fill);
+    }
+}

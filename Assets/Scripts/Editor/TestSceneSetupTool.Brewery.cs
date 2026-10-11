@@ -1,0 +1,386 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+// 지하 양조장(Brewery_Basement) 전용 생성 코드. 양조장 작업이 TestSceneSetupTool.cs와 겹쳐
+// 충돌하지 않도록 partial 클래스의 별도 파일로 분리했다.
+public static partial class TestSceneSetupTool
+{
+    // 바닥은 24x16 (x -12~12, y -8~8). 위/아래 벽 안쪽 끝이 y = ±8.
+    private const float BreweryHalfWidth = 12f;
+    private const float BreweryHalfHeight = 8f;
+
+    private const float TankWidth = 2f;    // 가로 한 칸. 24 / 2 = 12칸이 정확히 벽에서 벽까지 채운다
+    private const float TankDepth = 2.5f;  // 벽에서 방 안쪽으로 나오는 길이
+    private const float TankGap = 0.1f;    // 옆 탱크와 보이게 하는 틈 (충돌/배치 칸은 TankWidth 그대로)
+
+    private const string ItemsFolder = "Assets/Resources/Items";
+    private const string RecipesFolder = "Assets/Resources/Recipes";
+
+    /// <summary>
+    /// 양조장 전체를 만든다: 벽을 따라 놓인 발효통, 중앙의 끓임 솥 3개, (보이지 않는) 이송 시스템, 양조 UI 매니저.
+    /// 재료/레시피 에셋도 없으면 만든다(있으면 건드리지 않음).
+    /// </summary>
+    private static void BuildBrewery(Transform breweryRoot, Vector2 stairsLocalCenter, Vector2 stairsSize)
+    {
+        EnsureBrewingAssets();
+        TMPro.TMP_FontAsset font = LoadFont();
+
+        List<FermentationTank> tanks = BuildBreweryTanks(breweryRoot, stairsLocalCenter, stairsSize, font);
+        List<BoilKettle> kettles = BuildBoilKettles(breweryRoot, font);
+        BuildTransferSystem(breweryRoot, kettles, tanks);
+
+        GameObject uiManager = new GameObject("BrewingUIManager");
+        uiManager.transform.SetParent(breweryRoot, false);
+        uiManager.AddComponent<BrewingUIManager>().SetFont(font);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  발효통 (벽을 따라 벽에서 벽까지)
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// 발효통을 양조장 위쪽 벽과 아래쪽 벽을 따라 벽에서 벽까지 가득 채운다.
+    /// 계단(Stairs_To_Pub)이 있는 칸만 비워 둔다.
+    /// </summary>
+    private static List<FermentationTank> BuildBreweryTanks(Transform breweryRoot, Vector2 stairsLocalCenter, Vector2 stairsSize, TMPro.TMP_FontAsset font)
+    {
+        Transform tanksRoot = new GameObject("Brew_Tanks").transform;
+        tanksRoot.SetParent(breweryRoot, false);
+
+        List<FermentationTank> result = new List<FermentationTank>();
+        int count = Mathf.RoundToInt(BreweryHalfWidth * 2f / TankWidth);
+        float rowY = BreweryHalfHeight - TankDepth * 0.5f;
+
+        for (int row = 0; row < 2; row++)
+        {
+            bool isTopRow = row == 0;
+            float y = isTopRow ? rowY : -rowY;
+            string prefix = isTopRow ? "T" : "B";
+
+            for (int i = 0; i < count; i++)
+            {
+                float x = -BreweryHalfWidth + TankWidth * (i + 0.5f);
+
+                // 계단과 겹치는 칸은 비워서 계단이 막히지 않게 한다
+                if (OverlapsStairs(x, y, stairsLocalCenter, stairsSize)) continue;
+
+                string id = $"{prefix}{i + 1:00}";
+                result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(x, y, 0f), isTopRow, font));
+            }
+        }
+
+        return result;
+    }
+
+    private static bool OverlapsStairs(float x, float y, Vector2 stairsCenter, Vector2 stairsSize)
+    {
+        float halfW = TankWidth * 0.5f + stairsSize.x * 0.5f;
+        float halfH = TankDepth * 0.5f + stairsSize.y * 0.5f;
+        return Mathf.Abs(x - stairsCenter.x) < halfW && Mathf.Abs(y - stairsCenter.y) < halfH;
+    }
+
+    /// <summary>
+    /// 구리빛 발효통 하나. 몸통(충돌 + FermentationTank) + 벽 쪽 어두운 띠 + 하이라이트 + 방 쪽 밸브.
+    /// 현재 상태는 방 쪽(통로 쪽) 바닥에 글자로 항상 표시한다.
+    /// </summary>
+    private static FermentationTank CreateBrewTank(Transform parent, string objectName, string tankId, Vector3 localPos, bool isTopRow, TMPro.TMP_FontAsset font)
+    {
+        // 방 안쪽을 향하는 방향: 위쪽 줄은 아래(-1), 아래쪽 줄은 위(+1)
+        float toRoom = isTopRow ? -1f : 1f;
+
+        GameObject body = CreateQuadSprite(objectName);
+        body.transform.SetParent(parent, false);
+        body.transform.localPosition = localPos;
+        body.transform.localScale = new Vector3(TankWidth - TankGap, TankDepth, 1f);
+        body.layer = LayerMask.NameToLayer("Interactable");
+        SpriteRenderer bodySr = body.GetComponent<SpriteRenderer>();
+        bodySr.color = new Color(0.72f, 0.45f, 0.22f); // 구리색
+        bodySr.sortingOrder = 1;
+
+        BoxCollider2D col = body.AddComponent<BoxCollider2D>();
+        col.size = Vector2.one; // 스케일에 맞춰 자동 계산됨
+
+        // 벽에 붙은 쪽의 어두운 띠
+        AddTankPart(body.transform, "Back_Band", new Vector2(0f, -toRoom * 0.4f), new Vector2(1f, 0.2f),
+            new Color(0.5f, 0.3f, 0.14f), isCircle: false);
+
+        // 세로 하이라이트
+        AddTankPart(body.transform, "Highlight", new Vector2(-0.3f, 0f), new Vector2(0.12f, 0.7f),
+            new Color(0.93f, 0.7f, 0.45f), isCircle: false);
+
+        // 방 쪽 밸브
+        AddTankPart(body.transform, "Valve", new Vector2(0f, toRoom * 0.35f), new Vector2(0.21f, 0.16f), // 몸통 스케일(1.9 x 2.5)을 보정해 실제로는 약 0.4 x 0.4의 원
+            new Color(0.2f, 0.2f, 0.22f), isCircle: true);
+
+        FermentationTank tank = body.AddComponent<FermentationTank>();
+        tank.tankId = tankId; // 표시 이름은 현재 언어로 만들어진다
+
+        // 상태 글자는 스케일이 1인 부모(parent) 아래에 둬서 글자가 찌그러지지 않게 한다
+        Vector3 labelPos = localPos + new Vector3(0f, toRoom * (TankDepth * 0.5f + 0.55f), 0f);
+        tank.SetStatusLabel(BrewingUtil.CreateWorldLabel(parent, labelPos, font, 3f));
+
+        return tank;
+    }
+
+    // 몸통 로컬 좌표(몸통 크기 = 1x1 기준 비율)로 배치하는 장식 조각
+    private static void AddTankPart(Transform body, string name, Vector2 localPos, Vector2 localScale, Color color, bool isCircle)
+    {
+        GameObject part = isCircle ? CreateCircleSprite(name) : CreateQuadSprite(name);
+        part.transform.SetParent(body, false);
+        part.transform.localPosition = new Vector3(localPos.x, localPos.y, 0f);
+        part.transform.localScale = new Vector3(localScale.x, localScale.y, 1f);
+
+        SpriteRenderer sr = part.GetComponent<SpriteRenderer>();
+        sr.color = color;
+        sr.sortingOrder = 2;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  끓임 솥 3개 (중앙)
+    // ═══════════════════════════════════════════════════════════
+
+    private static List<BoilKettle> BuildBoilKettles(Transform breweryRoot, TMPro.TMP_FontAsset font)
+    {
+        Transform kettlesRoot = new GameObject("Boil_Kettles").transform;
+        kettlesRoot.SetParent(breweryRoot, false);
+
+        string[] names = { "Left", "Center", "Right" };
+        string[] nameKeys = { "brew_kettle_left", "brew_kettle_center", "brew_kettle_right" }; // 번역 키
+        float[] xs = { -5f, 0f, 5f };
+
+        List<BoilKettle> kettles = new List<BoilKettle>();
+        for (int i = 0; i < 3; i++)
+            kettles.Add(CreateBoilKettle(kettlesRoot, $"Kettle_{names[i]}", nameKeys[i], new Vector3(xs[i], 1f, 0f), font));
+        return kettles;
+    }
+
+    private static BoilKettle CreateBoilKettle(Transform parent, string objectName, string nameKey, Vector3 localPos, TMPro.TMP_FontAsset font)
+    {
+        GameObject root = new GameObject(objectName);
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = localPos;
+        root.layer = LayerMask.NameToLayer("Interactable");
+
+        CircleCollider2D col = root.AddComponent<CircleCollider2D>();
+        col.radius = 1.4f;
+
+        // 바깥 테두리(철) → 내용물(상태에 따라 색이 변함) → 하이라이트
+        GameObject rim = CreateCircleSprite("Rim");
+        rim.transform.SetParent(root.transform, false);
+        rim.transform.localScale = new Vector3(3f, 3f, 1f);
+        SpriteRenderer rimSr = rim.GetComponent<SpriteRenderer>();
+        rimSr.color = new Color(0.3f, 0.31f, 0.35f);
+        rimSr.sortingOrder = 1;
+
+        GameObject content = CreateCircleSprite("Content");
+        content.transform.SetParent(root.transform, false);
+        content.transform.localScale = new Vector3(2.3f, 2.3f, 1f);
+        SpriteRenderer contentSr = content.GetComponent<SpriteRenderer>();
+        contentSr.color = new Color(0.22f, 0.22f, 0.25f);
+        contentSr.sortingOrder = 2;
+
+        GameObject shine = CreateCircleSprite("Shine");
+        shine.transform.SetParent(root.transform, false);
+        shine.transform.localPosition = new Vector3(-0.6f, 0.6f, 0f);
+        shine.transform.localScale = new Vector3(0.5f, 0.5f, 1f);
+        SpriteRenderer shineSr = shine.GetComponent<SpriteRenderer>();
+        shineSr.color = new Color(1f, 1f, 1f, 0.35f);
+        shineSr.sortingOrder = 3;
+
+        BoilKettle kettle = root.AddComponent<BoilKettle>();
+        kettle.nameKey = nameKey;
+        TMPro.TextMeshPro label = BrewingUtil.CreateWorldLabel(root.transform, new Vector3(0f, 2.3f, 0f), font, 4f);
+        kettle.SetVisuals(label, contentSr);
+        return kettle;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  이송 시스템 (화면에 보이는 기계 없음)
+    // ═══════════════════════════════════════════════════════════
+
+    // 이송은 솥 UI에서 발효통을 골라 실행한다. 화면에는 아무것도 그리지 않고 로직 컴포넌트만 둔다.
+    // (이송 연출은 천장에서 호스가 솥과 발효통으로 내려오는 방식으로 따로 넣을 예정)
+    private static void BuildTransferSystem(Transform breweryRoot, List<BoilKettle> kettles, List<FermentationTank> tanks)
+    {
+        GameObject obj = new GameObject("Transfer_System");
+        obj.transform.SetParent(breweryRoot, false);
+        obj.AddComponent<TransferMachine>().SetTargets(kettles, tanks);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  재료 / 레시피 에셋 (없을 때만 생성)
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>테스트용으로 인벤토리에 처음부터 넣어 줄 추가 재료(포도, 보리).</summary>
+    private static ItemData[] BrewingExtraStock()
+    {
+        return new[]
+        {
+            GrapeItem(),
+            BarleyItem(),
+        };
+    }
+
+    private static void EnsureBrewingAssets()
+    {
+        EnsureFolderExists(ItemsFolder);
+        EnsureFolderExists(RecipesFolder);
+
+        ItemData wheat = GetOrCreateWheatAsset();
+        ItemData hop = GetOrCreateHopAsset();
+        ItemData grape = GrapeItem();
+        ItemData barley = BarleyItem();
+
+        ItemData beer = GetOrCreateBrewItem("Item_Beer", "bev_beer", "맥주", ItemType.Beverage, "밀과 홉으로 빚은 맥주입니다.", new Color(0.95f, 0.70f, 0.20f), true, 60, 30);
+        ItemData wine = GetOrCreateBrewItem("Item_Wine", "bev_wine", "와인", ItemType.Beverage, "포도로 빚은 와인입니다.", new Color(0.62f, 0.12f, 0.28f), true, 90, 45);
+        ItemData whiskey = GetOrCreateBrewItem("Item_Whiskey", "bev_whiskey", "위스키", ItemType.Beverage, "보리로 빚은 위스키입니다.", new Color(0.72f, 0.40f, 0.14f), true, 140, 70);
+
+        GetOrCreateRecipe("Recipe_Beer", "recipe_beer", "맥주", BrewCategory.Beer,
+            "밀의 단맛과 홉의 쌉쌀함이 어우러진 기본 맥주.",
+            new[] { Req(wheat, 3), Req(hop, 2) }, 20f, 40f, beer, 3);
+
+        GetOrCreateRecipe("Recipe_Wine", "recipe_wine", "와인", BrewCategory.Wine,
+            "포도를 눌러 발효한 달콤한 와인.",
+            new[] { Req(grape, 5) }, 15f, 60f, wine, 3);
+
+        GetOrCreateRecipe("Recipe_Whiskey", "recipe_whiskey", "위스키", BrewCategory.Whiskey,
+            "보리와 밀을 오래 끓여 만든 독한 술.",
+            new[] { Req(barley, 4), Req(wheat, 2) }, 25f, 90f, whiskey, 2);
+
+        AssetDatabase.SaveAssets();
+    }
+
+    private static IngredientRequirement Req(ItemData item, int amount)
+    {
+        return new IngredientRequirement { item = item, amount = amount };
+    }
+
+    private static ItemData GrapeItem()
+    {
+        return GetOrCreateBrewItem("Item_Grape", "crop_grape", "포도", ItemType.Crop, "와인의 재료가 되는 포도입니다.",
+            new Color(0.55f, 0.30f, 0.75f), false);
+    }
+
+    private static ItemData BarleyItem()
+    {
+        return GetOrCreateBrewItem("Item_Barley", "crop_barley", "보리", ItemType.Crop, "위스키의 재료가 되는 보리입니다.",
+            new Color(0.85f, 0.72f, 0.40f), false);
+    }
+
+    private static ItemData GetOrCreateBrewItem(string fileName, string id, string displayName, ItemType type, string description,
+        Color iconColor, bool bottleIcon, int buyPrice = 20, int sellPrice = 10)
+    {
+        EnsureFolderExists(ItemsFolder);
+        string path = $"{ItemsFolder}/{fileName}.asset";
+        Sprite icon = GetOrCreateBrewIcon("Icon_" + id, iconColor, bottleIcon);
+
+        ItemData item = AssetDatabase.LoadAssetAtPath<ItemData>(path);
+        if (item != null)
+        {
+            // 이미 있으면(수정했을 수 있으므로) 그대로 두되, 아이콘이 없거나 임시 흰 원이면 전용 아이콘으로 바꾼다
+            if (item.icon == null || item.icon == GetOrCreateCircleSprite())
+            {
+                item.icon = icon;
+                EditorUtility.SetDirty(item);
+            }
+            return item;
+        }
+
+        item = ScriptableObject.CreateInstance<ItemData>();
+        item.itemID = id;
+        item.itemName = displayName;
+        item.itemType = type;
+        item.maxStack = type == ItemType.Beverage ? 20 : 99;
+        item.buyPrice = buyPrice;
+        item.sellPrice = sellPrice;
+        item.description = description;
+        item.icon = icon;
+        AssetDatabase.CreateAsset(item, path);
+        return item;
+    }
+
+    /// <summary>
+    /// 양조 아이템용 32x32 임시 아이콘을 만든다(있으면 그대로 로드). 작물은 색 있는 열매, 술은 병 모양.
+    /// </summary>
+    private static Sprite GetOrCreateBrewIcon(string fileName, Color color, bool bottle)
+    {
+        string path = SpriteFolder + "/" + fileName + ".png";
+        Sprite existing = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (existing != null) return existing;
+
+        EnsureFolder(SpriteFolder);
+
+        const int S = 32;
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color dark = new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 1f);
+        Color light = Color.Lerp(color, Color.white, 0.55f);
+        Color glass = new Color(0.20f, 0.30f, 0.22f, 1f);
+
+        Texture2D tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
+        for (int y = 0; y < S; y++)
+        {
+            for (int x = 0; x < S; x++)
+            {
+                Color c = clear;
+                if (bottle)
+                {
+                    bool body = x >= 9 && x <= 22 && y >= 3 && y <= 18;
+                    bool shoulder = x >= 11 && x <= 20 && y >= 19 && y <= 21;
+                    bool neck = x >= 13 && x <= 18 && y >= 22 && y <= 26;
+                    bool cap = x >= 13 && x <= 18 && y >= 27 && y <= 29;
+
+                    if (cap) c = dark;
+                    else if (neck || shoulder) c = glass;
+                    else if (body)
+                    {
+                        bool edge = x == 9 || x == 22 || y == 3 || y == 18;
+                        c = edge ? glass : color;                 // 병 테두리 안에 술 색
+                        if (x == 11 && y >= 6 && y <= 15) c = light; // 반짝임
+                    }
+                }
+                else
+                {
+                    float dx = x - 15.5f;
+                    float dy = y - 14.5f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d <= 12.5f) c = d > 11f ? dark : color;
+
+                    float hx = x - 11f;
+                    float hy = y - 19f;
+                    if (hx * hx + hy * hy <= 6f) c = light;       // 반짝임
+
+                    if (x >= 15 && x <= 16 && y >= 27 && y <= 30) c = new Color(0.30f, 0.45f, 0.20f, 1f); // 꼭지
+                }
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+
+        SaveTextureAsSprite(tex, path, S);
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
+    private static BrewRecipe GetOrCreateRecipe(string fileName, string id, string displayName, BrewCategory category, string description,
+        IngredientRequirement[] ingredients, float boilSeconds, float fermentSeconds, ItemData result, int resultAmount)
+    {
+        EnsureFolderExists(RecipesFolder);
+        string path = $"{RecipesFolder}/{fileName}.asset";
+
+        BrewRecipe recipe = AssetDatabase.LoadAssetAtPath<BrewRecipe>(path);
+        if (recipe != null) return recipe; // 이미 있으면 그대로 둔다 (밸런스를 직접 수정했을 수 있음)
+
+        recipe = ScriptableObject.CreateInstance<BrewRecipe>();
+        recipe.recipeId = id;
+        recipe.displayName = displayName;
+        recipe.category = category;
+        recipe.description = description;
+        recipe.ingredients = new List<IngredientRequirement>(ingredients);
+        recipe.boilSeconds = boilSeconds;
+        recipe.fermentSeconds = fermentSeconds;
+        recipe.resultItem = result;
+        recipe.resultAmount = resultAmount;
+        AssetDatabase.CreateAsset(recipe, path);
+        return recipe;
+    }
+}
