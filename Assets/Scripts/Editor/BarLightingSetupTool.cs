@@ -62,7 +62,7 @@ public static class BarLightingSetupTool
     {
         // 펍 안 분위기(남보라 + 낮은 세기)는 AreaLightingController가 구역별로 적용한다.
         // 여기서 전역 조명을 또 만들면 밝기가 더해져 야외까지 어두워지므로 건너뛴다.
-        if (Object.FindFirstObjectByType<AreaLightingController>() != null)
+        if (Object.FindAnyObjectByType<AreaLightingController>() != null)
         {
             Debug.Log("[BarLighting] 씬에 AreaLightingController가 있어 전역 조명은 새로 만들지 않았습니다 " +
                       "(펍 안에서만 남보라 분위기가 적용됩니다).");
@@ -126,7 +126,7 @@ public static class BarLightingSetupTool
         EditorUtility.SetDirty(volume);
 
         // 구역 컨트롤러가 있으면 Bloom을 펍 안에서만 켜도록 연결한다 (야외에서는 번지지 않게)
-        AreaLightingController controller = Object.FindFirstObjectByType<AreaLightingController>();
+        AreaLightingController controller = Object.FindAnyObjectByType<AreaLightingController>();
         if (controller != null)
         {
             controller.SetBloomVolume(volume);

@@ -33,6 +33,7 @@ public partial class LocalizationManager
         // ── 상태 (오브젝트 위 글자 / 목록) ──
         Add("brew_status_empty", "비어 있음", "EMPTY");
         Add("brew_status_loading", "재료 투입 중", "ADDING INGREDIENTS");
+        Add("brew_status_igniting", "점화 중", "IGNITING");
         Add("brew_status_boiling", "{0} 끓이는 중", "BOILING {0}");
         Add("brew_status_done", "{0} 원액 완료", "{0} WORT READY");
         Add("brew_status_wait", "이송 대기", "READY TO TRANSFER");
@@ -43,6 +44,7 @@ public partial class LocalizationManager
         // ── 상호작용 안내 ──
         Add("brew_prompt_select", "[E] {0}: 레시피 선택", "[E] {0}: SELECT RECIPE");
         Add("brew_prompt_load", "[E] {0}: 재료 투입", "[E] {0}: ADD INGREDIENTS");
+        Add("brew_prompt_ignite", "[E] {0}: 점화하기", "[E] {0}: IGNITE");
         Add("brew_prompt_boiling", "[E] {0}: 끓이는 중 ({1})", "[E] {0}: BOILING ({1})");
         Add("brew_prompt_done", "[E] {0}: 발효통으로 보내기", "[E] {0}: SEND TO TANK");
         Add("brew_prompt_collect", "[E] 수확하기 ({0} x{1})", "[E] COLLECT ({0} x{1})");
@@ -59,6 +61,12 @@ public partial class LocalizationManager
         Add("brew_ui_tap_hint", "재료를 누르면 하나씩 들어갑니다", "CLICK AN INGREDIENT TO ADD ONE");
         Add("brew_ui_cancel", "이전으로", "BACK");
         Add("brew_ui_cancel_full", "인벤토리가 가득 차서 재료를 돌려줄 수 없습니다.", "INVENTORY FULL. CANNOT RETURN INGREDIENTS.");
+        Add("brew_ui_ignite_title", "{0} - 솥에 불을 붙이세요", "{0} - LIGHT THE KETTLE");
+        Add("brew_ui_ignite_desc", "바가 노란 구간에 왔을 때 스페이스바! (3번 연속 성공)", "PRESS SPACE WHEN THE BAR HITS THE YELLOW ZONE! (3 IN A ROW)");
+        Add("brew_ui_ignite_round", "{0} / {1}", "{0} / {1}");
+        Add("brew_ui_ignite_hint", "스페이스바를 누르세요", "PRESS SPACE");
+        Add("brew_ui_ignite_failed", "점화에 실패했습니다. 재료를 돌려받았습니다.", "IGNITION FAILED. INGREDIENTS RETURNED.");
+        Add("brew_ui_ignite_retry", "점화 실패! 인벤토리가 가득 차 재료를 돌려줄 수 없어 다시 도전합니다.", "IGNITION FAILED. INVENTORY FULL, SO TRY AGAIN.");
         Add("brew_ui_remaining", "남은 시간 {0}", "TIME LEFT {0}");
         Add("brew_ui_boil_hint", "끓이는 동안 다른 솥도 사용할 수 있습니다.", "YOU CAN USE OTHER KETTLES WHILE THIS ONE BOILS.");
         Add("brew_ui_choose_tank", "원액을 보낼 발효통을 선택하세요 (빈 통)", "CHOOSE AN EMPTY TANK FOR THE WORT");

@@ -54,6 +54,23 @@ public class TimeManager : MonoBehaviour
         Day   = now.Day;
         Hour  = 6;
         Minute = 0;
+        timer = 0f;
+        OnMinuteChanged?.Invoke(); // 새 게임으로 리셋했을 때 시계 화면도 바로 갱신
+    }
+
+    /// <summary>
+    /// 저장된 시각으로 되돌린다 (불러오기용). 범위를 벗어난 값은 바로잡고, 시계 화면이 바로 갱신되도록 분 이벤트를 알린다.
+    /// 시간 이벤트는 알리지 않는다 (작물이 한 시간 더 자란 것으로 처리되면 안 되므로).
+    /// </summary>
+    public void SetTime(int year, int month, int day, int hour, int minute)
+    {
+        Year = year;
+        Month = Mathf.Clamp(month, 1, 12);
+        Day = Mathf.Clamp(day, 1, 31); // 새 게임은 실제 날짜로 시작하므로 31일도 있을 수 있다
+        Hour = Mathf.Clamp(hour, 0, 23);
+        Minute = Mathf.Clamp(minute, 0, 59);
+        timer = 0f;
+        OnMinuteChanged?.Invoke();
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -82,14 +99,16 @@ public class TimeManager : MonoBehaviour
         {
             timer -= realSecondsPerGameMinute;
             
+            // 시각을 먼저 올바른 값으로 맞춘 뒤에 이벤트를 알린다.
+            // (이벤트를 먼저 부르면 구독자가 06:60이나 24시 같은 중간 값을 읽게 된다)
             Minute++;
-            OnMinuteChanged?.Invoke();
+            bool hourChanged = false;
 
             if (Minute >= 60)
             {
                 Minute = 0;
                 Hour++;
-                OnHourChanged?.Invoke();
+                hourChanged = true;
 
                 if (Hour >= 24)
                 {
@@ -109,6 +128,9 @@ public class TimeManager : MonoBehaviour
                     }
                 }
             }
+
+            OnMinuteChanged?.Invoke();
+            if (hourChanged) OnHourChanged?.Invoke();
         }
     }
 }

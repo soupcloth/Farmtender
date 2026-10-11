@@ -7,6 +7,7 @@ public class IntersectionManager : MonoBehaviour
 
     private List<CarAI> waitingCars = new List<CarAI>();
     public List<CarAI> activeCars = new List<CarAI>(); 
+    private readonly List<CarAI> readyCars = new List<CarAI>(); // 통행권 판정용 임시 목록 (재사용)
 
     private Vector2 intersectionCenter = new Vector2(0.5f, 0.5f);
     private float clearDistance = 7.5f; 
@@ -54,7 +55,8 @@ public class IntersectionManager : MonoBehaviour
 
         if (waitingCars.Count > 0)
         {
-            List<CarAI> readyCars = new List<CarAI>();
+            // 매 프레임 새 목록을 만들지 않고 하나를 계속 재사용한다
+            readyCars.Clear();
             foreach (var car in waitingCars)
             {
                 if (car != null && car.waitTimer >= 0.8f) // 정지선에서 최소 0.8초 동안 확실히 정지 대기 후 통행권 판정

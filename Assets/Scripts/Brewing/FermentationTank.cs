@@ -32,11 +32,13 @@ public class FermentationTank : MonoBehaviour, IInteractable
 
     public event Action<FermentationTank> StateChanged;
 
-    private string lastLabel;
+    // 상태 글자는 "상태 / 남은 초 / 언어"가 바뀔 때만 다시 만든다 (매 프레임 문자열을 만들지 않게)
+    private int lastLabelStamp = int.MinValue;
 
     public void SetStatusLabel(TextMeshPro label)
     {
         statusLabel = label;
+        lastLabelStamp = int.MinValue;
         RefreshLabel();
     }
 
@@ -68,6 +70,40 @@ public class FermentationTank : MonoBehaviour, IInteractable
         return true;
     }
 
+    /// <summary>이송이 실패하거나 중단됐을 때 호출: 예약을 풀어 다시 빈 통으로 만든다.</summary>
+    public void CancelReceive()
+    {
+        if (State != TankState.Receiving) return;
+
+        State = TankState.Empty;
+        NotifyChanged();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  저장 / 복원
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>저장할 때의 상태. 원액을 받는 중이면 아직 받지 않은 것으로 보고 "비어 있음"으로 저장한다.</summary>
+    public TankState SaveState => State == TankState.Receiving ? TankState.Empty : State;
+
+    /// <summary>저장된 상태로 되돌린다. 레시피를 찾지 못했으면 빈 통으로 만든다.</summary>
+    public void RestoreState(TankState state, BrewRecipe recipe, float remainingSeconds)
+    {
+        Wort = null;
+        RemainingSeconds = 0f;
+        State = TankState.Empty;
+
+        if (recipe != null && (state == TankState.Fermenting || state == TankState.Ready))
+        {
+            Wort = new WortData(recipe);
+            State = state;
+            if (state == TankState.Fermenting)
+                RemainingSeconds = Mathf.Clamp(remainingSeconds, 0f, recipe.fermentSeconds);
+        }
+
+        NotifyChanged();
+    }
+
     private void Update()
     {
         if (State == TankState.Fermenting)
@@ -81,7 +117,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
             }
         }
 
-        RefreshLabel(); // 글자가 바뀔 때만 실제로 갱신하므로 언어 변경도 바로 반영된다
+        RefreshLabel(); // 상태/초/언어가 바뀔 때만 실제로 갱신한다
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -150,15 +186,16 @@ public class FermentationTank : MonoBehaviour, IInteractable
     {
         if (statusLabel == null) return;
 
-        string text = GetStatusText();
-        if (text == lastLabel) return;
+        int stamp = BrewingUtil.LabelStamp((int)State, State == TankState.Fermenting ? RemainingSeconds : 0f);
+        if (stamp == lastLabelStamp) return;
 
-        lastLabel = text;
-        statusLabel.text = text;
+        lastLabelStamp = stamp;
+        statusLabel.text = GetStatusText();
     }
 
     private void NotifyChanged()
     {
+        lastLabelStamp = int.MinValue; // 레시피가 바뀌었을 수 있으니 글자를 반드시 다시 만든다
         RefreshLabel();
         StateChanged?.Invoke(this);
     }

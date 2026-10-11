@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -207,9 +208,74 @@ public class InventoryManager : MonoBehaviour
         return true;
     }
 
-    public void AddItem(ItemData item, int amount = 1)
+    /// <summary>
+    /// 여러 종류의 아이템이 "전부" 들어갈 수 있는지 검사한다.
+    /// CanAddItem을 아이템마다 따로 부르면 같은 빈 칸을 여러 번 세게 되므로,
+    /// 가상의 슬롯 복사본에 순서대로 넣어 보며 확인한다 (실제 인벤토리는 바뀌지 않는다).
+    /// </summary>
+    public bool CanAddItems(IReadOnlyList<KeyValuePair<ItemData, int>> items)
     {
-        if (item == null || amount <= 0) return;
+        if (items == null) return true;
+
+        ItemData[] simItems = new ItemData[MaxSlots];
+        int[] simCounts = new int[MaxSlots];
+        for (int i = 0; i < MaxSlots; i++)
+        {
+            if (slots[i].IsEmpty) continue;
+            simItems[i] = slots[i].item;
+            simCounts[i] = slots[i].count;
+        }
+
+        foreach (KeyValuePair<ItemData, int> pair in items)
+        {
+            ItemData item = pair.Key;
+            int remaining = pair.Value;
+            if (item == null || remaining <= 0) continue;
+
+            int maxStack = Mathf.Max(1, item.maxStack);
+
+            // AddItem과 같은 순서: 기존 묶음부터 채우고, 남으면 빈 칸을 쓴다
+            for (int i = 0; i < MaxSlots && remaining > 0; i++)
+            {
+                if (simItems[i] != item || simCounts[i] >= maxStack) continue;
+                int add = Mathf.Min(maxStack - simCounts[i], remaining);
+                simCounts[i] += add;
+                remaining -= add;
+            }
+            for (int i = 0; i < MaxSlots && remaining > 0; i++)
+            {
+                if (simItems[i] != null) continue;
+                int add = Mathf.Min(maxStack, remaining);
+                simItems[i] = item;
+                simCounts[i] = add;
+                remaining -= add;
+            }
+
+            if (remaining > 0) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 여러 종류의 아이템을 한 번에 넣는다. 전부 들어갈 수 있을 때만 넣고 true를 돌려준다.
+    /// 하나라도 안 들어가면 아무것도 넣지 않고 false를 돌려준다 (일부만 들어가 사라지는 일이 없다).
+    /// </summary>
+    public bool TryAddItems(IReadOnlyList<KeyValuePair<ItemData, int>> items)
+    {
+        if (!CanAddItems(items)) return false;
+        if (items == null) return true;
+
+        foreach (KeyValuePair<ItemData, int> pair in items)
+        {
+            if (pair.Key != null && pair.Value > 0) AddItem(pair.Key, pair.Value);
+        }
+        return true;
+    }
+
+    /// <summary>아이템을 넣는다. 자리가 모자라 넣지 못한 수량을 돌려준다 (전부 들어가면 0).</summary>
+    public int AddItem(ItemData item, int amount = 1)
+    {
+        if (item == null || amount <= 0) return 0;
         int remaining = amount;
         for (int i = 0; i < MaxSlots && remaining > 0; i++)
         {
@@ -232,6 +298,7 @@ public class InventoryManager : MonoBehaviour
             }
         }
         NotifyInventoryChanged();
+        return remaining;
     }
 
     public void RemoveItem(ItemData item, int amount = 1)

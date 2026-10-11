@@ -18,6 +18,9 @@ public class KeyHelpPanel : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
+            // 이 컨트롤러는 씬이 바뀌어도 살아남지만 도움말 화면은 씬마다 새로 만들어진다.
+            // 새 씬의 화면 참조를 살아남은 쪽에 넘겨줘야 재진입 후에도 F1이 새 화면을 켜고 끈다.
+            if (helpPanel != null) Instance.helpPanel = helpPanel;
             Destroy(gameObject);
             return;
         }

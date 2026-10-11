@@ -40,6 +40,14 @@ public class BrewingUIManager : MonoBehaviour
     private RectTransform liveIcon;
     private readonly List<KeyValuePair<FermentationTank, TextMeshProUGUI>> liveTankTexts = new List<KeyValuePair<FermentationTank, TextMeshProUGUI>>();
 
+    // 점화 미니게임 (솥이 Igniting일 때만 존재)
+    private IgnitionMinigame ignition;
+    private Image ignitionFill;
+    private Image ignitionZone;
+    private TextMeshProUGUI ignitionRound;
+    private readonly List<Image> ignitionDots = new List<Image>();
+    private float ignitionZoneStart = -1f;
+
     private string lastSignature;
     private float nextCheckTime;
     private float openTime;
@@ -97,6 +105,7 @@ public class BrewingUIManager : MonoBehaviour
         activeKettle = kettle;
         selectedTank = null;
         feedback = string.Empty;
+        ignition = null; // 다시 열면 점화 미니게임은 처음부터
 
         EnsureBuilt();
         canvasObj.SetActive(true);
@@ -110,6 +119,7 @@ public class BrewingUIManager : MonoBehaviour
     public void Close()
     {
         activeKettle = null;
+        ignition = null;
         IsOpen = false;
         if (canvasObj != null) canvasObj.SetActive(false);
     }
@@ -130,6 +140,8 @@ public class BrewingUIManager : MonoBehaviour
         panelRect.localScale = Vector3.one * Mathf.Lerp(0.9f, 1f, 1f - (1f - pop) * (1f - pop));
 
         UpdateLive();
+        UpdateIgnition();
+        if (!IsOpen || activeKettle == null) return;
 
         // 상태(또는 언어)가 바뀌었을 때만 화면을 다시 그린다
         if (Time.unscaledTime >= nextCheckTime)
@@ -157,6 +169,12 @@ public class BrewingUIManager : MonoBehaviour
         liveFill = null;
         liveIcon = null;
         liveTankTexts.Clear();
+        ignitionFill = null;
+        ignitionZone = null;
+        ignitionRound = null;
+        ignitionDots.Clear();
+        ignitionZoneStart = -1f;
+        if (activeKettle.State != KettleState.Igniting) ignition = null;
 
         BoilKettle kettle = activeKettle;
         titleText.text = kettle.DisplayName;
@@ -169,6 +187,9 @@ public class BrewingUIManager : MonoBehaviour
                 break;
             case KettleState.Loading:
                 BuildIngredientScreen(kettle);
+                break;
+            case KettleState.Igniting:
+                BuildIgnitionScreen(kettle);
                 break;
             case KettleState.Boiling:
                 BuildBoilingScreen(kettle);
@@ -346,6 +367,110 @@ public class BrewingUIManager : MonoBehaviour
             Rebuild();
         });
         Place(cancel, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(10f, 6f), new Vector2(340f, 52f));
+    }
+
+    // ── 2.5) 점화 미니게임: 노란 구간에서 스페이스, 3번 연속 ─────
+
+    private void BuildIgnitionScreen(BoilKettle kettle)
+    {
+        if (ignition == null) ignition = new IgnitionMinigame();
+
+        BrewRecipe recipe = kettle.Recipe;
+        RecipeBanner(recipe, BrewingUtil.F("brew_ui_ignite_title", recipe.GetDisplayName()), BrewingUtil.T("brew_ui_ignite_desc"));
+
+        // 성공 횟수 표시: 칸 3개 (성공하면 초록색)
+        GameObject dotsObj = new GameObject("Dots", typeof(RectTransform));
+        RectTransform dotsRect = dotsObj.GetComponent<RectTransform>();
+        dotsRect.SetParent(content, false);
+        Place(dotsRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 90f), new Vector2(220f, 44f));
+        HorizontalLayoutGroup h = dotsObj.AddComponent<HorizontalLayoutGroup>();
+        h.spacing = 16f;
+        h.childAlignment = TextAnchor.MiddleCenter;
+        h.childControlWidth = false;
+        h.childControlHeight = false;
+        h.childForceExpandWidth = false;
+        h.childForceExpandHeight = false;
+        for (int i = 0; i < IgnitionMinigame.RequiredHits; i++)
+        {
+            Image dot = Frame("Dot", dotsRect, Outline, SlotFill, 3f);
+            Outer(dot).sizeDelta = new Vector2(44f, 44f);
+            ignitionDots.Add(dot);
+        }
+
+        ignitionRound = Text("Round", content, string.Empty, 30, Cream, TextAlignmentOptions.Center);
+        Place(ignitionRound.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(400f, 40f));
+
+        // 바: 바탕 → 채워지는 부분 → 노란 구간 (노란 구간이 맨 위라 항상 보인다)
+        Image bar = Frame("IgniteBar", content, Outline, SlotFill, 4f);
+        Place(Outer(bar), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -30f), new Vector2(700f, 64f));
+
+        ignitionFill = Img("Fill", bar.transform, Blue);
+        ignitionFill.rectTransform.anchorMin = Vector2.zero;
+        ignitionFill.rectTransform.anchorMax = new Vector2(0f, 1f);
+        ignitionFill.rectTransform.offsetMin = Vector2.zero;
+        ignitionFill.rectTransform.offsetMax = Vector2.zero;
+
+        ignitionZone = Img("Zone", bar.transform, Gold);
+        ignitionZone.rectTransform.offsetMin = Vector2.zero;
+        ignitionZone.rectTransform.offsetMax = Vector2.zero;
+        ignitionZoneStart = -1f; // 다음 프레임의 UpdateIgnition에서 위치를 잡는다
+
+        Place(Text("Hint", content, BrewingUtil.T("brew_ui_ignite_hint"), 26, Gold, TextAlignmentOptions.Center).rectTransform,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(700f, 36f));
+    }
+
+    // 점화 미니게임 진행: 입력, 시간 흐름, 화면 갱신, 결과 처리
+    private void UpdateIgnition()
+    {
+        if (activeKettle == null || activeKettle.State != KettleState.Igniting || ignition == null) return;
+
+        if (Input.GetKeyDown(KeyCode.Space)) ignition.Press();
+        ignition.Tick(Time.unscaledDeltaTime);
+
+        // 결과 처리: 성공하면 끓이기 화면, 실패하면 레시피 선택 화면으로 돌아간다
+        if (ignition.Current == IgnitionMinigame.Result.Success)
+        {
+            ignition = null;
+            feedback = string.Empty;
+            activeKettle.CompleteIgnition();
+            Rebuild();
+            return;
+        }
+        if (ignition.Current == IgnitionMinigame.Result.Failed)
+        {
+            ignition = null;
+            // 재료를 전부 돌려줄 자리가 없으면 솥은 점화 단계에 남고, 미니게임을 처음부터 다시 한다
+            bool returned = activeKettle.FailIgnition();
+            feedback = BrewingUtil.T(returned ? "brew_ui_ignite_failed" : "brew_ui_ignite_retry");
+            Rebuild();
+            return;
+        }
+
+        if (ignitionFill != null)
+            ignitionFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ignition.Progress), 1f);
+
+        if (ignitionZone != null)
+        {
+            if (!Mathf.Approximately(ignitionZoneStart, ignition.ZoneStart))
+            {
+                ignitionZoneStart = ignition.ZoneStart;
+                ignitionZone.rectTransform.anchorMin = new Vector2(ignition.ZoneStart, 0f);
+                ignitionZone.rectTransform.anchorMax = new Vector2(ignition.ZoneEnd, 1f);
+            }
+            // 성공한 순간에는 구간이 초록색으로 반짝인다
+            ignitionZone.color = ignition.IsPausedOnHit ? Good : Gold;
+        }
+
+        for (int i = 0; i < ignitionDots.Count; i++)
+        {
+            if (ignitionDots[i] != null) ignitionDots[i].color = i < ignition.Hits ? Good : SlotFill;
+        }
+
+        if (ignitionRound != null)
+        {
+            int round = Mathf.Min(ignition.Hits + 1, IgnitionMinigame.RequiredHits);
+            ignitionRound.text = BrewingUtil.F("brew_ui_ignite_round", round, IgnitionMinigame.RequiredHits);
+        }
     }
 
     // ── 3) 끓이는 중: 레시피 대신 현재 상태 ─────────────────────

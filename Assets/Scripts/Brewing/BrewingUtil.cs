@@ -28,6 +28,21 @@ public static class BrewingUtil
         return item.itemName;
     }
 
+    /// <summary>
+    /// 상태 글자를 다시 만들어야 하는지 판단하는 값. 상태, 화면에 보이는 초, 언어 중 하나라도 바뀌면 값이 달라진다.
+    /// 매 프레임 문자열을 만들어 비교하는 대신 이 숫자만 비교한다.
+    /// </summary>
+    public static int LabelStamp(int state, float seconds)
+    {
+        // 번역 매니저가 아직 없을 때는 -1로 두어, 나중에 생기면 값이 달라져 글자를 다시 만들게 한다
+        int language = LocalizationManager.Instance != null ? (int)LocalizationManager.Instance.currentLanguage : -1;
+        int shownSeconds = Mathf.CeilToInt(Mathf.Max(0f, seconds));
+        unchecked
+        {
+            return (state * 31 + language) * 1000003 + shownSeconds;
+        }
+    }
+
     /// <summary>남은 시간을 "1:05" 같은 형태로 표시한다.</summary>
     public static string FormatSeconds(float seconds)
     {

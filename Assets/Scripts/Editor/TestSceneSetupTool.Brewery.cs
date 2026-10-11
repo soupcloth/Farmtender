@@ -190,7 +190,12 @@ public static partial class TestSceneSetupTool
 
         BoilKettle kettle = root.AddComponent<BoilKettle>();
         kettle.nameKey = nameKey;
-        TMPro.TextMeshPro label = BrewingUtil.CreateWorldLabel(root.transform, new Vector3(0f, 2.3f, 0f), font, 4f);
+        // 상태 글자는 솥 원(내용물 원 지름 2.3) 안쪽 한가운데에 보인다. 줄이 많거나 길면 글자 크기가 자동으로 줄어든다.
+        TMPro.TextMeshPro label = BrewingUtil.CreateWorldLabel(root.transform, Vector3.zero, font, 3f);
+        label.rectTransform.sizeDelta = new Vector2(2.0f, 1.6f);
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 1.2f;
+        label.fontSizeMax = 3f;
         kettle.SetVisuals(label, contentSr);
         return kettle;
     }

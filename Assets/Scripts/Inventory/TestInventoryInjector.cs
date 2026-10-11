@@ -17,6 +17,14 @@ public class TestInventoryInjector : MonoBehaviour
 
     private void Start()
     {
+        // "이어하기"로 들어왔을 때는 넣지 않는다. 저장된 인벤토리를 불러온 위에 테스트 아이템이 더해지면 안 된다.
+        // (새 게임일 때만 초기 재료를 준다)
+        if (SaveManager.IsContinueEntry)
+        {
+            Destroy(this);
+            return;
+        }
+
         if (InventoryManager.Instance != null)
         {
             if (slot1Item != null) InventoryManager.Instance.AddItem(slot1Item, slot1Count);

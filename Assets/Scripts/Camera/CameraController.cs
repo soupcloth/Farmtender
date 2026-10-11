@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// 2D 탑다운 카메라 컨트롤러.
-/// 데드존(DeadZone)을 통해 화면 떨림 없이 여유로운 무빙을 제공하며, 필요 시 맵 경계 제한을 걸 수 있습니다.
+/// 타겟을 부드럽게 따라가며(SmoothDamp), 필요 시 맵 경계 제한을 걸 수 있습니다.
+/// (DeadZone 값은 현재 추적 계산에 쓰이지 않습니다. 아래 필드 설명 참고)
 /// </summary>
 public class CameraController : MonoBehaviour
 {
@@ -14,7 +15,9 @@ public class CameraController : MonoBehaviour
     [Tooltip("카메라 이동의 부드러움 정도 (값이 작을수록 빠르고 타이트하게, 클수록 느긋하고 늦게 따라갑니다)")]
     public float smoothTime = 0.5f;
     
-    [Header("DeadZone Box")]
+    // 주의: 아래 DeadZone 값들은 지금 LateUpdate의 추적 계산에서 읽지 않는다 (값을 바꿔도 화면이 달라지지 않는다).
+    // 씬 설정 도구가 이 필드를 채우고 있어 필드는 남겨 두었다. 데드존을 실제로 쓰려면 LateUpdate에 구현해야 한다.
+    [Header("DeadZone Box (현재 미적용)")]
     [Tooltip("좌측 여유 공간")] public float deadZoneLeft = 5.0f;
     [Tooltip("우측 여유 공간")] public float deadZoneRight = 5.0f;
     [Tooltip("상단 여유 공간")] public float deadZoneTop = 2.0f;
@@ -92,6 +95,19 @@ public class CameraController : MonoBehaviour
     public void SetZoom(float size)
     {
         targetOrthoSize = size;
+    }
+
+    /// <summary>현재 목표 줌 크기 (저장용). 포탈이 정한 실내 줌 또는 야외 기본값.</summary>
+    public float TargetZoom => targetOrthoSize;
+
+    /// <summary>야외 기본 줌이 아닌(포탈이 정한) 줌을 쓰는 중인지.</summary>
+    public bool HasCustomZoom => !Mathf.Approximately(targetOrthoSize, defaultOrthoSize);
+
+    /// <summary>줌을 서서히 바꾸지 않고 목표 크기로 바로 맞춘다 (불러오기 직후용).</summary>
+    public void SnapZoom()
+    {
+        if (cam == null) cam = GetComponent<Camera>();
+        if (cam != null) cam.orthographicSize = targetOrthoSize;
     }
 
     public void ResetZoom()
