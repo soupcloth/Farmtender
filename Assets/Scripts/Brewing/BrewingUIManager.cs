@@ -44,6 +44,7 @@ public class BrewingUIManager : MonoBehaviour
     private IgnitionMinigame ignition;
     private Image ignitionFill;
     private Image ignitionZone;
+    private RectTransform ignitionNeedle; // 지금 어디까지 찼는지 보여 주는 바늘 (노란 구간 위에 그려진다)
     private TextMeshProUGUI ignitionRound;
     private readonly List<Image> ignitionDots = new List<Image>();
     private float ignitionZoneStart = -1f;
@@ -171,6 +172,7 @@ public class BrewingUIManager : MonoBehaviour
         liveTankTexts.Clear();
         ignitionFill = null;
         ignitionZone = null;
+        ignitionNeedle = null;
         ignitionRound = null;
         ignitionDots.Clear();
         ignitionZoneStart = -1f;
@@ -400,7 +402,8 @@ public class BrewingUIManager : MonoBehaviour
         ignitionRound = Text("Round", content, string.Empty, 30, Cream, TextAlignmentOptions.Center);
         Place(ignitionRound.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(400f, 40f));
 
-        // 바: 바탕 → 채워지는 부분 → 노란 구간 (노란 구간이 맨 위라 항상 보인다)
+        // 바: 바탕 → 채워지는 부분 → 노란 구간 → 바늘.
+        // 노란 구간이 채워지는 부분을 가리므로, 맨 위에 흰 바늘을 그려 현재 위치가 구간 안에서도 보이게 한다.
         Image bar = Frame("IgniteBar", content, Outline, SlotFill, 4f);
         Place(Outer(bar), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -30f), new Vector2(700f, 64f));
 
@@ -414,6 +417,15 @@ public class BrewingUIManager : MonoBehaviour
         ignitionZone.rectTransform.offsetMin = Vector2.zero;
         ignitionZone.rectTransform.offsetMax = Vector2.zero;
         ignitionZoneStart = -1f; // 다음 프레임의 UpdateIgnition에서 위치를 잡는다
+
+        // 바늘: 바보다 위아래로 조금 튀어나온 흰 막대 (어두운 테두리로 노란 구간 위에서도 또렷하게)
+        Image needle = Frame("Needle", bar.transform, Outline, Color.white, 2f);
+        ignitionNeedle = Outer(needle);
+        ignitionNeedle.anchorMin = new Vector2(0f, 0f);
+        ignitionNeedle.anchorMax = new Vector2(0f, 1f);
+        ignitionNeedle.pivot = new Vector2(0.5f, 0.5f);
+        ignitionNeedle.anchoredPosition = Vector2.zero;
+        ignitionNeedle.sizeDelta = new Vector2(10f, 22f); // 폭 10, 위아래로 11씩 더 길게
 
         Place(Text("Hint", content, BrewingUtil.T("brew_ui_ignite_hint"), 26, Gold, TextAlignmentOptions.Center).rectTransform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(700f, 36f));
@@ -448,6 +460,13 @@ public class BrewingUIManager : MonoBehaviour
 
         if (ignitionFill != null)
             ignitionFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ignition.Progress), 1f);
+
+        if (ignitionNeedle != null)
+        {
+            float needleX = Mathf.Clamp01(ignition.Progress);
+            ignitionNeedle.anchorMin = new Vector2(needleX, 0f);
+            ignitionNeedle.anchorMax = new Vector2(needleX, 1f);
+        }
 
         if (ignitionZone != null)
         {
