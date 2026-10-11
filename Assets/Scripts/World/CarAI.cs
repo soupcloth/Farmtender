@@ -33,7 +33,8 @@ public class CarAI : MonoBehaviour
     private bool isRegistered = false;
 
     // RejoinRoute: 플레이어가 운전하다 내린 뒤, 원래 가던 도로 차선으로 복귀하는 상태 (맨 뒤에 추가해 기존 값을 유지)
-    public enum CarState { Drive, WaitIntersection, Turn, EnterPub, Parked, ExitPub, RejoinRoute }
+    // Abandoned: 플레이어가 도로도 주차장도 아닌 곳에 두고 내린 차. 그 자리에 서 있다가 화면 밖에서 일정 시간이 지나면 사라진다.
+    public enum CarState { Drive, WaitIntersection, Turn, EnterPub, Parked, ExitPub, RejoinRoute, Abandoned }
     public CarState currentState = CarState.Drive;
     
     [Header("Pub Parking")]
@@ -306,6 +307,7 @@ public class CarAI : MonoBehaviour
             case CarState.Parked: UpdateParked(); break;
             case CarState.ExitPub: UpdateExitPub(); break;
             case CarState.RejoinRoute: UpdateRejoinRoute(); break;
+            case CarState.Abandoned: UpdateAbandoned(); break;
         }
 
         if (Mathf.Abs(transform.position.x) > 50f || Mathf.Abs(transform.position.y) > 50f)
@@ -323,7 +325,8 @@ public class CarAI : MonoBehaviour
         var wait = new WaitForSeconds(0.15f);
         while (true)
         {
-            if (currentState == CarState.Parked || currentState == CarState.WaitIntersection || isEnterTweening)
+            if (currentState == CarState.Parked || currentState == CarState.Abandoned
+                || currentState == CarState.WaitIntersection || isEnterTweening)
             {
                 isPathBlocked = false;
                 currentBlockingTarget = null;
@@ -467,7 +470,7 @@ public class CarAI : MonoBehaviour
     private void CheckAndPlayHonk(bool isBlocked, Collider2D blockingTarget)
     {
         // 주차 상태(Parked)에서는 절대 클락션을 울리지 않도록 강력 예외 처리
-        if (currentState == CarState.Parked)
+        if (currentState == CarState.Parked || currentState == CarState.Abandoned)
         {
             blockageTimer = 0f;
             return;
@@ -1203,7 +1206,7 @@ public class CarAI : MonoBehaviour
     private void CaptureRoute()
     {
         // 이미 복귀 중이던 차를 다시 타는 경우엔 기존 기록을 그대로 쓴다
-        if (currentState == CarState.RejoinRoute) return;
+        if (currentState == CarState.RejoinRoute || currentState == CarState.Abandoned) return;
 
         resumeWasCustomer = isCustomerCar;
         switch (currentState)
@@ -1250,15 +1253,6 @@ public class CarAI : MonoBehaviour
         waitTimer = 0f;
         hasTriggeredBlinker = false;
 
-        if (!resumeKeepIntent)
-        {
-            // 의도했던 회전을 이미 마쳤거나 주차장 출신이면, 현재 진행 방향을 새 직진 기준으로 삼는다
-            // (CarAI 출차 후 합류 때 [Fix #3-2]와 같은 이유)
-            intent = TurnIntent.Straight;
-            spawnDirection = resumeRouteDir;
-            hasCrossed = false;
-        }
-
         currentSpeed = 0f;
         if (rb != null) rb.linearVelocity = Vector2.zero;
         StartCoroutine(RadarTickRoutine());
@@ -1270,12 +1264,147 @@ public class CarAI : MonoBehaviour
         if (PubParkingManager.Instance != null
             && PubParkingManager.Instance.TryGetLotExitPath(transform.position, out lotPath, out stopX))
         {
+            ApplyResumeIntent();
             currentDirection = transform.up;
             BeginPubExit(lotPath, stopX);
             return;
         }
 
-        ChangeState(CarState.RejoinRoute);
+        // 도로 위(또는 바로 옆)에서 내렸고 차선까지 가는 길이 막혀 있지 않을 때만 차선으로 복귀한다.
+        // 그 밖의 곳(건물 옆, 밭 등)에서는 건물을 뚫고 가지 않도록 그 자리에 세워 둔다.
+        if (TryPickRejoinRoad())
+        {
+            ApplyResumeIntent();
+            ChangeState(CarState.RejoinRoute);
+        }
+        else
+        {
+            BecomeAbandoned();
+        }
+    }
+
+    // 의도했던 회전을 이미 마쳤거나 주차장 출신이면, 현재 진행 방향을 새 직진 기준으로 삼는다
+    // (CarAI 출차 후 합류 때 [Fix #3-2]와 같은 이유)
+    private void ApplyResumeIntent()
+    {
+        if (resumeKeepIntent) return;
+
+        intent = TurnIntent.Straight;
+        spawnDirection = resumeRouteDir;
+        hasCrossed = false;
+    }
+
+    // ── 하차 후 복귀 / 방치 ──
+    [Header("After Player Exit")]
+    [Tooltip("도로 중심선에서 이 거리 안에 있으면 '도로 위'로 본다 (도로 폭 5칸의 절반 2.5 + 여유)")]
+    [SerializeField] private float roadHalfWidth = 3f;
+    [Tooltip("방치된 차가 화면 밖에 이 시간(초) 이상 있으면 사라진다")]
+    [SerializeField] private float abandonedDespawnSeconds = 20f;
+    [Tooltip("화면 가장자리에서 이만큼 더 벗어나야 '화면 밖'으로 본다 (뷰포트 비율)")]
+    [SerializeField] private float abandonedOffscreenMargin = 0.15f;
+
+    private float abandonedOffscreenTimer = 0f;
+
+    /// <summary>
+    /// 지금 서 있는 곳이 도로 위인지 확인하고, 복귀할 도로 방향(resumeRouteDir)을 정한다.
+    /// 원래 가던 도로 위라면 원래 방향을 그대로 쓰고, 다른 도로 위라면 차가 바라보는 쪽으로 그 도로를 달린다.
+    /// 도로가 아니거나 차선까지 가는 길에 건물/벽이 있으면 false.
+    /// </summary>
+    private bool TryPickRejoinRoad()
+    {
+        Vector2 pos = transform.position;
+        bool onVerticalRoad = Mathf.Abs(pos.x - intersectionCenter.x) <= roadHalfWidth;
+        bool onHorizontalRoad = Mathf.Abs(pos.y - intersectionCenter.y) <= roadHalfWidth;
+        if (!onVerticalRoad && !onHorizontalRoad) return false;
+
+        bool originalIsVertical = Mathf.Abs(resumeRouteDir.x) < 0.5f;
+        bool useVertical;
+        if (onVerticalRoad && onHorizontalRoad) useVertical = originalIsVertical; // 교차로 안: 원래 가던 도로 우선
+        else useVertical = onVerticalRoad;
+
+        if (useVertical != originalIsVertical)
+        {
+            // 원래와 다른 도로에 세웠다: 차가 바라보는 쪽으로 이 도로를 달리게 한다
+            Vector2 facing = transform.up;
+            if (useVertical) resumeRouteDir = new Vector2(0f, facing.y >= 0f ? 1f : -1f);
+            else resumeRouteDir = new Vector2(facing.x >= 0f ? 1f : -1f, 0f);
+            resumeKeepIntent = false;
+            resumeWasCustomer = false;
+            isCustomerCar = false;
+        }
+
+        // 차선 위 합류 지점까지 가는 길에 건물/벽 같은 고정 장애물이 있으면 복귀하지 않는다
+        Vector2 dir = resumeRouteDir;
+        Vector2 rightOfDir = new Vector2(dir.y, -dir.x);
+        float laneCoord = useVertical
+            ? intersectionCenter.x + rightOfDir.x * 1.25f
+            : intersectionCenter.y + rightOfDir.y * 1.25f;
+        float lateral = useVertical ? laneCoord - pos.x : laneCoord - pos.y;
+        float lookAhead = Mathf.Max(3f, Mathf.Abs(lateral) * 1.5f + 2f);
+        Vector2 target = useVertical
+            ? new Vector2(laneCoord, pos.y + dir.y * lookAhead)
+            : new Vector2(pos.x + dir.x * lookAhead, laneCoord);
+
+        return !IsStaticObstacleBetween(pos, target);
+    }
+
+    // 두 점 사이에 움직이지 않는 장애물(건물, 벽 등)이 있는지. 차량/플레이어/NPC/트리거는 장애물로 치지 않는다.
+    private bool IsStaticObstacleBetween(Vector2 from, Vector2 to)
+    {
+        RaycastHit2D[] hits = Physics2D.LinecastAll(from, to);
+        foreach (RaycastHit2D hit in hits)
+        {
+            Collider2D col = hit.collider;
+            if (col == null || col.isTrigger || col.gameObject == gameObject) continue;
+            if (col.transform.IsChildOf(transform)) continue;
+            if (col.GetComponentInParent<CarAI>() != null) continue;
+            if (col.CompareTag("Player") || col.CompareTag("NPC")) continue;
+            return true;
+        }
+        return false;
+    }
+
+    private void BecomeAbandoned()
+    {
+        isCustomerCar = false;
+        isWaitingToEnterPub = false;
+        currentSpeed = 0f;
+        isPathBlocked = false;
+        currentBlockingTarget = null;
+        abandonedOffscreenTimer = 0f;
+        StopBlinker();
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+        ChangeState(CarState.Abandoned);
+    }
+
+    // 방치된 차: 움직이지 않는다. 플레이어가 다시 탈 수 있고, 화면 밖에 오래 있으면 사라진다.
+    private void UpdateAbandoned()
+    {
+        currentSpeed = 0f;
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+
+        if (IsVisibleToCamera())
+        {
+            abandonedOffscreenTimer = 0f;
+            return;
+        }
+
+        abandonedOffscreenTimer += Time.fixedDeltaTime;
+        if (abandonedOffscreenTimer >= abandonedDespawnSeconds)
+        {
+            if (IntersectionManager.Instance != null) IntersectionManager.Instance.NotifyCarCleared(this);
+            Destroy(gameObject);
+        }
+    }
+
+    private bool IsVisibleToCamera()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return false;
+
+        Vector3 view = cam.WorldToViewportPoint(transform.position);
+        float m = abandonedOffscreenMargin;
+        return view.x >= -m && view.x <= 1f + m && view.y >= -m && view.y <= 1f + m;
     }
 
     private void UpdateRejoinRoute()
