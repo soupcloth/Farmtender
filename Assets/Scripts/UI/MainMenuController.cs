@@ -59,6 +59,7 @@ public class MainMenuController : MonoBehaviour
         // 이 매니저들이 생성되기 전이라 Instance가 null이므로 안전하게 스킵됨.)
         if (InventoryManager.Instance != null) InventoryManager.Instance.ResetInventory();
         if (TimeManager.Instance != null) TimeManager.Instance.ResetToNow();
+        if (MoneyManager.Instance != null) MoneyManager.Instance.ResetBalance();
 
         PlayerPrefs.SetInt("IsNewGame", 1);
         PlayerPrefs.Save();

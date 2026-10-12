@@ -93,6 +93,7 @@ public partial class LocalizationManager
         Add("brew_ui_send_failed", "시작하지 못했습니다.", "COULD NOT START.");
         Add("brew_ui_belt_busy", "컨베이어 벨트가 다른 발효통을 옮기는 중입니다.", "THE CONVEYOR IS MOVING ANOTHER TANK.");
         Add("brew_ui_no_shelf", "바 선반을 찾을 수 없습니다.", "BAR SHELF NOT FOUND.");
+        Add("tablet_balance", "잔고", "BALANCE"); // 태블릿 HUD
         Add("brew_ui_close", "닫기 (ESC)", "CLOSE (ESC)");
     }
 

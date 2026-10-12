@@ -1247,37 +1247,8 @@ public static partial class TestSceneSetupTool
 
         fullInvObj.SetActive(false);
         
-        // ── Time UI 패널 생성 (우측 상단) ───────────────────────────
-        GameObject timePanelObj = new GameObject("Time_Panel");
-        timePanelObj.transform.SetParent(canvasObj.transform, false);
-        
-        Image timeBg = timePanelObj.AddComponent<Image>();
-        timeBg.color = new Color(0f, 0f, 0f, 0.95f); // 반투명 검은색 배경
-        
-        RectTransform timeRt = timePanelObj.GetComponent<RectTransform>();
-        timeRt.anchorMin = new Vector2(1f, 1f);
-        timeRt.anchorMax = new Vector2(1f, 1f);
-        timeRt.pivot = new Vector2(1f, 1f);
-        timeRt.anchoredPosition = new Vector2(-20f, -20f); // 우측 상단 여백
-        timeRt.sizeDelta = new Vector2(500f, 150f); // 적당히 긴 사이즈
-
-        GameObject timeTextObj = new GameObject("TimeText");
-        timeTextObj.transform.SetParent(timePanelObj.transform, false);
-        
-        TMPro.TextMeshProUGUI timeTxt = timeTextObj.AddComponent<TMPro.TextMeshProUGUI>();
-        timeTxt.font = loadedFont;
-        timeTxt.fontSize = 48; timeTxt.characterSpacing = 5f;
-        timeTxt.color = Color.white;
-        timeTxt.alignment = TMPro.TextAlignmentOptions.Center;
-        
-        RectTransform timeTxtRt = timeTextObj.GetComponent<RectTransform>();
-        timeTxtRt.anchorMin = Vector2.zero;
-        timeTxtRt.anchorMax = Vector2.one;
-        timeTxtRt.offsetMin = Vector2.zero;
-        timeTxtRt.offsetMax = Vector2.zero;
-        
-        // TimeUI 스크립트 부착
-        timeTextObj.AddComponent<TimeUI>();
+        // ── 태블릿 모양 HUD (우측 상단): 시간과 잔고. 코드는 TestSceneSetupTool.TabletHud.cs ──
+        BuildTabletHud(canvasObj.transform, loadedFont);
 
         // 일시정지 및 설정 메뉴 생성
         SetupPauseMenu(canvasObj.transform, loadedFont);
@@ -1404,6 +1375,9 @@ public static partial class TestSceneSetupTool
 
         LocalizationManager locManager = gm.GetComponent<LocalizationManager>();
         if (locManager == null) locManager = gm.AddComponent<LocalizationManager>();
+
+        // 잔고(돈) 관리. 태블릿 HUD가 이 값을 보여준다
+        if (gm.GetComponent<MoneyManager>() == null) gm.AddComponent<MoneyManager>();
 
         // 공통 버튼 생성 헬퍼
         Button CreateBtn(string name, string text, string textKey, Transform parentTransform, float width = 500, float height = 100)

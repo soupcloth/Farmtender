@@ -71,8 +71,12 @@ public class GameData
     // 저장 형식 버전. 0 = 버전 표시가 없던 예전 파일(양조/카메라 정보 없음), 2 = 양조/카메라/ID 포함,
     // 3 = 양조 타이머를 "끝나는 게임 시각"으로 저장 (elapsedGameMinutes, finishMinute),
     // 5 = 발효통이 바 선반에 올라가 있는지 포함 (SavedTank.barSlot),
-    // 6 = 발효통에서 술을 뽑을 수 있는 남은 횟수 포함 (SavedTank.poursLeft).
+    // 6 = 발효통에서 술을 뽑을 수 있는 남은 횟수 포함 (SavedTank.poursLeft),
+    // 7 = 잔고 포함 (money).
     public int version;
+
+    // 잔고 (version 7부터. 없는 파일을 불러오면 지금 잔고를 그대로 둔다)
+    public int money;
 
     // 누적 게임 시간(분). 양조 타이머의 기준 시계 (TimeManager.ElapsedGameMinutes)
     public double elapsedGameMinutes;

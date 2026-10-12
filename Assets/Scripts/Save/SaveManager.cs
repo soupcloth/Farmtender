@@ -14,7 +14,7 @@ public class SaveManager : MonoBehaviour
     public static SaveManager Instance { get; private set; }
 
     /// <summary>저장 형식 버전 (GameData.version 참고).</summary>
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     // [Fix #1] MainMenuController가 저장 파일 존재 여부를 확인할 때도 같은 경로를 쓰도록
     // static 프로퍼티로 노출 (기존에는 MainMenuController가 "GameData.json"이라는
@@ -181,6 +181,9 @@ public class SaveManager : MonoBehaviour
         {
             Debug.LogWarning("SaveGame: TimeManager를 찾을 수 없습니다.");
         }
+
+        // 2-1. 잔고
+        if (MoneyManager.Instance != null) data.money = MoneyManager.Instance.Balance;
 
         // 3. 인벤토리
         if (InventoryManager.Instance != null)
@@ -414,6 +417,9 @@ public class SaveManager : MonoBehaviour
             // 양조 타이머의 기준 시계도 저장 시점으로 되돌린다 (끝나는 시각과 같은 기준이어야 한다)
             if (data.version >= 3) TimeManager.Instance.SetElapsedGameMinutes(data.elapsedGameMinutes);
         }
+
+        // 2-1. 잔고 (잔고가 없던 예전 저장 파일은 지금 값을 그대로 둔다)
+        if (MoneyManager.Instance != null && data.version >= 7) MoneyManager.Instance.SetBalance(data.money);
 
         // 3. 인벤토리: 전부 비운 뒤 저장된 내용으로 채운다
         if (InventoryManager.Instance != null)
