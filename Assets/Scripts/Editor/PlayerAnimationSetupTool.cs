@@ -7,7 +7,7 @@ using UnityEditor.U2D.Sprites;
 using UnityEngine;
 
 /// <summary>
-/// 메뉴 'Tools > Farmtender > Setup Player Animation'.
+/// 플레이어 애니메이션 준비 (메뉴는 없고, 'Setup Test Scene'이 호출한다).
 /// 라쿤 걷기 스프라이트 시트(Multiple)를 32x32 그리드로 슬라이스하고,
 /// 애니메이션 클립/애니메이터 컨트롤러를 만든다. 이미 있으면 갱신한다(여러 번 실행해도 안전).
 /// 'Setup Test Scene'이 Player를 만들 때도 EnsurePlayerAnimation()을 호출해 Animator를 연결한다.
@@ -25,16 +25,6 @@ public static class PlayerAnimationSetupTool
     private const int CellSize = 32;
     private const int PixelsPerUnit = 16;
     private const float WalkFps = 10f; // 걷기 기준 프레임레이트: 4프레임 한 바퀴 0.4초 (달리기는 Animator 속도 배율로 더 빠르게)
-
-    [MenuItem("Tools/Farmtender/Setup Player Animation")]
-    public static void SetupPlayerAnimation()
-    {
-        if (EnsurePlayerAnimation(out RuntimeAnimatorController controller, out Sprite firstFrame))
-        {
-            Debug.Log($"플레이어 애니메이션 세팅 완료! 컨트롤러: {ControllerPath}", controller);
-            Selection.activeObject = controller;
-        }
-    }
 
     /// <summary>
     /// 시트 슬라이스 → 클립 생성 → 컨트롤러 생성까지 한 번에 수행한다. 시트가 없으면 false.

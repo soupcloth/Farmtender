@@ -14,7 +14,6 @@ public static partial class TestSceneSetupTool
     private const string InteractableLayerName = "Interactable";
     private const string WheatAssetPath = "Assets/Resources/Items/Item_Wheat.asset";
 
-    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "PauseManager", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem", "CanadaGeese_Flock" };
 
     // ── 생성형 테스트 씬 ────────────────────────────────────────────
     // [변경] 예전에는 "Setup Test Scene (전체)"가 git에 올라가는 SampleScene.unity를 열어
@@ -147,44 +146,6 @@ public static partial class TestSceneSetupTool
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 
-    [MenuItem("Tools/Farmtender/Create Test Scene")]
-    public static void CreateTestScene()
-    {
-        int interactableLayer = RegisterLayerIfMissing(InteractableLayerName);
-        if (interactableLayer == -1)
-        {
-            Debug.LogError("빈 유저 레이어 슬롯이 없어 'Interactable' 레이어를 등록할 수 없습니다.");
-            return;
-        }
-
-        TileIndicator indicator = CreateFarmingEnvironment();
-        GameObject player = CreatePlayer(interactableLayer, indicator);
-        SetupMainCamera(player);
-        SetupPubArea(player);
-        
-        ItemData wheatItem = GetOrCreateWheatAsset();
-        ItemData hopItem = GetOrCreateHopAsset();
-        CreateInventoryManager(wheatItem, hopItem);
-        CreateTimeManager();
-        
-        // CreateHarvestWheat(wheatItem, interactableLayer); // 더 이상 들판에 밀을 생성하지 않음
-        CreateHUDCanvas();
-        CreateCarSystem();
-
-        InjectWaypointsToPubManager();
-
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("테스트 오브젝트 생성 완료!");
-    }
-
-    [MenuItem("Tools/Farmtender/Delete Test Scene")]
-    public static void DeleteTestScene()
-    {
-        CleanupExistingObjects();
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("테스트 오브젝트 삭제 완료!");
-    }
-
     // 예전에 SampleScene에 손으로 배치했던 펍 진입 웨이포인트 좌표(월드 좌표).
     // 생성 씬은 매번 빈 씬에서 시작하므로 여기서 코드로 다시 만든다. 위치를 바꾸려면 이 표를 수정한다.
     private static readonly (string group, (string name, Vector2 pos)[] points)[] EnterWaypointData =
@@ -271,32 +232,6 @@ public static partial class TestSceneSetupTool
     // ═══════════════════════════════════════════════════════════
     //  기존 오브젝트 클린업
     // ═══════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// 씬에 이미 존재하는 테스트 오브젝트들을 찾아 제거합니다.
-    /// 메뉴를 여러 번 실행해도 중복 생성되지 않도록 보장합니다.
-    /// </summary>
-    private static void CleanupExistingObjects()
-    {
-        int destroyedCount = 0;
-
-        // 비활성 오브젝트까지 포함하여 씬 전체를 1회만 탐색
-        GameObject[] allObjects = GameObject.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
-
-        foreach (GameObject go in allObjects)
-        {
-            if (go != null && System.Array.IndexOf(CleanupTargets, go.name) >= 0)
-            {
-                Object.DestroyImmediate(go);
-                destroyedCount++;
-            }
-        }
-
-        if (destroyedCount > 0)
-        {
-            Debug.Log($"기존 테스트 오브젝트 {destroyedCount}개를 정리했습니다.");
-        }
-    }
 
     // ═══════════════════════════════════════════════════════════
     //  레이어 등록
