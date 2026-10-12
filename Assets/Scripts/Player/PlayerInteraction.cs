@@ -20,6 +20,10 @@ public class PlayerInteraction : MonoBehaviour
 
     private Vector2? overrideInteractionPos = null;
 
+    // 캐릭터 위치에서 마우스 커서까지의 방향과 거리 (최대 거리로 제한된 값). 매 프레임 갱신한다.
+    private Vector2 mouseOffset;
+    private bool hasMouseOffset;
+
     private void Awake()
     {
         playerController = GetComponent<PlayerController>();
@@ -36,33 +40,25 @@ public class PlayerInteraction : MonoBehaviour
         if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) return;
         if (BrewingUIManager.IsOpen) return; // 양조 UI가 열려 있는 동안은 상호작용/괭이질 입력 무시
 
-        // 마우스 입력 시 상호작용 위치를 마우스 커서(제한된 거리 내)로 오버라이드
-        if (!UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())
+        // 상호작용하는 칸(노란 표시)은 항상 마우스 커서가 정한다. 걷는 중에도, 멈춰 있을 때도 같다.
+        // 커서가 캐릭터에서 멀리 있으면 캐릭터 주변(최대 거리)까지만 따라간다.
+        // 커서가 UI 위에 있을 때는 마지막 방향을 유지한다 (캐릭터가 움직이면 같이 따라 움직인다).
+        bool pointerOverUI = UnityEngine.EventSystems.EventSystem.current != null
+            && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+        if (!pointerOverUI && Camera.main != null)
         {
-            if (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetAxis("Mouse X") != 0 || Input.GetAxis("Mouse Y") != 0)
-            {
-                Vector3 mouseWorldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-                Vector2 playerPos = transform.position;
-                Vector2 toMouse = (Vector2)mouseWorldPos - playerPos;
-                
-                // 최대 상호작용 거리 제한 (캐릭터 주변)
-                float maxDist = interactDistance * 1.5f; 
-                if (toMouse.magnitude > maxDist)
-                {
-                    mouseWorldPos = playerPos + toMouse.normalized * maxDist;
-                }
-                overrideInteractionPos = mouseWorldPos;
-            }
+            Vector2 mouseWorldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+            Vector2 toMouse = mouseWorldPos - (Vector2)transform.position;
+
+            float maxDist = interactDistance * 1.5f;
+            if (toMouse.magnitude > maxDist) toMouse = toMouse.normalized * maxDist;
+
+            mouseOffset = toMouse;
+            hasMouseOffset = true;
         }
 
-        // 방향키 또는 WASD 입력 시 다시 캐릭터가 바라보는 정면으로 초기화
-        if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow) || 
-            Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow) ||
-            Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) || 
-            Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D))
-        {
-            overrideInteractionPos = null;
-        }
+        if (hasMouseOffset)
+            overrideInteractionPos = (Vector2)transform.position + mouseOffset;
 
         // 1. 레이캐스트/오버랩으로 상호작용 가능한 대상 탐색
         Collider2D[] colliders = Physics2D.OverlapCircleAll(GetInteractionPosition(), interactRadius, interactLayer);
