@@ -56,6 +56,12 @@ public class KegDeliverySystem : MonoBehaviour
     [SerializeField] private float armDescendSeconds = 0.8f;
     [SerializeField] private float armCarrySeconds = 0.9f;
     [SerializeField] private float armRetractSeconds = 0.6f;
+    [Tooltip("기계 팔이 통을 집은 뒤 옮기기 전에 들어 올리는 높이")]
+    [SerializeField] private float armLiftHeight = 0.55f;
+    [Tooltip("들어 올리는 데 걸리는 시간(초)")]
+    [SerializeField] private float armLiftSeconds = 0.35f;
+    [Tooltip("들어 올렸을 때 통이 커 보이는 비율 (화면 쪽으로 들린 느낌)")]
+    [SerializeField] private float armLiftScale = 1.08f;
 
     [Header("Sorting")]
     [SerializeField] private int breweryTankOrder = 2;  // 바닥 벨트 위, 플레이어(5) 아래
@@ -327,7 +333,12 @@ public class KegDeliverySystem : MonoBehaviour
         CreateArm();
         yield return MoveArm(beltStop.x, topY, topY, gripY, 1f, 1f, armDescendSeconds, false);
         yield return MoveArm(beltStop.x, topY, gripY, gripY, 1f, 0f, 0.2f, false);       // 집게 오므리기
-        yield return MoveArm(beltStop.x, topY, gripY, placeY, 0f, 0f, armCarrySeconds, true);
+
+        // 벨트에서 살짝 들어 올렸다가(통이 조금 커 보인다) 잠깐 멈춘 뒤, 선반 자리로 내려놓는다
+        float liftedY = gripY + armLiftHeight;
+        yield return MoveArm(beltStop.x, topY, gripY, liftedY, 0f, 0f, armLiftSeconds, true, 1f, armLiftScale);
+        yield return new WaitForSeconds(0.12f);
+        yield return MoveArm(beltStop.x, topY, liftedY, placeY, 0f, 0f, armCarrySeconds, true, armLiftScale, 1f);
 
         // 내려놓기: 여기서부터 통은 선반에 있다 (선반이 자기 그림을 만든다)
         Destroy(cargo);
@@ -370,7 +381,12 @@ public class KegDeliverySystem : MonoBehaviour
         CreateArm();
         yield return MoveArm(slotPos.x, topY, topY, placeY, 1f, 1f, armDescendSeconds, false);
         yield return MoveArm(slotPos.x, topY, placeY, placeY, 1f, 0f, 0.2f, false);     // 집게 오므리기
-        yield return MoveArm(slotPos.x, topY, placeY, gripY, 0f, 0f, armCarrySeconds, true);
+
+        // 선반에서 벨트보다 조금 높이 들어 올렸다가(통이 조금 커 보인다) 잠깐 멈춘 뒤, 벨트 위에 내려놓는다
+        float liftedY = gripY + armLiftHeight;
+        yield return MoveArm(slotPos.x, topY, placeY, liftedY, 0f, 0f, armCarrySeconds, true, 1f, armLiftScale);
+        yield return new WaitForSeconds(0.12f);
+        yield return MoveArm(slotPos.x, topY, liftedY, gripY, 0f, 0f, armLiftSeconds, true, armLiftScale, 1f);
         SetCargo(beltStop, Quaternion.identity);
         yield return MoveArm(slotPos.x, topY, gripY, topY, 0f, 1f, armRetractSeconds, false);
         DestroyArm();
@@ -512,8 +528,10 @@ public class KegDeliverySystem : MonoBehaviour
     /// <summary>
     /// 팔 끝을 fromTipY에서 toTipY로 움직인다. open은 집게가 벌어진 정도(0~1).
     /// carry가 true면 통(cargo)이 팔에 매달려 같이 움직이고 살짝 흔들린다.
+    /// fromScale/toScale은 매달린 통의 크기 변화 (들어 올리면 조금 커 보이게).
     /// </summary>
-    private IEnumerator MoveArm(float x, float topY, float fromTipY, float toTipY, float fromOpen, float toOpen, float seconds, bool carry)
+    private IEnumerator MoveArm(float x, float topY, float fromTipY, float toTipY, float fromOpen, float toOpen, float seconds, bool carry,
+        float fromScale = 1f, float toScale = 1f)
     {
         for (float t = 0f; t < seconds; t += Time.deltaTime)
         {
@@ -525,12 +543,17 @@ public class KegDeliverySystem : MonoBehaviour
             {
                 float sway = Mathf.Sin(t * 14f) * 0.04f * (1f - k);
                 cargo.transform.position = new Vector3(x + sway, tipY - GripOffset, 0f);
+                cargo.transform.localScale = Vector3.one * Mathf.Lerp(fromScale, toScale, k);
             }
             yield return null;
         }
 
         PlaceArm(x, topY, toTipY, toOpen);
-        if (carry && cargo != null) cargo.transform.position = new Vector3(x, toTipY - GripOffset, 0f);
+        if (carry && cargo != null)
+        {
+            cargo.transform.position = new Vector3(x, toTipY - GripOffset, 0f);
+            cargo.transform.localScale = Vector3.one * toScale;
+        }
     }
 
     private void PlaceArm(float x, float topY, float tipY, float open)
