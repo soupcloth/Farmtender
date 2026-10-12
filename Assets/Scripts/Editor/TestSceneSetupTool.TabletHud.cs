@@ -117,8 +117,8 @@ public static partial class TestSceneSetupTool
     }
 
     /// <summary>
-    /// 화폐 기호 "홉": 글자 H에 대각선 줄 하나를 그은 모양 ($처럼 글자에 줄을 그은 기호).
-    /// 글꼴에 그런 글자가 없어도 되도록, H 글자 위에 기울인 얇은 막대를 겹쳐서 만든다.
+    /// 홉달러(Hop Dollar) 기호: 글자 H의 한가운데를 세로줄이 위아래로 관통하는 모양 ($와 같은 방식).
+    /// 글꼴에 그런 글자가 없어도 되도록, H 글자 위에 얇은 세로 막대를 겹쳐서 만든다.
     /// </summary>
     private static void BuildHopSymbol(Transform parent, TMP_FontAsset font, float fontSize, Color color)
     {
@@ -126,20 +126,19 @@ public static partial class TestSceneSetupTool
         symbol.transform.SetParent(parent, false);
         LayoutElement size = symbol.AddComponent<LayoutElement>();
         size.preferredWidth = fontSize * 0.78f;
-        size.preferredHeight = fontSize * 1.2f;
+        size.preferredHeight = fontSize * 1.3f;
 
         TextMeshProUGUI letter = CreateTabletText("H", symbol.transform, font, "H", fontSize, color, TextAlignmentOptions.Center);
         StretchTablet(letter.rectTransform, 0f, 0f, 0f, 0f);
 
-        // 대각선 줄: 왼쪽 아래에서 오른쪽 위로. 글자보다 조금 길게 삐져나오게 해서 잘 보이게 한다.
-        Image slash = CreateTabletImage("Slash", symbol.transform, color);
-        RectTransform slashRt = slash.rectTransform;
-        slashRt.anchorMin = new Vector2(0.5f, 0.5f);
-        slashRt.anchorMax = new Vector2(0.5f, 0.5f);
-        slashRt.pivot = new Vector2(0.5f, 0.5f);
-        slashRt.anchoredPosition = Vector2.zero;
-        slashRt.sizeDelta = new Vector2(fontSize * 1.15f, Mathf.Max(3f, fontSize * 0.09f));
-        slashRt.localRotation = Quaternion.Euler(0f, 0f, 52f);
+        // 세로줄: 글자의 두 기둥 사이 한가운데를 지나고, 위아래로 글자 밖까지 삐져나와서 $처럼 보인다
+        Image stroke = CreateTabletImage("Stroke", symbol.transform, color);
+        RectTransform strokeRt = stroke.rectTransform;
+        strokeRt.anchorMin = new Vector2(0.5f, 0.5f);
+        strokeRt.anchorMax = new Vector2(0.5f, 0.5f);
+        strokeRt.pivot = new Vector2(0.5f, 0.5f);
+        strokeRt.anchoredPosition = Vector2.zero;
+        strokeRt.sizeDelta = new Vector2(Mathf.Max(3f, fontSize * 0.09f), fontSize * 1.25f);
     }
 
     private static Image CreateTabletImage(string name, Transform parent, Color color)

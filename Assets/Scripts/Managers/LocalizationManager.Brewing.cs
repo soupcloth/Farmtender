@@ -94,7 +94,7 @@ public partial class LocalizationManager
         Add("brew_ui_belt_busy", "컨베이어 벨트가 다른 발효통을 옮기는 중입니다.", "THE CONVEYOR IS MOVING ANOTHER TANK.");
         Add("brew_ui_no_shelf", "바 선반을 찾을 수 없습니다.", "BAR SHELF NOT FOUND.");
         Add("tablet_balance", "잔고", "BALANCE"); // 태블릿 HUD
-        Add("currency_name", "홉달러", "HOP DOLLAR"); // 화폐 이름. 기호는 H에 대각선 줄을 그은 모양 (HUD가 그린다)
+        Add("currency_name", "홉달러", "HOP DOLLAR"); // 화폐 이름. 기호는 H를 세로줄이 관통하는 모양 (HUD가 그린다)
         Add("brew_ui_close", "닫기 (ESC)", "CLOSE (ESC)");
     }
 
