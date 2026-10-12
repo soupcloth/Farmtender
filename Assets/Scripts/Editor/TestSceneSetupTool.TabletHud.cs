@@ -90,22 +90,10 @@ public static partial class TestSceneSetupTool
         StretchTablet(moneyLabel.rectTransform, SidePadding, 0f, SidePadding, 0f);
         moneyLabel.gameObject.AddComponent<LocalizedText>().textKey = "tablet_balance";
 
-        // 금액: 화폐 기호(홉) + 숫자를 오른쪽에 붙여 나란히 놓는다. 숫자 자릿수가 바뀌어도 기호가 바로 앞에 붙어 다닌다.
-        GameObject amountObj = new GameObject("Money_Amount", typeof(RectTransform));
-        amountObj.transform.SetParent(moneyRow.transform, false);
-        StretchTablet((RectTransform)amountObj.transform, SidePadding, 0f, SidePadding, 0f);
-        HorizontalLayoutGroup amountLayout = amountObj.AddComponent<HorizontalLayoutGroup>();
-        amountLayout.childAlignment = TextAnchor.MiddleRight;
-        amountLayout.spacing = 8f;
-        amountLayout.childControlWidth = true;
-        amountLayout.childControlHeight = true;
-        amountLayout.childForceExpandWidth = false;
-        amountLayout.childForceExpandHeight = false;
-
-        BuildHopSymbol(amountObj.transform, font, 36f, TabletMoneyColor);
-
-        TextMeshProUGUI moneyText = CreateTabletText("Money_Text", amountObj.transform, font, "0", 36f, TabletMoneyColor, TextAlignmentOptions.Right);
+        // 금액: "HOPE$ 1,000"처럼 화폐 표기를 숫자 앞에 붙인다 (홍콩달러 HK$와 같은 방식). 글자는 MoneyUI가 만든다.
+        TextMeshProUGUI moneyText = CreateTabletText("Money_Text", moneyRow.transform, font, "HOPE$ 0", 34f, TabletMoneyColor, TextAlignmentOptions.Right);
         moneyText.textWrappingMode = TextWrappingModes.NoWrap;
+        StretchTablet(moneyText.rectTransform, SidePadding, 0f, SidePadding, 0f);
         moneyText.gameObject.AddComponent<MoneyUI>();
 
         // ── 날짜와 시각 (상태 줄과 잔고 줄 사이). TimeUI가 "날짜 줄바꿈 시:분"으로 채운다 ──
@@ -114,31 +102,6 @@ public static partial class TestSceneSetupTool
         timeText.lineSpacing = 6f;
         StretchTablet(timeText.rectTransform, 8f, MoneyRowHeight, 8f, BarHeight);
         timeText.gameObject.AddComponent<TimeUI>();
-    }
-
-    /// <summary>
-    /// 홉달러(Hop Dollar) 기호: 글자 H의 한가운데를 세로줄이 위아래로 관통하는 모양 ($와 같은 방식).
-    /// 글꼴에 그런 글자가 없어도 되도록, H 글자 위에 얇은 세로 막대를 겹쳐서 만든다.
-    /// </summary>
-    private static void BuildHopSymbol(Transform parent, TMP_FontAsset font, float fontSize, Color color)
-    {
-        GameObject symbol = new GameObject("Hop_Symbol", typeof(RectTransform));
-        symbol.transform.SetParent(parent, false);
-        LayoutElement size = symbol.AddComponent<LayoutElement>();
-        size.preferredWidth = fontSize * 0.78f;
-        size.preferredHeight = fontSize * 1.3f;
-
-        TextMeshProUGUI letter = CreateTabletText("H", symbol.transform, font, "H", fontSize, color, TextAlignmentOptions.Center);
-        StretchTablet(letter.rectTransform, 0f, 0f, 0f, 0f);
-
-        // 세로줄: 글자의 두 기둥 사이 한가운데를 지나고, 위아래로 글자 밖까지 삐져나와서 $처럼 보인다
-        Image stroke = CreateTabletImage("Stroke", symbol.transform, color);
-        RectTransform strokeRt = stroke.rectTransform;
-        strokeRt.anchorMin = new Vector2(0.5f, 0.5f);
-        strokeRt.anchorMax = new Vector2(0.5f, 0.5f);
-        strokeRt.pivot = new Vector2(0.5f, 0.5f);
-        strokeRt.anchoredPosition = Vector2.zero;
-        strokeRt.sizeDelta = new Vector2(Mathf.Max(3f, fontSize * 0.09f), fontSize * 1.25f);
     }
 
     private static Image CreateTabletImage(string name, Transform parent, Color color)
