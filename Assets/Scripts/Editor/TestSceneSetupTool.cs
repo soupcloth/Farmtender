@@ -1959,6 +1959,9 @@ public static partial class TestSceneSetupTool
         // 펍 바 (오른쪽 위 계단을 가리지 않는 ㄴ자 카운터와 의자). 코드는 TestSceneSetupTool.PubBar.cs
         BuildPubBar(pubInterior.transform);
 
+        // 술통 배송 설비 (북쪽 벽의 벨트/승강기 문, 그 앞의 술통 선반 4칸). 코드는 TestSceneSetupTool.KegDelivery.cs
+        BuildPubKegStation(pubInterior.transform);
+
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
         // ==========================================

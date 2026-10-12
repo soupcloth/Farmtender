@@ -38,6 +38,7 @@ public partial class LocalizationManager
         Add("brew_status_done", "{0} 원액 완료", "{0} WORT READY");
         Add("brew_status_wait", "이송 대기", "READY TO TRANSFER");
         Add("brew_status_transferring", "이송 중...", "TRANSFERRING...");
+        Add("brew_status_shipping", "바로 보내는 중...", "SENDING TO BAR...");
         Add("brew_tank_fermenting", "{0} 발효 중", "FERMENTING {0}");
         Add("brew_tank_ready", "{0} 완성!", "{0} READY!");
 
@@ -47,6 +48,10 @@ public partial class LocalizationManager
         Add("brew_prompt_ignite", "[E] {0}: 점화하기", "[E] {0}: IGNITE");
         Add("brew_prompt_boiling", "[E] {0}: 끓이는 중 ({1})", "[E] {0}: BOILING ({1})");
         Add("brew_prompt_done", "[E] {0}: 발효통으로 보내기", "[E] {0}: SEND TO TANK");
+        Add("brew_prompt_ship", "[E] {0}: 바 선반으로 보내기", "[E] {0}: SEND TO BAR");
+        Add("bar_keg_prompt_take", "[E] {0}번 자리: {1} x{2} 꺼내기", "[E] SLOT {0}: TAKE {1} x{2}");
+        Add("bar_keg_prompt_reserved", "{0}번 자리: 술통이 오는 중", "SLOT {0}: KEG ON THE WAY");
+        Add("bar_keg_prompt_empty", "{0}번 자리: 비어 있음", "SLOT {0}: EMPTY");
         Add("brew_prompt_collect", "[E] 수확하기 ({0} x{1})", "[E] COLLECT ({0} x{1})");
         Add("brew_prompt_full", "{0}: 인벤토리가 가득 찼습니다", "{0}: INVENTORY FULL");
 
@@ -73,6 +78,13 @@ public partial class LocalizationManager
         Add("brew_ui_transfer", "이송 시작", "TRANSFER");
         Add("brew_ui_transferred", "{0} 원액을 {1}(으)로 보냈습니다. 발효가 시작됩니다.", "{0} WORT SENT TO {1}. FERMENTATION STARTED.");
         Add("brew_ui_transfer_failed", "이송에 실패했습니다.", "TRANSFER FAILED.");
+        Add("brew_ui_choose_slot", "술통을 놓을 바 선반 자리를 고르세요 (빈 자리)", "CHOOSE AN EMPTY BAR SHELF SLOT");
+        Add("brew_ui_slot_empty", "빈 자리", "EMPTY");
+        Add("brew_ui_slot_reserved", "오는 중", "ON THE WAY");
+        Add("brew_ui_send", "보내기", "SEND");
+        Add("brew_ui_send_failed", "보내기에 실패했습니다.", "COULD NOT SEND.");
+        Add("brew_ui_belt_busy", "컨베이어 벨트가 다른 술통을 옮기는 중입니다.", "THE CONVEYOR IS MOVING ANOTHER KEG.");
+        Add("brew_ui_no_shelf", "바 선반을 찾을 수 없습니다.", "BAR SHELF NOT FOUND.");
         Add("brew_ui_close", "닫기 (ESC)", "CLOSE (ESC)");
     }
 
