@@ -2,7 +2,8 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 플레이어의 잔고(돈)를 관리한다. 씬이 바뀌어도 유지되고, 저장 파일에 함께 저장된다.
+/// 플레이어의 잔고(돈)를 관리한다. 화폐 단위는 "홉달러(Hop Dollar)"이고 기호는 H에 대각선 줄을 그은 모양이다.
+/// 씬이 바뀌어도 유지되고, 저장 파일에 함께 저장된다.
 /// 잔고가 바뀌면 OnBalanceChanged로 알려서 화면(태블릿 HUD 등)이 스스로 갱신하게 한다.
 /// </summary>
 public class MoneyManager : MonoBehaviour
