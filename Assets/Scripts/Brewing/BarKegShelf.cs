@@ -1,18 +1,17 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 public enum KegSlotState
 {
-    Empty,    // 비어 있음 (술통을 받을 수 있음)
-    Reserved, // 술통이 오는 중 (다른 배송이 고르지 못하게 예약)
-    Filled    // 술통이 놓여 있음
+    Empty,    // 비어 있음 (발효통을 받을 수 있음)
+    Reserved, // 발효통이 오는 중이거나 내려가는 중 (다른 이동이 고르지 못하게 잠금)
+    Filled    // 발효통이 놓여 있음
 }
 
 /// <summary>
-/// 펍 바의 술통 선반. 자리가 4개이고 0번이 맨 오른쪽, 3번이 맨 왼쪽이다 (오른쪽부터 채워 나가는 순서).
-/// 지하 양조장에서 보낸 술통이 컨베이어 벨트와 기계 팔을 거쳐 여기에 놓인다 (KegDeliverySystem).
-/// 화면(UI)과 무관한 데이터 컴포넌트라서 양조 화면, 태블릿 등 어디서든 상태를 읽고 쓸 수 있다.
+/// 펍 바의 발효통 선반. 자리가 4개이고 0번이 맨 오른쪽, 3번이 맨 왼쪽이다 (오른쪽부터 채워 나가는 순서).
+/// 지하 양조장의 발효통이 통째로 컨베이어 벨트와 기계 팔을 거쳐 여기에 놓이고, 다시 지하로 내려갈 수도 있다
+/// (KegDeliverySystem). 화면(UI)과 무관한 데이터 컴포넌트라서 양조 화면, 태블릿 등 어디서든 읽고 쓸 수 있다.
 /// </summary>
 public class BarKegShelf : MonoBehaviour
 {
@@ -20,17 +19,16 @@ public class BarKegShelf : MonoBehaviour
 
     public const int SlotCount = 4;
 
-    [Tooltip("술통이 놓이는 위치 (0 = 맨 오른쪽)")]
+    [Tooltip("발효통이 놓이는 위치 (0 = 맨 오른쪽)")]
     [SerializeField] private Transform[] kegPoints = new Transform[SlotCount];
     [Tooltip("자리마다 달린 표시등 (없어도 된다)")]
     [SerializeField] private SpriteRenderer[] slotLamps = new SpriteRenderer[SlotCount];
-    [Tooltip("선반 위 술통을 그리는 순서 (플레이어 5보다 낮게)")]
-    [SerializeField] private int kegSortingOrder = 3;
+    [Tooltip("선반 위 발효통을 그리는 순서 (플레이어 5보다 낮게)")]
+    [SerializeField] private int tankSortingOrder = 3;
 
     private readonly KegSlotState[] states = new KegSlotState[SlotCount];
-    private readonly BrewRecipe[] recipes = new BrewRecipe[SlotCount];
-    private readonly int[] amounts = new int[SlotCount];
-    private readonly GameObject[] kegObjects = new GameObject[SlotCount];
+    private readonly FermentationTank[] tanks = new FermentationTank[SlotCount];
+    private readonly GameObject[] tankVisuals = new GameObject[SlotCount];
 
     /// <summary>자리 상태가 바뀌면 알린다.</summary>
     public event Action Changed;
@@ -39,7 +37,7 @@ public class BarKegShelf : MonoBehaviour
     private static readonly Color LampReserved = new Color(1f, 0.70f, 0.15f);
     private static readonly Color LampFilled = new Color(0.35f, 0.85f, 0.40f);
 
-    public int KegSortingOrder => kegSortingOrder;
+    public int TankSortingOrder => tankSortingOrder;
 
     public void Setup(Transform[] points, SpriteRenderer[] lamps)
     {
@@ -59,7 +57,7 @@ public class BarKegShelf : MonoBehaviour
 
     private void Update()
     {
-        // 표시등: 빈 자리는 꺼짐, 오는 중은 깜빡임, 놓여 있으면 켜짐
+        // 표시등: 빈 자리는 꺼짐, 이동 중은 깜빡임, 놓여 있으면 켜짐
         if (slotLamps == null) return;
         for (int i = 0; i < SlotCount && i < slotLamps.Length; i++)
         {
@@ -86,10 +84,10 @@ public class BarKegShelf : MonoBehaviour
 
     private static bool IsValid(int slot) => slot >= 0 && slot < SlotCount;
 
-    public KegSlotState GetState(int slot) => IsValid(slot) ? states[slot] : KegSlotState.Filled;
-    public BrewRecipe GetRecipe(int slot) => IsValid(slot) ? recipes[slot] : null;
-    public int GetAmount(int slot) => IsValid(slot) ? amounts[slot] : 0;
+    public KegSlotState GetState(int slot) => IsValid(slot) ? states[slot] : KegSlotState.Reserved;
+    public FermentationTank GetTank(int slot) => IsValid(slot) ? tanks[slot] : null;
     public bool IsFree(int slot) => IsValid(slot) && states[slot] == KegSlotState.Empty;
+    public bool IsFilled(int slot) => IsValid(slot) && states[slot] == KegSlotState.Filled && tanks[slot] != null;
 
     /// <summary>비어 있는 자리가 하나라도 있는지.</summary>
     public bool HasFreeSlot()
@@ -99,8 +97,8 @@ public class BarKegShelf : MonoBehaviour
         return false;
     }
 
-    /// <summary>술통이 놓일 위치 (월드 좌표).</summary>
-    public Vector2 GetKegPosition(int slot)
+    /// <summary>발효통이 놓일 위치 (월드 좌표, 통의 중심).</summary>
+    public Vector2 GetTankPosition(int slot)
     {
         if (IsValid(slot) && kegPoints != null && slot < kegPoints.Length && kegPoints[slot] != null)
             return kegPoints[slot].position;
@@ -111,7 +109,7 @@ public class BarKegShelf : MonoBehaviour
     //  쓰기
     // ═══════════════════════════════════════════════════════════
 
-    /// <summary>배송을 시작할 때 자리를 예약한다. 비어 있지 않으면 false.</summary>
+    /// <summary>올려 보내기를 시작할 때 빈 자리를 잠근다. 비어 있지 않으면 false.</summary>
     public bool Reserve(int slot)
     {
         if (!IsFree(slot)) return false;
@@ -121,37 +119,53 @@ public class BarKegShelf : MonoBehaviour
         return true;
     }
 
-    /// <summary>배송이 실패하거나 중단됐을 때 예약을 푼다.</summary>
+    /// <summary>올려 보내기가 실패하거나 중단됐을 때 잠금을 풀어 빈 자리로 되돌린다.</summary>
     public void CancelReserve(int slot)
     {
         if (!IsValid(slot) || states[slot] != KegSlotState.Reserved) return;
 
+        tanks[slot] = null;
         states[slot] = KegSlotState.Empty;
+        RebuildVisual(slot);
         NotifyChanged();
     }
 
-    /// <summary>술통을 자리에 놓는다 (예약했던 자리 또는 빈 자리). 이미 술통이 있으면 false.</summary>
-    public bool Fill(int slot, BrewRecipe recipe, int amount)
+    /// <summary>발효통을 자리에 놓는다 (잠가 둔 자리 또는 빈 자리). 이미 통이 있으면 false.</summary>
+    public bool Place(int slot, FermentationTank tank)
     {
-        if (!IsValid(slot) || recipe == null || states[slot] == KegSlotState.Filled) return false;
+        if (!IsValid(slot) || tank == null || states[slot] == KegSlotState.Filled) return false;
 
         states[slot] = KegSlotState.Filled;
-        recipes[slot] = recipe;
-        amounts[slot] = Mathf.Max(0, amount);
-        RebuildKegVisual(slot);
+        tanks[slot] = tank;
+        RebuildVisual(slot);
         NotifyChanged();
         return true;
     }
 
-    /// <summary>자리를 비운다.</summary>
+    /// <summary>
+    /// 내려 보내기를 시작할 때 호출: 선반에서 통을 들어내고 자리를 잠근다 (통 그림은 이동 연출이 맡는다).
+    /// 들어낸 통을 돌려준다. 통이 없으면 null.
+    /// </summary>
+    public FermentationTank TakeForLowering(int slot)
+    {
+        if (!IsFilled(slot)) return null;
+
+        FermentationTank tank = tanks[slot];
+        tanks[slot] = null;
+        states[slot] = KegSlotState.Reserved;
+        RebuildVisual(slot);
+        NotifyChanged();
+        return tank;
+    }
+
+    /// <summary>내려 보내기가 끝났을 때 자리를 비운다.</summary>
     public void Clear(int slot)
     {
         if (!IsValid(slot)) return;
 
         states[slot] = KegSlotState.Empty;
-        recipes[slot] = null;
-        amounts[slot] = 0;
-        RebuildKegVisual(slot);
+        tanks[slot] = null;
+        RebuildVisual(slot);
         NotifyChanged();
     }
 
@@ -161,52 +175,26 @@ public class BarKegShelf : MonoBehaviour
         for (int i = 0; i < SlotCount; i++)
         {
             states[i] = KegSlotState.Empty;
-            recipes[i] = null;
-            amounts[i] = 0;
-            RebuildKegVisual(i);
+            tanks[i] = null;
+            RebuildVisual(i);
         }
         NotifyChanged();
     }
 
-    /// <summary>
-    /// 임시 기능: 선반의 술통에서 술을 전부 인벤토리로 꺼내고 자리를 비운다.
-    /// (손님에게 따라 주는 기능이 생기면 그쪽으로 바꾼다)
-    /// 인벤토리에 자리가 없으면 아무것도 바꾸지 않고 false.
-    /// </summary>
-    public bool TryTakeAll(int slot)
+    private void RebuildVisual(int slot)
     {
-        if (!IsValid(slot) || states[slot] != KegSlotState.Filled) return false;
-
-        BrewRecipe recipe = recipes[slot];
-        if (recipe != null && recipe.resultItem != null && amounts[slot] > 0)
+        if (tankVisuals[slot] != null)
         {
-            if (InventoryManager.Instance == null) return false;
-
-            List<KeyValuePair<ItemData, int>> items = new List<KeyValuePair<ItemData, int>>
-            {
-                new KeyValuePair<ItemData, int>(recipe.resultItem, amounts[slot])
-            };
-            if (!InventoryManager.Instance.TryAddItems(items)) return false;
+            Destroy(tankVisuals[slot]);
+            tankVisuals[slot] = null;
         }
 
-        Clear(slot);
-        return true;
-    }
+        if (states[slot] != KegSlotState.Filled || tanks[slot] == null) return;
 
-    private void RebuildKegVisual(int slot)
-    {
-        if (kegObjects[slot] != null)
-        {
-            Destroy(kegObjects[slot]);
-            kegObjects[slot] = null;
-        }
-
-        if (states[slot] != KegSlotState.Filled) return;
-
-        GameObject keg = KegVisual.Create(transform, true, recipes[slot], kegSortingOrder);
-        Vector2 pos = GetKegPosition(slot);
-        keg.transform.position = new Vector3(pos.x, pos.y, 0f);
-        kegObjects[slot] = keg;
+        GameObject visual = TankVisual.Create(transform, true, tanks[slot].Recipe, tankSortingOrder);
+        Vector2 pos = GetTankPosition(slot);
+        visual.transform.position = new Vector3(pos.x, pos.y, 0f);
+        tankVisuals[slot] = visual;
     }
 
     private void NotifyChanged()

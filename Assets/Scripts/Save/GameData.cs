@@ -51,16 +51,6 @@ public class SavedKettle
     public List<SavedIngredient> loaded = new List<SavedIngredient>();
 }
 
-/// <summary>바 선반 자리 하나에 놓인 술통.</summary>
-[Serializable]
-public class SavedBarKeg
-{
-    public int slot;          // 0 = 맨 오른쪽
-    public string recipeName;
-    public string recipeId;
-    public int amount;
-}
-
 /// <summary>발효통 하나의 저장 상태.</summary>
 [Serializable]
 public class SavedTank
@@ -71,6 +61,7 @@ public class SavedTank
     public string recipeId;
     public float remainingSeconds; // 예전(version 2) 저장 파일용
     public double finishMinute;    // 발효가 끝나는 시각 (누적 게임 분)
+    public int barSlot = -1;       // 바 선반에 올라가 있으면 자리 번호(0 = 맨 오른쪽), 지하 제자리에 있으면 -1 (version 5부터)
 }
 
 [Serializable]
@@ -78,7 +69,7 @@ public class GameData
 {
     // 저장 형식 버전. 0 = 버전 표시가 없던 예전 파일(양조/카메라 정보 없음), 2 = 양조/카메라/ID 포함,
     // 3 = 양조 타이머를 "끝나는 게임 시각"으로 저장 (elapsedGameMinutes, finishMinute),
-    // 4 = 바 선반의 술통 포함 (barKegData).
+    // 5 = 발효통이 바 선반에 올라가 있는지 포함 (SavedTank.barSlot).
     public int version;
 
     // 누적 게임 시간(분). 양조 타이머의 기준 시계 (TimeManager.ElapsedGameMinutes)
@@ -109,7 +100,4 @@ public class GameData
     // 양조장
     public List<SavedKettle> kettleData = new List<SavedKettle>();
     public List<SavedTank> tankData = new List<SavedTank>();
-
-    // 바 선반의 술통 (version 4부터). 배송 중이던 술통은 아직 발효통에 있는 것으로 저장된다.
-    public List<SavedBarKeg> barKegData = new List<SavedBarKeg>();
 }

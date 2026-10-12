@@ -25,26 +25,28 @@ public static partial class TestSceneSetupTool
     private const float TankGap = 0.1f;    // 그림 폭을 살짝 줄이는 값
     private const float TankPitch = 3f;    // 발효통 중심 사이 간격 (통 사이에 1칸쯤 빈 공간이 생긴다)
 
-    // 컨베이어 벨트: 벽과 발효통 사이를 지난다 (벽에 붙어 있고, 발효통은 그만큼 방 안쪽으로 나와 있다)
-    private const float BeltWidth = 1.2f;
+    // 컨베이어 벨트: 벽과 발효통 사이를 지난다 (벽에 붙어 있고, 발효통은 그만큼 방 안쪽으로 나와 있다).
+    // 발효통이 통째로 올라타므로 폭을 발효통 폭(1.9)보다 조금 넓게 잡는다. 가로 벨트에서는 통이 옆으로 누워서 간다.
+    private const float BeltWidth = 2.1f;
     private const float BeltWallGap = 0.1f;                                   // 벽과 벨트 사이
     private const float BeltTankGap = 0.2f;                                   // 벨트와 발효통 사이
-    private const float BeltNorthY = BreweryTop - BeltWallGap - BeltWidth * 0.5f;       // 7.3
-    private const float BeltSouthY = BreweryBottom + BeltWallGap + BeltWidth * 0.5f;    // -13.3
-    private const float TankNorthY = BeltNorthY - BeltWidth * 0.5f - BeltTankGap - TankDepth * 0.5f;  // 5.25
-    private const float TankSouthY = BeltSouthY + BeltWidth * 0.5f + BeltTankGap + TankDepth * 0.5f;  // -11.25
+    private const float BeltNorthY = BreweryTop - BeltWallGap - BeltWidth * 0.5f;       // 6.85
+    private const float BeltSouthY = BreweryBottom + BeltWallGap + BeltWidth * 0.5f;    // -12.85
+    private const float TankNorthY = BeltNorthY - BeltWidth * 0.5f - BeltTankGap - TankDepth * 0.5f;  // 4.35
+    private const float TankSouthY = BeltSouthY + BeltWidth * 0.5f + BeltTankGap + TankDepth * 0.5f;  // -10.35
 
     // 육교(왼쪽에서 아래 벨트와 위 벨트를 잇는 높은 벨트). 서쪽 벽에서 조금 떨어져 있고 밑으로 걸어 다닐 수 있다.
     private const float BridgeX = -14f;
 
-    // 술통 승강기: 위쪽 벽 오른쪽, 마지막 발효통과 계단 사이. 사람이 타는 크기가 아니라 술통 하나가 딱 들어가는 크기.
-    private const float KegLiftX = 12.5f;
-    private const float KegLiftWidth = 1.8f;
-    private const float KegLiftDepth = 1.7f;   // 벨트 폭(1.2)보다 조금 큰 정도
+    // 발효통 승강기: 위쪽 벽 오른쪽, 마지막 발효통과 계단 사이. 사람이 타는 크기가 아니라
+    // 옆으로 누운 발효통 하나(2.5 x 1.9)가 딱 들어가는 크기.
+    private const float KegLiftX = 12.35f;
+    private const float KegLiftWidth = 2.9f;
+    private const float KegLiftDepth = 2.3f;
 
     // 발효통 가로 위치: 육교 오른쪽부터 일정 간격으로. 위쪽 줄은 승강기 앞에서 끝나고, 아래쪽 줄은 오른쪽 벽까지 간다.
     private const float TankFirstX = -11f;
-    private const int NorthTankCount = 8;  // x -11 ~ 10
+    private const int NorthTankCount = 7;  // x -11 ~ 7 (그 오른쪽은 승강기 자리)
     private const int SouthTankCount = 9;  // x -11 ~ 13
 
     private const string ItemsFolder = "Assets/Resources/Items";

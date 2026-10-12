@@ -119,7 +119,7 @@ public static partial class TestSceneSetupTool
             new Vector2(BreweryRight - 0.1f, BeltSouthY), new Vector2(BridgeX, BeltSouthY), BeltWidth, BeltFloorOrder);
         // 위쪽 벨트: 육교에서 승강기 안까지 (왼쪽 → 오른쪽). 승강기 입구가 이 벨트를 바라본다.
         builtNorthBelt = CreateBeltRun(conveyor, "Belt_North",
-            new Vector2(BridgeX, BeltNorthY), new Vector2(KegLiftX + 0.3f, BeltNorthY), BeltWidth, BeltFloorOrder);
+            new Vector2(BridgeX, BeltNorthY), new Vector2(KegLiftX + KegLiftWidth * 0.5f - 0.2f, BeltNorthY), BeltWidth, BeltFloorOrder);
 
         // 육교: 바닥에 그림자를 깔고, 그 위에 플레이어보다 앞에 그려지는 벨트를 얹는다 (아래 → 위)
         float bridgeLength = BeltNorthY - BeltSouthY;
@@ -208,12 +208,12 @@ public static partial class TestSceneSetupTool
     // ═══════════════════════════════════════════════════════════
 
     // 좌표는 Pub_Interior 로컬. 북쪽 벽 정면은 y 12(바닥 선) ~ 17(천장)이고 술병 선반이 y 14.85 / 15.75에 있다.
-    private const float PubKegBeltY = 13.35f;        // 벽 벨트 중심 높이 (아래 나무 패널 바로 위)
+    private const float PubKegBeltY = 12.95f;        // 벽 벨트 중심 높이. 벨트 위에 선 통의 윗면(14.65)이 술병 선반 밑(14.66)에 닿지 않는 높이
     private const float PubKegBeltWidth = 0.6f;
     private const float PubKegHatchX = 12f;          // 승강기 문 (계단 바로 왼쪽)
     private const float PubKegBeltLeftX = 2.8f;      // 벽 벨트 왼쪽 끝
     private const float PubKegShelfY = 11.5f;        // 술통 선반 판의 중심 높이 (바닥 위, 벽 바로 앞)
-    private const float PubKegCenterY = 12.3f;       // 선반에 놓인 술통의 중심 높이
+    private const float PubKegCenterY = 12.42f;      // 선반에 놓인 발효통의 중심 높이 (선반 윗면 11.72 위에 선다)
     private static readonly float[] PubKegSlotXs = { 10f, 8f, 6f, 4f }; // 0번 = 맨 오른쪽
 
     private const int PubKegWallOrder = -3;          // 벽 장식(-4) 위
@@ -238,15 +238,16 @@ public static partial class TestSceneSetupTool
             CreateKegStationPiece(station, "Belt_Bracket", new Vector2(x, PubKegBeltY - PubKegBeltWidth * 0.5f - 0.1f), new Vector2(0.14f, 0.2f), BeltRailColor, PubKegWallOrder);
 
         // ── 승강기 문 (벽에 난 작은 문. 술통 하나 크기) ──
-        const float HatchWidth = 1.4f;
-        const float HatchHeight = 1.6f;
-        float hatchCenterY = PubKegBeltY + 0.25f;
+        // 벨트 위에 선 발효통(폭 1.4, 높이 1.4)이 통째로 드나들 수 있는 크기
+        const float HatchWidth = 1.7f;
+        const float HatchHeight = 2.1f;
+        float hatchCenterY = PubKegBeltY - PubKegBeltWidth * 0.5f + HatchHeight * 0.5f;
         CreateKegStationPiece(station, "Hatch_Frame", new Vector2(PubKegHatchX, hatchCenterY), new Vector2(HatchWidth + 0.24f, HatchHeight + 0.24f), LiftMetalColor, PubKegWallOrder);
         CreateKegStationPiece(station, "Hatch_Inside", new Vector2(PubKegHatchX, hatchCenterY), new Vector2(HatchWidth, HatchHeight), LiftDarkColor, PubKegWallOrder + 1);
         // 셔터 문: 술통(순서 3)보다 앞에 그려서 닫혀 있을 때 안을 가린다
         builtPubHatchDoor = CreateKegStationPiece(station, "Hatch_Door", new Vector2(PubKegHatchX, hatchCenterY), new Vector2(HatchWidth, HatchHeight), LiftDoorColor, PubKegOrder + 1).transform;
         builtPubHatchLamp = CreateKegStationPiece(station, "Hatch_Lamp", new Vector2(PubKegHatchX, hatchCenterY + HatchHeight * 0.5f + 0.24f), new Vector2(0.4f, 0.12f), LampOffColor, PubKegWallOrder + 1).GetComponent<SpriteRenderer>();
-        builtPubHatchPoint = CreateMarker(station, "Hatch_Point", new Vector2(PubKegHatchX, PubKegBeltY + KegVisual.FrontHeight * 0.5f - PubKegBeltWidth * 0.5f + 0.06f));
+        builtPubHatchPoint = CreateMarker(station, "Hatch_Point", new Vector2(PubKegHatchX, PubKegBeltY + PubKegBeltWidth * 0.5f + TankVisual.FrontHeight * 0.5f)); // 벨트 윗면에 선 통의 중심
 
         // 기계 팔이 내려오기 시작하는 높이 (벽 맨 위. 벽 윗면에 가려져 있다가 내려온다)
         builtPubArmTop = CreateMarker(station, "Arm_Top", new Vector2(PubKegHatchX, PubRoomHalfHeight + PubWallFrontHeight));

@@ -14,7 +14,7 @@ public class SaveManager : MonoBehaviour
     public static SaveManager Instance { get; private set; }
 
     /// <summary>저장 형식 버전 (GameData.version 참고).</summary>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     // [Fix #1] MainMenuController가 저장 파일 존재 여부를 확인할 때도 같은 경로를 쓰도록
     // static 프로퍼티로 노출 (기존에는 MainMenuController가 "GameData.json"이라는
@@ -257,26 +257,9 @@ public class SaveManager : MonoBehaviour
             saved.recipeName = recipe != null ? recipe.name : "";
             saved.recipeId = recipe != null ? recipe.recipeId ?? "" : "";
             saved.finishMinute = tank.FinishMinute;
+            // 선반에 놓여 있는 통만 자리 번호를 적는다. 옮겨지는 중인 통은 지하 제자리에 있는 것으로 저장된다.
+            saved.barSlot = tank.Place == TankPlace.Bar ? tank.BarSlot : -1;
             data.tankData.Add(saved);
-        }
-
-        // 7. 바 선반의 술통 (놓여 있는 것만. 오는 중인 술통은 발효통 쪽에 "발효 완료"로 저장된다)
-        BarKegShelf shelf = BarKegShelf.Instance;
-        if (shelf != null)
-        {
-            for (int i = 0; i < BarKegShelf.SlotCount; i++)
-            {
-                BrewRecipe kegRecipe = shelf.GetRecipe(i);
-                if (shelf.GetState(i) != KegSlotState.Filled || kegRecipe == null) continue;
-
-                data.barKegData.Add(new SavedBarKeg
-                {
-                    slot = i,
-                    recipeName = kegRecipe.name,
-                    recipeId = kegRecipe.recipeId ?? "",
-                    amount = shelf.GetAmount(i),
-                });
-            }
         }
 
         return data;
@@ -359,7 +342,6 @@ public class SaveManager : MonoBehaviour
         if (data.tilledDirtData == null) data.tilledDirtData = new List<SavedTile>();
         if (data.kettleData == null) data.kettleData = new List<SavedKettle>();
         if (data.tankData == null) data.tankData = new List<SavedTank>();
-        if (data.barKegData == null) data.barKegData = new List<SavedBarKeg>();
 
         // 위치가 잘못된 작물 기록은 미리 걸러낸다
         data.fieldData.RemoveAll(crop => crop.position == null || crop.position.Length < 3);
@@ -567,16 +549,19 @@ public class SaveManager : MonoBehaviour
             tank.RestoreState(state, recipe, FinishMinuteOf(data, saved.finishMinute, saved.remainingSeconds));
         }
 
-        // 바 선반 (선반 정보가 없는 예전 파일은 건드리지 않는다)
+        // 바 선반: 선반에 올라가 있던 통을 다시 올려놓는다 (위치 정보가 없는 예전 파일은 전부 지하 제자리)
         BarKegShelf shelf = BarKegShelf.Instance;
-        if (shelf != null && data.version >= 4)
+        if (shelf != null)
         {
             shelf.ClearAll();
-            foreach (SavedBarKeg saved in data.barKegData)
+            if (data.version >= 5)
             {
-                if (saved == null) continue;
-                BrewRecipe recipe = FindRecipe(saved.recipeId, saved.recipeName);
-                if (recipe != null) shelf.Fill(saved.slot, recipe, saved.amount);
+                foreach (FermentationTank tank in FindObjectsByType<FermentationTank>(FindObjectsInactive.Include))
+                {
+                    SavedTank saved = data.tankData.Find(t => t != null && t.id == tank.tankId);
+                    if (saved == null || saved.barSlot < 0) continue;
+                    if (shelf.Place(saved.barSlot, tank)) tank.ArriveAtBar(saved.barSlot);
+                }
             }
         }
     }

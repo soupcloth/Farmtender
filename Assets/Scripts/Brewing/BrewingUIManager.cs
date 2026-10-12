@@ -23,7 +23,11 @@ public class BrewingUIManager : MonoBehaviour
 
     private BoilKettle activeKettle;
 
-    // 발효통 → 바 선반 배송 화면 (activeTank가 있으면 솥 화면 대신 이 화면을 그린다)
+    // 바 선반 화면 (shelfMode가 None이 아니면 솥 화면 대신 이 화면을 그린다)
+    //  SendUp: 지하의 발효통(activeTank)을 올려 보낼 자리를 고른다. 선반이 가득 차 있으면 먼저 내릴 통을 고른다.
+    //  Lower : 선반의 발효통 가운데 지하로 내릴 통을 고른다 (펍에서 선반과 상호작용했을 때. 태블릿도 이 화면을 쓸 수 있다).
+    private enum ShelfMode { None, SendUp, Lower }
+    private ShelfMode shelfMode = ShelfMode.None;
     private FermentationTank activeTank;
     private int selectedSlot = -1;
 
@@ -109,6 +113,7 @@ public class BrewingUIManager : MonoBehaviour
         if (kettle == null) return;
 
         activeKettle = kettle;
+        shelfMode = ShelfMode.None;
         activeTank = null;
         selectedSlot = -1;
         selectedTank = null;
@@ -125,16 +130,31 @@ public class BrewingUIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 발효가 끝난 발효통의 술을 바 선반의 어느 자리로 보낼지 고르는 화면을 연다.
-    /// 실제 배송은 KegDeliverySystem.TryDeliver()가 한다 (이 화면은 자리를 고르는 역할만 한다).
+    /// 지하의 발효통을 바 선반의 어느 자리로 올려 보낼지 고르는 화면을 연다.
+    /// 선반이 가득 차 있으면 같은 화면이 "먼저 내릴 통 고르기"로 바뀐다.
+    /// 실제 이동은 KegDeliverySystem이 한다 (이 화면은 고르는 역할만 한다).
     /// </summary>
     public void OpenDelivery(FermentationTank tank)
     {
         if (tank == null || !tank.IsReadyToShip) return;
+        OpenShelfScreen(ShelfMode.SendUp, tank, -1);
+    }
 
+    /// <summary>
+    /// 바 선반의 발효통 가운데 지하로 내릴 통을 고르는 화면을 연다. preselectSlot(0 = 맨 오른쪽)이 미리 선택된다.
+    /// 통이 비어 있든 술이 남아 있든 내릴 수 있다.
+    /// </summary>
+    public void OpenLowering(int preselectSlot)
+    {
+        OpenShelfScreen(ShelfMode.Lower, null, preselectSlot);
+    }
+
+    private void OpenShelfScreen(ShelfMode mode, FermentationTank tank, int preselectSlot)
+    {
         activeKettle = null;
+        shelfMode = mode;
         activeTank = tank;
-        selectedSlot = -1;
+        selectedSlot = preselectSlot;
         selectedTank = null;
         feedback = string.Empty;
         ignition = null;
@@ -151,6 +171,7 @@ public class BrewingUIManager : MonoBehaviour
     public void Close()
     {
         activeKettle = null;
+        shelfMode = ShelfMode.None;
         activeTank = null;
         selectedSlot = -1;
         ignition = null;
@@ -175,7 +196,7 @@ public class BrewingUIManager : MonoBehaviour
 
         UpdateLive();
         UpdateIgnition();
-        if (!IsOpen || (activeKettle == null && activeTank == null)) return;
+        if (!IsOpen || (activeKettle == null && shelfMode == ShelfMode.None)) return;
 
         // 상태(또는 언어)가 바뀌었을 때만 화면을 다시 그린다
         if (Time.unscaledTime >= nextCheckTime)
@@ -191,7 +212,7 @@ public class BrewingUIManager : MonoBehaviour
 
     private void Rebuild()
     {
-        if (!IsOpen || (activeKettle == null && activeTank == null)) return;
+        if (!IsOpen || (activeKettle == null && shelfMode == ShelfMode.None)) return;
 
         for (int i = content.childCount - 1; i >= 0; i--)
         {
@@ -211,18 +232,18 @@ public class BrewingUIManager : MonoBehaviour
         ignitionZoneStart = -1f;
         if (activeKettle == null || activeKettle.State != KettleState.Igniting) ignition = null;
 
-        if (activeTank != null)
+        if (shelfMode != ShelfMode.None)
         {
-            // 보내는 사이에 통 상태가 바뀌었으면(이미 보냄 등) 화면을 닫는다
-            if (!activeTank.IsReadyToShip)
+            // 올려 보내려던 통의 상태가 바뀌었으면(이미 보냄 등) 화면을 닫는다
+            if (shelfMode == ShelfMode.SendUp && (activeTank == null || !activeTank.IsReadyToShip))
             {
                 Close();
                 return;
             }
 
-            titleText.text = activeTank.DisplayName;
+            titleText.text = shelfMode == ShelfMode.SendUp ? activeTank.DisplayName : BrewingUtil.T("brew_ui_shelf_title");
             closeHint.text = BrewingUtil.T("brew_ui_close");
-            BuildDeliveryScreen(activeTank);
+            BuildShelfScreen();
             feedbackText.text = feedback;
             lastSignature = BuildSignature();
             return;
@@ -258,15 +279,34 @@ public class BrewingUIManager : MonoBehaviour
         lastSignature = BuildSignature();
     }
 
-    // ── 0) 발효통 → 바 선반: 보낼 자리 선택 ─────────────────────
+    // ── 0) 바 선반: 올려 보낼 자리 고르기 / 내릴 통 고르기 ─────────
 
-    private void BuildDeliveryScreen(FermentationTank tank)
+    private void BuildShelfScreen()
     {
-        BrewRecipe recipe = tank.Wort.recipe;
-        RecipeBanner(recipe, BrewingUtil.F("brew_tank_ready", recipe.GetDisplayName()), BrewingUtil.T("brew_ui_choose_slot"));
-
         KegDeliverySystem system = KegDeliverySystem.Instance;
         BarKegShelf shelf = system != null ? system.Shelf : BarKegShelf.Instance;
+
+        // 지금 고르는 것이 "빈 자리"인지 "내릴 통"인지:
+        //  - 내리기 화면이면 항상 내릴 통
+        //  - 올려 보내기 화면이면 빈 자리. 단, 선반이 가득 차 있으면 먼저 내릴 통을 고른다 (그 자리로 올라간다)
+        bool sendUp = shelfMode == ShelfMode.SendUp;
+        bool pickTankToLower = !sendUp || (shelf != null && !shelf.HasFreeSlot());
+
+        string subtitle;
+        if (!sendUp) subtitle = BrewingUtil.T("brew_ui_choose_lower");
+        else if (pickTankToLower) subtitle = BrewingUtil.T("brew_ui_shelf_full");
+        else subtitle = BrewingUtil.T("brew_ui_choose_slot");
+
+        if (sendUp)
+        {
+            BrewRecipe recipe = activeTank.Recipe;
+            RecipeBanner(recipe, BrewingUtil.F("brew_tank_ready", recipe.GetDisplayName()), subtitle);
+        }
+        else
+        {
+            Header(subtitle);
+        }
+
         if (system == null || shelf == null)
         {
             Place(Text("NoShelf", content, BrewingUtil.T("brew_ui_no_shelf"), 24, Cream, TextAlignmentOptions.Center).rectTransform,
@@ -274,7 +314,12 @@ public class BrewingUIManager : MonoBehaviour
             return;
         }
 
-        if (selectedSlot >= 0 && !shelf.IsFree(selectedSlot)) selectedSlot = -1;
+        // 고를 수 없게 된 자리는 선택을 푼다
+        if (selectedSlot >= 0)
+        {
+            bool stillValid = pickTankToLower ? shelf.IsFilled(selectedSlot) : shelf.IsFree(selectedSlot);
+            if (!stillValid) selectedSlot = -1;
+        }
 
         // 선반과 같은 배치: 화면 오른쪽이 1번 자리, 왼쪽이 4번 자리
         GameObject rowObj = new GameObject("Slots", typeof(RectTransform));
@@ -290,13 +335,36 @@ public class BrewingUIManager : MonoBehaviour
         h.childForceExpandHeight = false;
 
         for (int slot = BarKegShelf.SlotCount - 1; slot >= 0; slot--)
-            BuildShelfSlotTile(row, shelf, slot);
+            BuildShelfSlotTile(row, shelf, slot, pickTankToLower);
 
-        bool canSend = selectedSlot >= 0 && system.CanDeliver(tank, selectedSlot);
-        RectTransform send = TextButton(content, BrewingUtil.T("brew_ui_send"), 26, ButtonGreen, canSend, () =>
+        // 실행 버튼: 올리기 / 내리기 / 내리고 올리기
+        string buttonLabel;
+        bool canRun;
+        if (!sendUp)
         {
-            // 성공하면 화면을 닫고 컨베이어 벨트 연출(KegDeliverySystem)을 보여준다
-            if (system.TryDeliver(tank, selectedSlot))
+            buttonLabel = BrewingUtil.T("brew_ui_lower");
+            canRun = selectedSlot >= 0 && system.CanLower(selectedSlot);
+        }
+        else if (pickTankToLower)
+        {
+            buttonLabel = BrewingUtil.T("brew_ui_swap");
+            canRun = selectedSlot >= 0 && system.CanSwap(activeTank, selectedSlot);
+        }
+        else
+        {
+            buttonLabel = BrewingUtil.T("brew_ui_send");
+            canRun = selectedSlot >= 0 && system.CanSendUp(activeTank, selectedSlot);
+        }
+
+        RectTransform run = TextButton(content, buttonLabel, 26, ButtonGreen, canRun, () =>
+        {
+            bool started;
+            if (!sendUp) started = system.TryLower(selectedSlot);
+            else if (pickTankToLower) started = system.TrySwap(activeTank, selectedSlot);
+            else started = system.TrySendUp(activeTank, selectedSlot);
+
+            // 시작되면 화면을 닫고 컨베이어 벨트 연출(KegDeliverySystem)을 보여준다
+            if (started)
             {
                 Close();
                 return;
@@ -306,9 +374,9 @@ public class BrewingUIManager : MonoBehaviour
             selectedSlot = -1;
             Rebuild();
         });
-        Place(send, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(320f, 56f));
+        Place(run, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(360f, 56f));
 
-        // 벨트가 다른 술통을 옮기는 중이면 이유를 알려 준다
+        // 벨트가 다른 통을 옮기는 중이면 이유를 알려 준다
         if (system.IsBusy)
         {
             Place(Text("Busy", content, BrewingUtil.T("brew_ui_belt_busy"), 20, Amber, TextAlignmentOptions.Center).rectTransform,
@@ -316,19 +384,20 @@ public class BrewingUIManager : MonoBehaviour
         }
     }
 
-    private void BuildShelfSlotTile(Transform parent, BarKegShelf shelf, int slot)
+    // pickFilled: true면 통이 놓인 자리를 고르는 화면(내리기), false면 빈 자리를 고르는 화면(올리기)
+    private void BuildShelfSlotTile(Transform parent, BarKegShelf shelf, int slot, bool pickFilled)
     {
         KegSlotState state = shelf.GetState(slot);
-        bool free = state == KegSlotState.Empty;
+        bool selectable = pickFilled ? shelf.IsFilled(slot) : state == KegSlotState.Empty;
         bool selected = slot == selectedSlot;
 
-        Color border = selected ? Gold : (free ? Good : (state == KegSlotState.Reserved ? Amber : WoodFrame));
-        Color fill = free ? CardFill : SlotFill;
+        Color border = selected ? Gold : (selectable ? Good : (state == KegSlotState.Reserved ? Amber : WoodFrame));
+        Color fill = selectable ? CardFill : SlotFill;
 
         Image tile = Frame("ShelfSlot", parent, border, fill, selected ? 5f : 3f);
         Outer(tile).sizeDelta = new Vector2(170f, 200f);
         int captured = slot;
-        MakeButton(tile, fill, free, () =>
+        MakeButton(tile, fill, selectable, () =>
         {
             selectedSlot = captured;
             feedback = string.Empty;
@@ -336,10 +405,11 @@ public class BrewingUIManager : MonoBehaviour
         });
         Transform t = tile.transform;
 
-        Place(Text("Number", t, (slot + 1).ToString(), 40, free ? Cream : Muted, TextAlignmentOptions.Center).rectTransform,
+        Place(Text("Number", t, (slot + 1).ToString(), 40, selectable ? Cream : Muted, TextAlignmentOptions.Center).rectTransform,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(160f, 48f));
 
-        BrewRecipe recipe = shelf.GetRecipe(slot);
+        FermentationTank tank = shelf.GetTank(slot);
+        BrewRecipe recipe = tank != null ? tank.Recipe : null;
         if (state == KegSlotState.Filled && recipe != null)
         {
             Image iconSlot = Frame("IconSlot", t, Outline, SlotFill, 2f);
@@ -348,11 +418,16 @@ public class BrewingUIManager : MonoBehaviour
         }
 
         string status;
-        if (state == KegSlotState.Filled) status = recipe != null ? recipe.GetDisplayName() + " x" + shelf.GetAmount(slot) : string.Empty;
+        if (state == KegSlotState.Filled)
+        {
+            string id = tank != null ? tank.tankId : string.Empty;
+            string drink = recipe != null ? recipe.GetDisplayName() : BrewingUtil.T("brew_status_empty");
+            status = id + " " + drink;
+        }
         else if (state == KegSlotState.Reserved) status = BrewingUtil.T("brew_ui_slot_reserved");
         else status = BrewingUtil.T("brew_ui_slot_empty");
 
-        Place(Text("Status", t, status, 20, free ? Good : Muted, TextAlignmentOptions.Center).rectTransform,
+        Place(Text("Status", t, status, 20, selectable ? Good : Muted, TextAlignmentOptions.Center).rectTransform,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(160f, 28f));
     }
 
@@ -829,16 +904,21 @@ public class BrewingUIManager : MonoBehaviour
         StringBuilder sb = new StringBuilder();
         if (LocalizationManager.Instance != null) sb.Append(LocalizationManager.Instance.currentLanguage);
 
-        if (activeTank != null)
+        if (shelfMode != ShelfMode.None)
         {
-            // 배송 화면: 통 상태, 고른 자리, 선반 자리들의 상태, 벨트 사용 여부가 바뀌면 다시 그린다
-            sb.Append("|tank|").Append(activeTank.State).Append('|').Append(selectedSlot);
+            // 선반 화면: 화면 종류, 올릴 통의 상태, 고른 자리, 선반 자리들의 상태, 벨트 사용 여부가 바뀌면 다시 그린다
+            sb.Append("|shelf|").Append(shelfMode).Append('|').Append(selectedSlot);
+            if (activeTank != null) sb.Append('|').Append(activeTank.State).Append(activeTank.Place);
+
             KegDeliverySystem system = KegDeliverySystem.Instance;
             BarKegShelf shelf = system != null ? system.Shelf : BarKegShelf.Instance;
             if (shelf != null)
             {
                 for (int i = 0; i < BarKegShelf.SlotCount; i++)
-                    sb.Append('|').Append(shelf.GetState(i)).Append(shelf.GetAmount(i));
+                {
+                    FermentationTank slotTank = shelf.GetTank(i);
+                    sb.Append('|').Append(shelf.GetState(i)).Append(slotTank != null ? slotTank.tankId : string.Empty);
+                }
             }
             sb.Append('|').Append(system != null && system.IsBusy);
             sb.Append('|').Append(feedback);
