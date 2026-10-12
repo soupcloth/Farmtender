@@ -9,7 +9,9 @@ using UnityEngine;
 public class MoneyUI : MonoBehaviour
 {
     [Tooltip("금액 앞에 붙는 화폐 표기 (홍콩달러 HK$처럼 숫자 앞에 쓴다)")]
-    [SerializeField] private string prefix = "HOPE$";
+    [SerializeField] private string prefix = "HOP$";
+    [Tooltip("화폐 표기의 글자 크기 (숫자 크기 대비 %). 숫자보다 작게 해서 금액이 먼저 눈에 들어오게 한다")]
+    [Range(30, 100)] [SerializeField] private int prefixSizePercent = 60;
 
     private TextMeshProUGUI moneyText;
     private MoneyManager subscribed;
@@ -45,7 +47,10 @@ public class MoneyUI : MonoBehaviour
 
         int balance = MoneyManager.Instance != null ? MoneyManager.Instance.Balance : 0;
         string number = balance.ToString("N0"); // 예: 1,000
-        moneyText.text = string.IsNullOrEmpty(prefix) ? number : prefix + " " + number; // 예: HOPE$ 1,000
+// 예: HOP$ 1,000 (HOP$만 작은 글자)
+        moneyText.text = string.IsNullOrEmpty(prefix)
+            ? number
+            : "<size=" + prefixSizePercent + "%>" + prefix + "</size> " + number;
     }
 
     private void OnDestroy()

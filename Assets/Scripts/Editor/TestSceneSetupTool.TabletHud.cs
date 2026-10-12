@@ -90,8 +90,8 @@ public static partial class TestSceneSetupTool
         StretchTablet(moneyLabel.rectTransform, SidePadding, 0f, SidePadding, 0f);
         moneyLabel.gameObject.AddComponent<LocalizedText>().textKey = "tablet_balance";
 
-        // 금액: "HOPE$ 1,000"처럼 화폐 표기를 숫자 앞에 붙인다 (홍콩달러 HK$와 같은 방식). 글자는 MoneyUI가 만든다.
-        TextMeshProUGUI moneyText = CreateTabletText("Money_Text", moneyRow.transform, font, "HOPE$ 0", 34f, TabletMoneyColor, TextAlignmentOptions.Right);
+        // 금액: "HOP$ 1,000"처럼 화폐 표기를 숫자 앞에 작게 붙인다 (홍콩달러 HK$와 같은 방식). 글자는 MoneyUI가 만든다.
+        TextMeshProUGUI moneyText = CreateTabletText("Money_Text", moneyRow.transform, font, "<size=60%>HOP$</size> 0", 36f, TabletMoneyColor, TextAlignmentOptions.Right);
         moneyText.textWrappingMode = TextWrappingModes.NoWrap;
         StretchTablet(moneyText.rectTransform, SidePadding, 0f, SidePadding, 0f);
         moneyText.gameObject.AddComponent<MoneyUI>();
