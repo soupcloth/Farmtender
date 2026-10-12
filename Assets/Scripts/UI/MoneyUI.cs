@@ -47,7 +47,7 @@ public class MoneyUI : MonoBehaviour
 
         int balance = MoneyManager.Instance != null ? MoneyManager.Instance.Balance : 0;
         string number = balance.ToString("N0"); // 예: 1,000
-// 예: HOP$ 1,000 (HOP$만 작은 글자)
+        // 예: HOP$ 1,000 (HOP$만 작은 글자)
         moneyText.text = string.IsNullOrEmpty(prefix)
             ? number
             : "<size=" + prefixSizePercent + "%>" + prefix + "</size> " + number;
