@@ -8,8 +8,8 @@ using UnityEngine;
 [RequireComponent(typeof(TextMeshProUGUI))]
 public class MoneyUI : MonoBehaviour
 {
-    [Tooltip("금액 뒤에 붙는 화폐 단위")]
-    [SerializeField] private string unit = "G";
+    [Tooltip("금액 뒤에 붙는 글자 단위. 비워 두면 숫자만 보여준다 (화폐 기호 '홉'은 HUD가 숫자 앞에 따로 그린다)")]
+    [SerializeField] private string unit = "";
 
     private TextMeshProUGUI moneyText;
     private MoneyManager subscribed;
@@ -44,7 +44,8 @@ public class MoneyUI : MonoBehaviour
         if (moneyText == null) return;
 
         int balance = MoneyManager.Instance != null ? MoneyManager.Instance.Balance : 0;
-        moneyText.text = balance.ToString("N0") + " " + unit; // 예: 1,000 G
+        string number = balance.ToString("N0"); // 예: 1,000
+        moneyText.text = string.IsNullOrEmpty(unit) ? number : number + " " + unit;
     }
 
     private void OnDestroy()
