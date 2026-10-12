@@ -128,8 +128,8 @@ public partial class LocalizationManager : MonoBehaviour
         };
         localizationData["guide_move"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "WASD / 방향키 : 이동" },
-            { Language.English, "WASD / ARROW KEYS : MOVE" }
+            { Language.Korean, "WASD : 이동" },
+            { Language.English, "WASD : MOVE" }
         };
         localizationData["guide_pause"] = new Dictionary<Language, string>
         {
@@ -143,8 +143,8 @@ public partial class LocalizationManager : MonoBehaviour
         };
         localizationData["guide_hoe"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "우클릭 / Space : 밭 매기(땅갈기)" },
-            { Language.English, "RIGHT CLICK / SPACE : TILL DIRT" }
+            { Language.Korean, "Space : 밭 매기(땅갈기)" },
+            { Language.English, "SPACE : TILL DIRT" }
         };
         localizationData["guide_quickslot_num"] = new Dictionary<Language, string>
         {
@@ -166,8 +166,8 @@ public partial class LocalizationManager : MonoBehaviour
         };
         localizationData["guide_plant"] = new Dictionary<Language, string>
         {
-            { Language.Korean, "F : 심기" },
-            { Language.English, "F : PLANT" }
+            { Language.Korean, "우클릭 / F : 심기 / 술 뽑기" },
+            { Language.English, "RIGHT CLICK / F : PLANT / POUR" }
         };
         // [Fix #8] Tab 키는 실제로 인벤토리 토글에 매핑되어 있지 않은데
         // 안내 문구에는 "I / Tab"으로 적혀 있어서 수정.

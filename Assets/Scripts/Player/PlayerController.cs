@@ -47,11 +47,11 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // 방향키(Arrow Keys) 및 WASD 입력
-        if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W))    movementInput.y += 1f;
-        if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S))  movementInput.y -= 1f;
-        if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D)) movementInput.x += 1f;
-        if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))  movementInput.x -= 1f;
+        // 이동은 WASD로만 한다 (방향키는 쓰지 않는다)
+        if (Input.GetKey(KeyCode.W)) movementInput.y += 1f;
+        if (Input.GetKey(KeyCode.S)) movementInput.y -= 1f;
+        if (Input.GetKey(KeyCode.D)) movementInput.x += 1f;
+        if (Input.GetKey(KeyCode.A)) movementInput.x -= 1f;
 
         if (movementInput != Vector2.zero)
         {

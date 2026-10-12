@@ -6,6 +6,9 @@ public class PlayerInteraction : MonoBehaviour
     [Tooltip("플레이어 위치로부터 상호작용 감지 영역의 중심까지의 거리")]
     [SerializeField] private float interactDistance = 0.8f;
 
+    [Tooltip("마우스로 상호작용 칸을 고를 수 있는 최대 거리 (캐릭터에서 몇 칸까지 닿는지)")]
+    [SerializeField] private float mouseReach = 2f;
+
     [Tooltip("상호작용 감지 원형 영역의 반경")]
     [SerializeField] private float interactRadius = 0.5f;
 
@@ -50,8 +53,7 @@ public class PlayerInteraction : MonoBehaviour
             Vector2 mouseWorldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
             Vector2 toMouse = mouseWorldPos - (Vector2)transform.position;
 
-            float maxDist = interactDistance * 1.5f;
-            if (toMouse.magnitude > maxDist) toMouse = toMouse.normalized * maxDist;
+            if (toMouse.magnitude > mouseReach) toMouse = toMouse.normalized * mouseReach;
 
             mouseOffset = toMouse;
             hasMouseOffset = true;
@@ -166,7 +168,7 @@ public class PlayerInteraction : MonoBehaviour
         // 있는 동안 매 프레임 TryInteract()가 호출되어 같은 상호작용이 계속 재실행됨
         // (예: 거위가 매 프레임 Interacting 상태로 재진입해 공격/도망 판정이 계속 다시 뽑힘).
         // 키를 누른 "순간"에 한 번만 반응하도록 GetKeyDown/GetMouseButtonDown으로 변경.
-        bool interactInput = Input.GetKeyDown(KeyCode.E) || (Input.GetMouseButtonDown(0) && !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject());
+        bool interactInput = Input.GetKeyDown(KeyCode.E) || (Input.GetMouseButtonDown(0) && !pointerOverUI);
         
         if (interactInput)
         {
@@ -176,20 +178,24 @@ public class PlayerInteraction : MonoBehaviour
             }
         }
 
-        // F키: 눈앞의 대상에 두 번째 동작(예: 바 선반의 발효통에서 술 뽑기)이 있으면 그것을 하고,
+        // F키 / 우클릭: 눈앞의 대상에 두 번째 동작(예: 바 선반의 발효통에서 술 뽑기)이 있으면 그것을 하고,
         // 없으면 평소처럼 씨앗을 심는다. 두 번째 동작은 누른 순간 한 번만 실행한다.
+        // 마우스 우클릭은 F키와 같은 동작이다 (좌클릭이 E키와 같은 것처럼).
+        bool secondaryDown = Input.GetKeyDown(KeyCode.F) || (Input.GetMouseButtonDown(1) && !pointerOverUI);
+        bool secondaryHeld = Input.GetKey(KeyCode.F) || (Input.GetMouseButton(1) && !pointerOverUI);
+
         ISecondaryInteractable secondary = currentInteractable as ISecondaryInteractable;
         if (secondary != null)
         {
-            if (Input.GetKeyDown(KeyCode.F)) secondary.SecondaryInteract(gameObject);
+            if (secondaryDown) secondary.SecondaryInteract(gameObject);
         }
-        else if (Input.GetKey(KeyCode.F))
+        else if (secondaryHeld)
         {
             TryPlantSeed();
         }
 
-        bool tillInput = Input.GetKey(KeyCode.Space) || 
-                         (Input.GetMouseButton(1) && !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject());
+        // 괭이질은 Space로만 한다 (우클릭은 F키와 같은 동작이 됐다)
+        bool tillInput = Input.GetKey(KeyCode.Space);
 
         if (tillInput)
         {

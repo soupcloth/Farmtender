@@ -1231,10 +1231,10 @@ public static partial class TestSceneSetupTool
         };
 
         addLine("--- 조작 가이드 ---",           "guide_title",            28, true);
-        addLine("WASD / 방향키 : 이동",          "guide_move",             26, false);
+        addLine("WASD : 이동",                   "guide_move",             26, false);
         addLine("ESC : 일시정지 / 닫기",         "guide_pause",            26, false);
         addLine("Shift : 달리기",                "guide_run",              26, false);
-        addLine("우클릭 / Space : 괭이질 (땅 갈기)", "guide_hoe",              26, false);
+        addLine("Space : 괭이질 (땅 갈기)", "guide_hoe",              26, false);
         addLine("1 ~ 0 (1~10) : 퀵슬롯 직접 지정", "guide_quickslot_num",    26, false);
         addLine("마우스 스크롤 : 퀵슬롯 선택",   "guide_quickslot_scroll", 26, false);
         // [Fix #8] 실제 조작(F=심기, Tab 미매핑)에 맞춰 안내 패널 문구도 갱신.
@@ -1244,7 +1244,7 @@ public static partial class TestSceneSetupTool
         // 덮어씀), 에디터에서 텍스트를 미리 볼 때 혼동을 피하기 위해 default 문구도
         // 함께 맞춰둔다.
         addLine("좌클릭 / E : 상호작용 (문 열기/수확)", "guide_interact",         26, false);
-        addLine("F : 심기",                 "guide_plant",            26, false);
+        addLine("우클릭 / F : 심기 / 술 뽑기", "guide_plant",            26, false);
         addLine("I : 인벤토리",                  "guide_inventory",        26, false);
         addLine("F1 : 도움말 켜기/끄기",         "guide_help",             26, false);
 

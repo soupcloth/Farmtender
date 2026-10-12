@@ -50,7 +50,7 @@ public partial class LocalizationManager
         Add("brew_prompt_boiling", "[E] {0}: 끓이는 중 ({1})", "[E] {0}: BOILING ({1})");
         Add("brew_prompt_done", "[E] {0}: 발효통으로 보내기", "[E] {0}: SEND TO TANK");
         Add("brew_prompt_ship", "[E] {0}: 바 선반으로 보내기", "[E] {0}: SEND TO BAR");
-        Add("bar_keg_prompt_pour", "[F] {0} 뽑기 ({1}/{2})   [E] 지하로 내리기", "[F] POUR {0} ({1}/{2})   [E] SEND DOWN");
+        Add("bar_keg_prompt_pour", "[F/우클릭] {0} 뽑기 ({1}/{2})   [E/좌클릭] 지하로 내리기", "[F/RMB] POUR {0} ({1}/{2})   [E/LMB] SEND DOWN");
         Add("bar_keg_prompt_lower", "{0}번 자리 (빈 통)   [E] 지하로 내리기", "SLOT {0} (EMPTY TANK)   [E] SEND DOWN");
         Add("bar_keg_prompt_reserved", "{0}번 자리: 발효통을 옮기는 중", "SLOT {0}: TANK MOVING");
         Add("bar_keg_prompt_empty", "{0}번 자리: 비어 있음", "SLOT {0}: EMPTY");
