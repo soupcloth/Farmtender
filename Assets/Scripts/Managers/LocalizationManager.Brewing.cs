@@ -50,7 +50,8 @@ public partial class LocalizationManager
         Add("brew_prompt_boiling", "[E] {0}: 끓이는 중 ({1})", "[E] {0}: BOILING ({1})");
         Add("brew_prompt_done", "[E] {0}: 발효통으로 보내기", "[E] {0}: SEND TO TANK");
         Add("brew_prompt_ship", "[E] {0}: 바 선반으로 보내기", "[E] {0}: SEND TO BAR");
-        Add("bar_keg_prompt_lower", "[E] {0}번 자리 ({1}): 지하로 내리기", "[E] SLOT {0} ({1}): SEND DOWN");
+        Add("bar_keg_prompt_pour", "[F] {0} 뽑기 ({1}/{2})   [E] 지하로 내리기", "[F] POUR {0} ({1}/{2})   [E] SEND DOWN");
+        Add("bar_keg_prompt_lower", "{0}번 자리 (빈 통)   [E] 지하로 내리기", "SLOT {0} (EMPTY TANK)   [E] SEND DOWN");
         Add("bar_keg_prompt_reserved", "{0}번 자리: 발효통을 옮기는 중", "SLOT {0}: TANK MOVING");
         Add("bar_keg_prompt_empty", "{0}번 자리: 비어 있음", "SLOT {0}: EMPTY");
         Add("brew_prompt_collect", "[E] 수확하기 ({0} x{1})", "[E] COLLECT ({0} x{1})");
@@ -79,6 +80,7 @@ public partial class LocalizationManager
         Add("brew_ui_transfer", "이송 시작", "TRANSFER");
         Add("brew_ui_transferred", "{0} 원액을 {1}(으)로 보냈습니다. 발효가 시작됩니다.", "{0} WORT SENT TO {1}. FERMENTATION STARTED.");
         Add("brew_ui_transfer_failed", "이송에 실패했습니다.", "TRANSFER FAILED.");
+        Add("brew_ui_pours", "{0}회", "{0} POURS");
         Add("brew_ui_shelf_title", "바 선반", "BAR SHELF");
         Add("brew_ui_choose_slot", "발효통을 올려 보낼 바 선반 자리를 고르세요 (빈 자리)", "CHOOSE AN EMPTY BAR SHELF SLOT");
         Add("brew_ui_shelf_full", "선반이 가득 찼습니다. 먼저 내릴 통을 고르세요 (그 자리로 올라갑니다)", "SHELF FULL. CHOOSE A TANK TO SEND DOWN FIRST");

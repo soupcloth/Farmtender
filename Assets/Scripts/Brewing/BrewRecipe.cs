@@ -64,9 +64,32 @@ public class BrewRecipe : ScriptableObject
     public float FermentMinutes => Mathf.Max(1f, fermentHours * 60f);
 
     [Header("Result")]
-    [Tooltip("발효가 끝났을 때 발효통에서 받는 아이템")]
+    [Tooltip("바 선반에서 한 번 뽑을 때마다 받는 아이템 (한 잔)")]
     public ItemData resultItem;
+    [Tooltip("예전에 쓰던 값(발효통에서 한꺼번에 받던 개수). 지금은 쓰지 않는다")]
     [Min(1)] public int resultAmount = 3;
+    [Tooltip("이 술이 담긴 발효통 하나에서 뽑을 수 있는 횟수. 0이면 종류별 기본값(맥주 15, 와인 20, 증류주 30)을 쓴다")]
+    [Min(0)] public int pourCountOverride = 0;
+
+    // 종류별 기본 횟수 (용량이 아니라 "몇 번 뽑을 수 있는지")
+    public const int BeerPours = 15;
+    public const int WinePours = 20;
+    public const int SpiritPours = 30; // 위스키, 럼 등 증류주
+
+    /// <summary>이 술이 담긴 발효통 하나에서 뽑을 수 있는 횟수.</summary>
+    public int PourCount
+    {
+        get
+        {
+            if (pourCountOverride > 0) return pourCountOverride;
+            switch (category)
+            {
+                case BrewCategory.Beer: return BeerPours;
+                case BrewCategory.Wine: return WinePours;
+                default: return SpiritPours; // 위스키를 비롯한 증류주
+            }
+        }
+    }
 
     /// <summary>카테고리별 술 색 (호스 연출의 액체 색 등).</summary>
     public static Color GetCategoryColor(BrewCategory category)

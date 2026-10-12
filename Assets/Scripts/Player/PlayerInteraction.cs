@@ -180,7 +180,14 @@ public class PlayerInteraction : MonoBehaviour
             }
         }
 
-        if (Input.GetKey(KeyCode.F))
+        // F키: 눈앞의 대상에 두 번째 동작(예: 바 선반의 발효통에서 술 뽑기)이 있으면 그것을 하고,
+        // 없으면 평소처럼 씨앗을 심는다. 두 번째 동작은 누른 순간 한 번만 실행한다.
+        ISecondaryInteractable secondary = currentInteractable as ISecondaryInteractable;
+        if (secondary != null)
+        {
+            if (Input.GetKeyDown(KeyCode.F)) secondary.SecondaryInteract(gameObject);
+        }
+        else if (Input.GetKey(KeyCode.F))
         {
             TryPlantSeed();
         }

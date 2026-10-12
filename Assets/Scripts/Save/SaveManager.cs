@@ -14,7 +14,7 @@ public class SaveManager : MonoBehaviour
     public static SaveManager Instance { get; private set; }
 
     /// <summary>저장 형식 버전 (GameData.version 참고).</summary>
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     // [Fix #1] MainMenuController가 저장 파일 존재 여부를 확인할 때도 같은 경로를 쓰도록
     // static 프로퍼티로 노출 (기존에는 MainMenuController가 "GameData.json"이라는
@@ -257,6 +257,7 @@ public class SaveManager : MonoBehaviour
             saved.recipeName = recipe != null ? recipe.name : "";
             saved.recipeId = recipe != null ? recipe.recipeId ?? "" : "";
             saved.finishMinute = tank.FinishMinute;
+            saved.poursLeft = tank.PoursLeft;
             // 선반에 놓여 있는 통만 자리 번호를 적는다. 옮겨지는 중인 통은 지하 제자리에 있는 것으로 저장된다.
             saved.barSlot = tank.Place == TankPlace.Bar ? tank.BarSlot : -1;
             data.tankData.Add(saved);
@@ -546,7 +547,8 @@ public class SaveManager : MonoBehaviour
             }
 
             BrewRecipe recipe = state == TankState.Empty ? null : FindRecipe(saved.recipeId, saved.recipeName);
-            tank.RestoreState(state, recipe, FinishMinuteOf(data, saved.finishMinute, saved.remainingSeconds));
+            tank.RestoreState(state, recipe, FinishMinuteOf(data, saved.finishMinute, saved.remainingSeconds),
+                data.version >= 6 ? saved.poursLeft : 0);
         }
 
         // 바 선반: 선반에 올라가 있던 통을 다시 올려놓는다 (위치 정보가 없는 예전 파일은 전부 지하 제자리)

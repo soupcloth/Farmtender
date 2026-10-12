@@ -61,6 +61,7 @@ public class SavedTank
     public string recipeId;
     public float remainingSeconds; // 예전(version 2) 저장 파일용
     public double finishMinute;    // 발효가 끝나는 시각 (누적 게임 분)
+    public int poursLeft;          // 앞으로 술을 뽑을 수 있는 횟수 (version 6부터. 없으면 가득 찬 것으로 본다)
     public int barSlot = -1;       // 바 선반에 올라가 있으면 자리 번호(0 = 맨 오른쪽), 지하 제자리에 있으면 -1 (version 5부터)
 }
 
@@ -69,7 +70,8 @@ public class GameData
 {
     // 저장 형식 버전. 0 = 버전 표시가 없던 예전 파일(양조/카메라 정보 없음), 2 = 양조/카메라/ID 포함,
     // 3 = 양조 타이머를 "끝나는 게임 시각"으로 저장 (elapsedGameMinutes, finishMinute),
-    // 5 = 발효통이 바 선반에 올라가 있는지 포함 (SavedTank.barSlot).
+    // 5 = 발효통이 바 선반에 올라가 있는지 포함 (SavedTank.barSlot),
+    // 6 = 발효통에서 술을 뽑을 수 있는 남은 횟수 포함 (SavedTank.poursLeft).
     public int version;
 
     // 누적 게임 시간(분). 양조 타이머의 기준 시계 (TimeManager.ElapsedGameMinutes)

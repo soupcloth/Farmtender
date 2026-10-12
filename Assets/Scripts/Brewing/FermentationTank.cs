@@ -59,6 +59,12 @@ public class FermentationTank : MonoBehaviour, IInteractable
     /// <summary>담긴 술의 레시피 (비어 있으면 null).</summary>
     public BrewRecipe Recipe => Wort != null ? Wort.recipe : null;
 
+    /// <summary>이 통에서 앞으로 술을 뽑을 수 있는 횟수. 0이 되면 빈 통이 된다.</summary>
+    public int PoursLeft { get; private set; }
+
+    /// <summary>가득 찼을 때의 횟수 (담긴 술의 종류에 따라 다르다: 맥주 15, 와인 20, 증류주 30).</summary>
+    public int PoursMax => Recipe != null ? Recipe.PourCount : 0;
+
     /// <summary>현재 언어의 표시 이름.</summary>
     public string DisplayName => BrewingUtil.F("brew_tank", tankId);
 
@@ -87,6 +93,7 @@ public class FermentationTank : MonoBehaviour, IInteractable
         if ((State != TankState.Empty && State != TankState.Receiving) || wort == null || wort.recipe == null) return false;
 
         Wort = wort;
+        PoursLeft = wort.recipe.PourCount;
         finishMinute = BrewingUtil.NowMinutes + wort.recipe.FermentMinutes;
         State = TankState.Fermenting;
         NotifyChanged();
@@ -110,6 +117,41 @@ public class FermentationTank : MonoBehaviour, IInteractable
 
         State = TankState.Empty;
         NotifyChanged();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  술 뽑기 (바 선반에 있을 때)
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>지금 이 통에서 술을 뽑을 수 있는지 (바 선반에 있고, 술이 남아 있어야 한다).</summary>
+    public bool CanPour => Place == TankPlace.Bar && State == TankState.Ready && Recipe != null && PoursLeft > 0;
+
+    /// <summary>
+    /// 술을 한 번 뽑아 인벤토리에 넣는다. 뽑았으면 true.
+    /// 인벤토리에 자리가 없으면 아무것도 바꾸지 않고 false. 마지막 한 번을 뽑으면 빈 통이 된다.
+    /// </summary>
+    public bool TryPour()
+    {
+        if (!CanPour) return false;
+
+        ItemData drink = Recipe.resultItem;
+        if (drink != null)
+        {
+            if (InventoryManager.Instance == null || !InventoryManager.Instance.CanAddItem(drink, 1)) return false;
+            InventoryManager.Instance.AddItem(drink, 1);
+        }
+
+        PoursLeft--;
+        if (PoursLeft <= 0)
+        {
+            PoursLeft = 0;
+            Wort = null;
+            finishMinute = 0;
+            State = TankState.Empty; // 빈 통 (지하로 내려 다시 쓸 수 있다)
+        }
+
+        NotifyChanged();
+        return true;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -163,9 +205,10 @@ public class FermentationTank : MonoBehaviour, IInteractable
     /// 저장된 상태로 되돌린다. 레시피를 찾지 못했으면 빈 통으로 만든다.
     /// 위치는 일단 지하 제자리로 두고, 바 선반에 있던 통은 SaveManager가 선반에 다시 올려놓는다.
     /// </summary>
-    public void RestoreState(TankState state, BrewRecipe recipe, double savedFinishMinute)
+    public void RestoreState(TankState state, BrewRecipe recipe, double savedFinishMinute, int savedPoursLeft = 0)
     {
         Wort = null;
+        PoursLeft = 0;
         finishMinute = 0;
         State = TankState.Empty;
         Place = TankPlace.Floor;
@@ -175,6 +218,8 @@ public class FermentationTank : MonoBehaviour, IInteractable
         {
             Wort = new WortData(recipe);
             State = state;
+            // 횟수 기록이 없는 예전 저장 파일은 가득 찬 것으로 본다
+            PoursLeft = savedPoursLeft > 0 ? Mathf.Min(savedPoursLeft, recipe.PourCount) : recipe.PourCount;
             if (state == TankState.Fermenting)
                 finishMinute = Math.Min(savedFinishMinute, BrewingUtil.NowMinutes + recipe.FermentMinutes);
         }

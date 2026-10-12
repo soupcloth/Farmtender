@@ -421,7 +421,10 @@ public class BrewingUIManager : MonoBehaviour
         if (state == KegSlotState.Filled)
         {
             string id = tank != null ? tank.tankId : string.Empty;
-            string drink = recipe != null ? recipe.GetDisplayName() : BrewingUtil.T("brew_status_empty");
+            // 예: "T03 맥주 12/15" (남은 횟수/가득 찼을 때 횟수). 빈 통은 "T03 비어 있음"
+            string drink = recipe != null
+                ? recipe.GetDisplayName() + " " + tank.PoursLeft + "/" + tank.PoursMax
+                : BrewingUtil.T("brew_status_empty");
             status = id + " " + drink;
         }
         else if (state == KegSlotState.Reserved) status = BrewingUtil.T("brew_ui_slot_reserved");
@@ -489,7 +492,7 @@ public class BrewingUIManager : MonoBehaviour
         // 이름 + 카테고리 + 결과 수량
         Place(Text("Name", c, recipe.GetDisplayName(), 28, Cream, TextAlignmentOptions.Left).rectTransform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, -12f), new Vector2(160f, 36f));
-        Place(Text("Category", c, BrewRecipe.GetCategoryLabel(recipe.category) + "  x" + recipe.resultAmount, 18, accent, TextAlignmentOptions.Left).rectTransform,
+        Place(Text("Category", c, BrewRecipe.GetCategoryLabel(recipe.category) + "  " + BrewingUtil.F("brew_ui_pours", recipe.PourCount), 18, accent, TextAlignmentOptions.Left).rectTransform,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, -50f), new Vector2(160f, 26f));
 
         // 재료 칩 (보유량이 모자라면 빨간색)
@@ -918,6 +921,7 @@ public class BrewingUIManager : MonoBehaviour
                 {
                     FermentationTank slotTank = shelf.GetTank(i);
                     sb.Append('|').Append(shelf.GetState(i)).Append(slotTank != null ? slotTank.tankId : string.Empty);
+                    if (slotTank != null) sb.Append(':').Append(slotTank.PoursLeft);
                 }
             }
             sb.Append('|').Append(system != null && system.IsBusy);

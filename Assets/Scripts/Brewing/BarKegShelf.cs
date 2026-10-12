@@ -169,6 +169,23 @@ public class BarKegShelf : MonoBehaviour
         NotifyChanged();
     }
 
+    /// <summary>
+    /// 이 자리의 발효통에서 술을 한 번 뽑는다. 뽑았으면 true.
+    /// 통이 비게 되면 통 그림의 술 색 띠가 회색으로 바뀐다 (통은 선반에 그대로 있고, 내려 보낼 수 있다).
+    /// </summary>
+    public bool TryPour(int slot)
+    {
+        if (!IsFilled(slot)) return false;
+
+        FermentationTank tank = tanks[slot];
+        BrewRecipe before = tank.Recipe;
+        if (!tank.TryPour()) return false;
+
+        if (tank.Recipe != before) RebuildVisual(slot); // 마지막 한 번을 뽑아 빈 통이 됐다
+        NotifyChanged();
+        return true;
+    }
+
     /// <summary>모든 자리를 비운다 (불러오기 전에 호출).</summary>
     public void ClearAll()
     {
