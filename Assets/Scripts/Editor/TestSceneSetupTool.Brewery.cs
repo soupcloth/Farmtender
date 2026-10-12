@@ -6,27 +6,61 @@ using UnityEngine;
 // 충돌하지 않도록 partial 클래스의 별도 파일로 분리했다.
 public static partial class TestSceneSetupTool
 {
-    // 바닥은 24x16 (x -12~12, y -8~8). 위/아래 벽 안쪽 끝이 y = ±8.
-    private const float BreweryHalfWidth = 12f;
-    private const float BreweryHalfHeight = 8f;
+    // 바닥 범위 (Brewery_Basement 로컬 좌표). 위쪽 벽(y=8)은 그대로 두고 좌우와 아래로 넓혔다: 32 x 22.
+    private const float BreweryLeft = -16f;
+    private const float BreweryRight = 16f;
+    private const float BreweryTop = 8f;
+    private const float BreweryBottom = -14f;
+    private const float BreweryWidth = BreweryRight - BreweryLeft;
+    private const float BreweryHeight = BreweryTop - BreweryBottom;
+    private const float BreweryCenterX = (BreweryLeft + BreweryRight) * 0.5f;
+    private const float BreweryCenterY = (BreweryTop + BreweryBottom) * 0.5f;
 
-    private const float TankWidth = 2f;    // 가로 한 칸. 24 / 2 = 12칸이 정확히 벽에서 벽까지 채운다
-    private const float TankDepth = 2.5f;  // 벽에서 방 안쪽으로 나오는 길이
-    private const float TankGap = 0.1f;    // 옆 탱크와 보이게 하는 틈 (충돌/배치 칸은 TankWidth 그대로)
+    // 계단(위층 펍으로): 오른쪽 위 모서리
+    private static readonly Vector2 BreweryStairsCenter = new Vector2(15f, 7f);
+    private static readonly Vector2 BreweryStairsSize = new Vector2(2f, 2f);
+
+    private const float TankWidth = 2f;    // 발효통 가로 폭
+    private const float TankDepth = 2.5f;  // 발효통 세로 길이
+    private const float TankGap = 0.1f;    // 그림 폭을 살짝 줄이는 값
+    private const float TankPitch = 3f;    // 발효통 중심 사이 간격 (통 사이에 1칸쯤 빈 공간이 생긴다)
+
+    // 컨베이어 벨트: 벽과 발효통 사이를 지난다 (벽에 붙어 있고, 발효통은 그만큼 방 안쪽으로 나와 있다)
+    private const float BeltWidth = 1.2f;
+    private const float BeltWallGap = 0.1f;                                   // 벽과 벨트 사이
+    private const float BeltTankGap = 0.2f;                                   // 벨트와 발효통 사이
+    private const float BeltNorthY = BreweryTop - BeltWallGap - BeltWidth * 0.5f;       // 7.3
+    private const float BeltSouthY = BreweryBottom + BeltWallGap + BeltWidth * 0.5f;    // -13.3
+    private const float TankNorthY = BeltNorthY - BeltWidth * 0.5f - BeltTankGap - TankDepth * 0.5f;  // 5.25
+    private const float TankSouthY = BeltSouthY + BeltWidth * 0.5f + BeltTankGap + TankDepth * 0.5f;  // -11.25
+
+    // 육교(왼쪽에서 아래 벨트와 위 벨트를 잇는 높은 벨트). 서쪽 벽에서 조금 떨어져 있고 밑으로 걸어 다닐 수 있다.
+    private const float BridgeX = -14f;
+
+    // 술통 승강기: 위쪽 벽 오른쪽, 마지막 발효통과 계단 사이. 사람이 타는 크기가 아니라 술통 하나가 딱 들어가는 크기.
+    private const float KegLiftX = 12.5f;
+    private const float KegLiftWidth = 1.8f;
+    private const float KegLiftDepth = 2.2f;
+
+    // 발효통 가로 위치: 육교 오른쪽부터 일정 간격으로. 위쪽 줄은 승강기 앞에서 끝나고, 아래쪽 줄은 오른쪽 벽까지 간다.
+    private const float TankFirstX = -11f;
+    private const int NorthTankCount = 8;  // x -11 ~ 10
+    private const int SouthTankCount = 9;  // x -11 ~ 13
 
     private const string ItemsFolder = "Assets/Resources/Items";
     private const string RecipesFolder = "Assets/Resources/Recipes";
 
     /// <summary>
-    /// 양조장 전체를 만든다: 벽을 따라 놓인 발효통, 중앙의 끓임 솥 3개, (보이지 않는) 이송 시스템, 양조 UI 매니저.
-    /// 재료/레시피 에셋도 없으면 만든다(있으면 건드리지 않음).
+    /// 양조장 전체를 만든다: 벽 쪽 컨베이어 벨트와 술통 승강기, 그 앞의 발효통, 중앙의 끓임 솥 3개,
+    /// (보이지 않는) 이송 시스템, 양조 UI 매니저. 재료/레시피 에셋도 없으면 만든다(있으면 건드리지 않음).
     /// </summary>
-    private static void BuildBrewery(Transform breweryRoot, Vector2 stairsLocalCenter, Vector2 stairsSize)
+    private static void BuildBrewery(Transform breweryRoot)
     {
         EnsureBrewingAssets();
         TMPro.TMP_FontAsset font = LoadFont();
 
-        List<FermentationTank> tanks = BuildBreweryTanks(breweryRoot, stairsLocalCenter, stairsSize, font);
+        BuildBreweryConveyor(breweryRoot);
+        List<FermentationTank> tanks = BuildBreweryTanks(breweryRoot, font);
         List<BoilKettle> kettles = BuildBoilKettles(breweryRoot, font);
         BuildTransferSystem(breweryRoot, kettles, tanks);
 
@@ -40,44 +74,168 @@ public static partial class TestSceneSetupTool
     // ═══════════════════════════════════════════════════════════
 
     /// <summary>
-    /// 발효통을 양조장 위쪽 벽과 아래쪽 벽을 따라 벽에서 벽까지 가득 채운다.
-    /// 계단(Stairs_To_Pub)이 있는 칸만 비워 둔다.
+    /// 발효통을 위쪽 줄과 아래쪽 줄에 일정 간격으로 넓게 놓는다 (통 사이에 빈 공간이 있다).
+    /// 벽과 발효통 사이로 컨베이어 벨트가 지나가므로, 발효통은 벽에서 벨트 폭만큼 떨어져 있다.
+    /// 위쪽 줄(T)은 승강기 앞에서 끝나고, 아래쪽 줄(B)은 오른쪽 벽까지 간다. 왼쪽 끝은 육교 자리라 비워 둔다.
     /// </summary>
-    private static List<FermentationTank> BuildBreweryTanks(Transform breweryRoot, Vector2 stairsLocalCenter, Vector2 stairsSize, TMPro.TMP_FontAsset font)
+    private static List<FermentationTank> BuildBreweryTanks(Transform breweryRoot, TMPro.TMP_FontAsset font)
     {
         Transform tanksRoot = new GameObject("Brew_Tanks").transform;
         tanksRoot.SetParent(breweryRoot, false);
 
         List<FermentationTank> result = new List<FermentationTank>();
-        int count = Mathf.RoundToInt(BreweryHalfWidth * 2f / TankWidth);
-        float rowY = BreweryHalfHeight - TankDepth * 0.5f;
 
-        for (int row = 0; row < 2; row++)
+        for (int i = 0; i < NorthTankCount; i++)
         {
-            bool isTopRow = row == 0;
-            float y = isTopRow ? rowY : -rowY;
-            string prefix = isTopRow ? "T" : "B";
-
-            for (int i = 0; i < count; i++)
-            {
-                float x = -BreweryHalfWidth + TankWidth * (i + 0.5f);
-
-                // 계단과 겹치는 칸은 비워서 계단이 막히지 않게 한다
-                if (OverlapsStairs(x, y, stairsLocalCenter, stairsSize)) continue;
-
-                string id = $"{prefix}{i + 1:00}";
-                result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(x, y, 0f), isTopRow, font));
-            }
+            string id = $"T{i + 1:00}";
+            result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(TankFirstX + TankPitch * i, TankNorthY, 0f), true, font));
+        }
+        for (int i = 0; i < SouthTankCount; i++)
+        {
+            string id = $"B{i + 1:00}";
+            result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(TankFirstX + TankPitch * i, TankSouthY, 0f), false, font));
         }
 
         return result;
     }
 
-    private static bool OverlapsStairs(float x, float y, Vector2 stairsCenter, Vector2 stairsSize)
+    // ═══════════════════════════════════════════════════════════
+    //  컨베이어 벨트 + 술통 승강기 (지금은 모양만. 술통 이동 연출은 다음 단계에서 붙인다)
+    // ═══════════════════════════════════════════════════════════
+
+    private const int BeltFloorOrder = 0;   // 바닥 벨트: 바닥(-10) 위, 발효통(1)과 플레이어(5) 아래
+    private const int BridgeOrder = 8;      // 육교: 플레이어(5) 위 → 플레이어가 밑으로 지나가면 가려진다
+
+    private static readonly Color BeltBaseColor = new Color(0.13f, 0.13f, 0.15f);
+    private static readonly Color BeltRailColor = new Color(0.42f, 0.43f, 0.47f);
+    private static readonly Color BeltStripeColor = new Color(0.26f, 0.26f, 0.30f);
+    private static readonly Color BeltPlateColor = new Color(0.32f, 0.33f, 0.37f);
+
+    /// <summary>
+    /// 술통이 지나가는 길:
+    ///   아래쪽 벨트(오른쪽 → 왼쪽, 남쪽 벽에 붙음) → 왼쪽 육교(아래 → 위, 밑으로 걸어 다닐 수 있음)
+    ///   → 위쪽 벨트(왼쪽 → 오른쪽, 북쪽 벽에 붙음) → 술통 승강기(계단 왼쪽).
+    /// 벨트에는 충돌이 없어서 밟고 지나갈 수 있다. 승강기만 단단한 물체다.
+    /// 이동 연출이 쓸 경로 점은 Conveyor_Path 아래에 순서대로 둔다.
+    /// </summary>
+    private static void BuildBreweryConveyor(Transform breweryRoot)
     {
-        float halfW = TankWidth * 0.5f + stairsSize.x * 0.5f;
-        float halfH = TankDepth * 0.5f + stairsSize.y * 0.5f;
-        return Mathf.Abs(x - stairsCenter.x) < halfW && Mathf.Abs(y - stairsCenter.y) < halfH;
+        Transform conveyor = new GameObject("Conveyor").transform;
+        conveyor.SetParent(breweryRoot, false);
+
+        float liftLeft = KegLiftX - KegLiftWidth * 0.5f;
+
+        // 아래쪽 벨트: 오른쪽 벽에서 육교까지
+        CreateBeltRun(conveyor, "Belt_South", new Vector2(BreweryRight - 0.1f, BeltSouthY), new Vector2(BridgeX, BeltSouthY), BeltFloorOrder);
+        // 위쪽 벨트: 육교에서 승강기 입구까지
+        CreateBeltRun(conveyor, "Belt_North", new Vector2(BridgeX, BeltNorthY), new Vector2(liftLeft, BeltNorthY), BeltFloorOrder);
+
+        // 육교: 바닥에 그림자를 깔고, 그 위에 플레이어보다 앞에 그려지는 벨트를 얹는다
+        float bridgeLength = BeltNorthY - BeltSouthY;
+        float bridgeMidY = (BeltNorthY + BeltSouthY) * 0.5f;
+        CreateFrontPiece(conveyor, "Bridge_Shadow", new Vector2(BridgeX + 0.35f, bridgeMidY - 0.2f),
+            new Vector2(BeltWidth + 0.3f, bridgeLength), new Color(0f, 0f, 0f, 0.28f), BeltFloorOrder);
+        CreateBeltRun(conveyor, "Belt_Bridge", new Vector2(BridgeX, BeltSouthY), new Vector2(BridgeX, BeltNorthY), BridgeOrder);
+
+        // 육교를 받치는 기둥 (양 끝과 중간). 가늘어서 길을 막지 않고, 충돌도 없다.
+        foreach (float t in new[] { 0.08f, 0.36f, 0.64f, 0.92f })
+        {
+            float y = Mathf.Lerp(BeltSouthY, BeltNorthY, t);
+            CreateFrontPiece(conveyor, "Bridge_Pillar", new Vector2(BridgeX - BeltWidth * 0.5f - 0.08f, y), new Vector2(0.16f, 0.5f), BeltRailColor, BridgeOrder + 1);
+            CreateFrontPiece(conveyor, "Bridge_Pillar", new Vector2(BridgeX + BeltWidth * 0.5f + 0.08f, y), new Vector2(0.16f, 0.5f), BeltRailColor, BridgeOrder + 1);
+        }
+
+        // 모서리 판: 벨트가 꺾이는 두 곳 (육교로 올라가고 내려오는 자리)
+        CreateFrontPiece(conveyor, "Corner_SouthWest", new Vector2(BridgeX, BeltSouthY), new Vector2(BeltWidth + 0.3f, BeltWidth + 0.3f), BeltPlateColor, BridgeOrder + 1);
+        CreateFrontPiece(conveyor, "Corner_NorthWest", new Vector2(BridgeX, BeltNorthY), new Vector2(BeltWidth + 0.3f, BeltWidth + 0.3f), BeltPlateColor, BridgeOrder + 1);
+
+        BuildKegLift(conveyor);
+
+        // 이동 연출용 경로 점 (순서대로)
+        Transform path = new GameObject("Conveyor_Path").transform;
+        path.SetParent(conveyor, false);
+        AddPathPoint(path, "P0_SouthStart", new Vector2(BreweryRight - 0.7f, BeltSouthY));
+        AddPathPoint(path, "P1_SouthWestCorner", new Vector2(BridgeX, BeltSouthY));
+        AddPathPoint(path, "P2_NorthWestCorner", new Vector2(BridgeX, BeltNorthY));
+        AddPathPoint(path, "P3_LiftEntry", new Vector2(KegLiftX, BeltNorthY));
+    }
+
+    private static void AddPathPoint(Transform parent, string name, Vector2 localPos)
+    {
+        Transform point = new GameObject(name).transform;
+        point.SetParent(parent, false);
+        point.localPosition = new Vector3(localPos.x, localPos.y, 0f);
+    }
+
+    /// <summary>
+    /// 가로 또는 세로로 곧은 벨트 한 구간: 어두운 바탕 + 양쪽 난간 + 일정 간격의 가로줄(굴림대 느낌).
+    /// 충돌은 넣지 않는다.
+    /// </summary>
+    private static void CreateBeltRun(Transform parent, string name, Vector2 from, Vector2 to, int order)
+    {
+        Transform run = new GameObject(name).transform;
+        run.SetParent(parent, false);
+
+        bool horizontal = Mathf.Abs(to.x - from.x) >= Mathf.Abs(to.y - from.y);
+        float length = horizontal ? Mathf.Abs(to.x - from.x) : Mathf.Abs(to.y - from.y);
+        Vector2 mid = (from + to) * 0.5f;
+
+        Vector2 Size(float along, float across) => horizontal ? new Vector2(along, across) : new Vector2(across, along);
+        Vector2 Offset(float along, float across) => horizontal ? new Vector2(along, across) : new Vector2(across, along);
+
+        CreateFrontPiece(run, "Base", mid, Size(length, BeltWidth), BeltBaseColor, order);
+
+        // 굴림대 줄무늬
+        const float StripeSpacing = 0.8f;
+        int stripes = Mathf.Max(1, Mathf.FloorToInt(length / StripeSpacing));
+        for (int i = 0; i < stripes; i++)
+        {
+            float along = -length * 0.5f + StripeSpacing * (i + 0.5f);
+            CreateFrontPiece(run, "Stripe", mid + Offset(along, 0f), Size(0.12f, BeltWidth - 0.3f), BeltStripeColor, order + 1);
+        }
+
+        // 양쪽 난간
+        float railOffset = BeltWidth * 0.5f - 0.06f;
+        CreateFrontPiece(run, "Rail_A", mid + Offset(0f, railOffset), Size(length, 0.12f), BeltRailColor, order + 1);
+        CreateFrontPiece(run, "Rail_B", mid + Offset(0f, -railOffset), Size(length, 0.12f), BeltRailColor, order + 1);
+    }
+
+    /// <summary>
+    /// 술통 승강기. 위쪽 벽에 붙은 작은 금속 상자이고, 왼쪽으로 위쪽 벨트가 들어온다.
+    /// 술통 하나가 들어가는 크기라 사람은 탈 수 없다 (통째로 충돌 물체).
+    /// </summary>
+    private static void BuildKegLift(Transform parent)
+    {
+        float centerY = BreweryTop - KegLiftDepth * 0.5f;
+
+        GameObject lift = CreateQuadSprite("Keg_Lift");
+        lift.transform.SetParent(parent, false);
+        lift.transform.localPosition = new Vector3(KegLiftX, centerY, 0f);
+        lift.transform.localScale = new Vector3(KegLiftWidth, KegLiftDepth, 1f);
+        SpriteRenderer sr = lift.GetComponent<SpriteRenderer>();
+        sr.color = new Color(0.30f, 0.31f, 0.35f); // 금속 틀
+        sr.sortingOrder = 1;
+        lift.AddComponent<BoxCollider2D>().size = Vector2.one;
+
+        // 장식은 스케일이 1인 부모 아래에 둔다 (찌그러지지 않게)
+        Transform deco = new GameObject("Keg_Lift_Deco").transform;
+        deco.SetParent(parent, false);
+
+        // 안쪽 어두운 통로 + 좌우로 열리는 문 두 짝 (다음 단계에서 문을 움직인다)
+        CreateFrontPiece(deco, "Shaft", new Vector2(KegLiftX, centerY - 0.1f), new Vector2(KegLiftWidth - 0.4f, KegLiftDepth - 0.6f), new Color(0.06f, 0.06f, 0.08f), 2);
+        float doorWidth = (KegLiftWidth - 0.4f) * 0.5f;
+        CreateFrontPiece(deco, "Door_Left", new Vector2(KegLiftX - doorWidth * 0.5f, centerY - 0.1f), new Vector2(doorWidth - 0.04f, KegLiftDepth - 0.6f), new Color(0.50f, 0.51f, 0.56f), 3);
+        CreateFrontPiece(deco, "Door_Right", new Vector2(KegLiftX + doorWidth * 0.5f, centerY - 0.1f), new Vector2(doorWidth - 0.04f, KegLiftDepth - 0.6f), new Color(0.46f, 0.47f, 0.52f), 3);
+
+        // 위쪽 표시등 (지금은 꺼진 색)
+        CreateFrontPiece(deco, "Indicator", new Vector2(KegLiftX, BreweryTop - 0.2f), new Vector2(0.5f, 0.16f), new Color(0.45f, 0.12f, 0.10f), 4);
+        // 노란/검정 경고 띠 (아래쪽)
+        for (int i = 0; i < 6; i++)
+        {
+            float x = KegLiftX - KegLiftWidth * 0.5f + 0.15f + i * ((KegLiftWidth - 0.3f) / 5f);
+            Color c = i % 2 == 0 ? new Color(0.95f, 0.78f, 0.15f) : new Color(0.10f, 0.10f, 0.10f);
+            CreateFrontPiece(deco, "Hazard", new Vector2(x, BreweryTop - KegLiftDepth + 0.12f), new Vector2((KegLiftWidth - 0.3f) / 5f, 0.14f), c, 4);
+        }
     }
 
     /// <summary>
@@ -147,11 +305,12 @@ public static partial class TestSceneSetupTool
 
         string[] names = { "Left", "Center", "Right" };
         string[] nameKeys = { "brew_kettle_left", "brew_kettle_center", "brew_kettle_right" }; // 번역 키
-        float[] xs = { -5f, 0f, 5f };
+        float[] xs = { -6f, 0f, 6f };
+        float kettleY = BreweryCenterY; // 위/아래 발효통 줄 사이 한가운데
 
         List<BoilKettle> kettles = new List<BoilKettle>();
         for (int i = 0; i < 3; i++)
-            kettles.Add(CreateBoilKettle(kettlesRoot, $"Kettle_{names[i]}", nameKeys[i], new Vector3(xs[i], 1f, 0f), font));
+            kettles.Add(CreateBoilKettle(kettlesRoot, $"Kettle_{names[i]}", nameKeys[i], new Vector3(xs[i], kettleY, 0f), font));
         return kettles;
     }
 
