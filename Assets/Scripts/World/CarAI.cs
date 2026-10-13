@@ -319,6 +319,9 @@ public class CarAI : MonoBehaviour
             case CarState.Overtake: UpdateOvertake(); break;
         }
 
+        // 서로 막고 서 있거나 길을 잃고 멈춘 차를 풀어 준다
+        UpdateStuckRecovery();
+
         if (Mathf.Abs(transform.position.x) > 50f || Mathf.Abs(transform.position.y) > 50f)
         {
             if (IntersectionManager.Instance != null)
@@ -453,6 +456,10 @@ public class CarAI : MonoBehaviour
         CarAI otherCar = hit.GetComponent<CarAI>();
         if (otherCar != null)
         {
+            // 고착을 풀기 위해 잠깐 무시하는 차 (사람은 절대 무시하지 않는다)
+            if (Time.time < ignoreAllCarsUntil) return false;
+            if (hit == ignoredObstacle && Time.time < ignoreObstacleUntil) return false;
+
             if (otherCar.isWaitingAtIntersection && otherCar.currentDirection != this.currentDirection)
                 return false;
             if (otherCar.currentState == CarState.Parked)
@@ -1492,6 +1499,143 @@ public class CarAI : MonoBehaviour
 
         ChangeState(CarState.Drive); // 깜빡이도 여기서 꺼진다
         if (rb != null) rb.linearVelocity = currentDirection * currentSpeed;
+    }
+
+    // ── 고착 해소 (서로 막고 서 있거나, 길을 잃고 멈춘 차) ──
+    [Header("Stuck Recovery (고착 해소)")]
+    [Tooltip("서로가 서로를 막고 이 시간(초) 이상 서 있으면, 한쪽이 상대를 무시하고 먼저 지나간다")]
+    [SerializeField] private float mutualBlockSeconds = 4f;
+    [Tooltip("이 시간(초) 이상 한자리에 서 있으면 강제로 푼다 (막힌 차는 차들을 무시하고 빠져나가고, 길을 잃은 차는 차선을 다시 찾는다)")]
+    [SerializeField] private float hardStuckSeconds = 15f;
+    [Tooltip("상대를 무시하고 지나가는 시간(초)")]
+    [SerializeField] private float pushThroughSeconds = 4f;
+
+    private Collider2D ignoredObstacle;     // 잠깐 무시하는 상대 차 (서로 막았을 때 먼저 가는 쪽이 쓴다)
+    private float ignoreObstacleUntil;
+    private float ignoreAllCarsUntil;       // 이 시각까지 모든 차를 무시한다 (사람은 무시하지 않는다)
+    private float stillTimer;               // 한자리에 서 있은 시간
+    private Vector2 stillPosition;
+    private int hardStuckCount;
+
+    // 차마다 다른 고유 번호 (서로 막았을 때 누가 먼저 갈지 정하는 데 쓴다)
+    private static int nextCarSerial;
+    private int carSerial = -1;
+
+    /// <summary>
+    /// 움직여야 하는 상태인데 한자리에 오래 서 있는 차를 풀어 준다. 매 물리 프레임 호출한다.
+    ///  1단계: 두 차가 서로를 막고 있으면(예: 좌회전 차와 우회전 차), 한쪽이 상대를 잠깐 무시하고 먼저 지나간다.
+    ///  2단계: 그래도 오래 서 있으면 강제로 푼다. 차에 막혀 있으면 모든 차를 잠깐 무시하고 빠져나가고,
+    ///         막힌 것도 없는데 서 있으면(길을 잃음) 가까운 차선을 다시 찾아 복귀한다.
+    ///  3단계: 여러 번 풀어도 안 되면, 화면 밖에 있을 때 조용히 없앤다.
+    /// </summary>
+    private void UpdateStuckRecovery()
+    {
+        if (carSerial < 0) carSerial = nextCarSerial++;
+
+        bool shouldBeMoving = currentState == CarState.Drive || currentState == CarState.Turn
+            || currentState == CarState.EnterPub || currentState == CarState.ExitPub
+            || currentState == CarState.RejoinRoute || currentState == CarState.Overtake
+            || currentState == CarState.WaitIntersection;
+
+        Vector2 pos = transform.position;
+
+        // 주차칸이 나기를 기다리는 것은 정상적인 대기다
+        if (!shouldBeMoving || isWaitingToEnterPub || isEnterTweening)
+        {
+            stillTimer = 0f;
+            stillPosition = pos;
+            hardStuckCount = 0;
+            return;
+        }
+
+        if ((pos - stillPosition).sqrMagnitude > 0.04f)
+        {
+            stillTimer = 0f;
+            stillPosition = pos;
+            hardStuckCount = 0;
+            return;
+        }
+
+        stillTimer += Time.fixedDeltaTime;
+
+        // 1단계: 서로 막고 서 있는 두 차 중 한쪽(고유 번호가 작은 쪽)이 먼저 지나간다
+        if (stillTimer >= mutualBlockSeconds && Time.time >= ignoreObstacleUntil && currentBlockingTarget != null)
+        {
+            CarAI other = currentBlockingTarget.GetComponent<CarAI>();
+            bool mutual = other != null && other.currentBlockingTarget != null
+                && other.currentBlockingTarget.gameObject == gameObject;
+
+            if (mutual && carSerial < other.carSerial)
+            {
+                ignoredObstacle = currentBlockingTarget;
+                ignoreObstacleUntil = Time.time + pushThroughSeconds;
+                isPathBlocked = false;
+            }
+        }
+
+        // 2단계: 너무 오래 서 있으면 강제로 푼다
+        if (stillTimer < hardStuckSeconds) return;
+
+        stillTimer = hardStuckSeconds * 0.5f; // 풀리지 않으면 조금 뒤에 다시 시도한다
+        hardStuckCount++;
+
+        // 3단계: 여러 번 시도해도 그대로면, 보이지 않을 때 없앤다
+        if (hardStuckCount >= 3 && !IsVisibleToCamera())
+        {
+            if (IntersectionManager.Instance != null) IntersectionManager.Instance.UnregisterCar(this);
+            Destroy(gameObject);
+            return;
+        }
+
+        if (currentState == CarState.WaitIntersection)
+        {
+            // 교차로에서 통행 순서를 영영 못 받은 경우: 기다리지 않고 진입한다
+            if (IntersectionManager.Instance != null) IntersectionManager.Instance.UnregisterCar(this);
+            GiveRightOfWay();
+        }
+        else if (isPathBlocked)
+        {
+            // 차에 막혀 있다: 앞차도 오래 서 있을 때만(정상적으로 줄 서 있는 게 아닐 때만)
+            // 잠깐 모든 차를 무시하고 빠져나간다
+            CarAI blocker = currentBlockingTarget != null ? currentBlockingTarget.GetComponent<CarAI>() : null;
+            if (blocker != null && blocker.stillTimer >= hardStuckSeconds * 0.5f)
+            {
+                ignoreAllCarsUntil = Time.time + pushThroughSeconds;
+                isPathBlocked = false;
+            }
+        }
+        else if (currentState == CarState.Drive || currentState == CarState.Turn
+            || currentState == CarState.RejoinRoute || currentState == CarState.Overtake)
+        {
+            // 막힌 것도 없는데 서 있다 = 길을 잃었다: 가까운 차선을 다시 찾는다
+            RecoverLostRoute();
+        }
+    }
+
+    // 지금 서 있는 곳에서 가까운 도로 차선을 다시 찾아 직진 주행으로 복귀한다. 도로 밖이면 그 자리에 세워 둔다.
+    private void RecoverLostRoute()
+    {
+        StopBlinker();
+        hasTriggeredBlinker = false;
+        if (IntersectionManager.Instance != null) IntersectionManager.Instance.UnregisterCar(this);
+        isWaitingAtIntersection = false;
+        isRegistered = false;
+
+        Vector2 heading = currentDirection.sqrMagnitude > 0.01f ? currentDirection : (Vector2)transform.up;
+        resumeRouteDir = SnapToAxis(heading);
+        resumeKeepIntent = false;
+        resumeWasCustomer = false;
+        isCustomerCar = false;
+
+        if (TryPickRejoinRoad())
+        {
+            ApplyResumeIntent();
+            ChangeState(CarState.RejoinRoute);
+        }
+        else
+        {
+            BecomeAbandoned();
+        }
     }
 
     // ── 하차 후 복귀 / 방치 ──
