@@ -15,6 +15,21 @@ public class TimeManager : MonoBehaviour
     
     private float timer;
 
+    // 게임을 시작한 뒤 흐른 게임 시간(분)의 누적값. 달력(연/월/일)과 달리 항상 일정하게 늘기만 해서,
+    // 양조처럼 "언제 끝나는지"를 기록하는 타이머의 기준 시계로 쓴다. 시간 배속(F8)도 그대로 반영된다.
+    private double elapsedMinutes;
+
+    /// <summary>누적 게임 시간(분). 분과 분 사이도 부드럽게 이어지도록 소수 부분을 포함한다.</summary>
+    public double ElapsedGameMinutes =>
+        elapsedMinutes + (realSecondsPerGameMinute > 0f ? Mathf.Clamp01(timer / realSecondsPerGameMinute) : 0f);
+
+    /// <summary>저장된 누적 게임 시간으로 되돌린다 (불러오기용).</summary>
+    public void SetElapsedGameMinutes(double minutes)
+    {
+        elapsedMinutes = minutes < 0 ? 0 : System.Math.Floor(minutes);
+        timer = 0f;
+    }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     // 테스트용 시간 가속 (F8로 순환): 1배 → 10배 → 60배(게임 1시간=현실 1초) → 360배 → 1배
     private static readonly float[] DebugSpeedSteps = { 1f, 10f, 60f, 360f };
@@ -54,6 +69,23 @@ public class TimeManager : MonoBehaviour
         Day   = now.Day;
         Hour  = 6;
         Minute = 0;
+        timer = 0f;
+        OnMinuteChanged?.Invoke(); // 새 게임으로 리셋했을 때 시계 화면도 바로 갱신
+    }
+
+    /// <summary>
+    /// 저장된 시각으로 되돌린다 (불러오기용). 범위를 벗어난 값은 바로잡고, 시계 화면이 바로 갱신되도록 분 이벤트를 알린다.
+    /// 시간 이벤트는 알리지 않는다 (작물이 한 시간 더 자란 것으로 처리되면 안 되므로).
+    /// </summary>
+    public void SetTime(int year, int month, int day, int hour, int minute)
+    {
+        Year = year;
+        Month = Mathf.Clamp(month, 1, 12);
+        Day = Mathf.Clamp(day, 1, 31); // 새 게임은 실제 날짜로 시작하므로 31일도 있을 수 있다
+        Hour = Mathf.Clamp(hour, 0, 23);
+        Minute = Mathf.Clamp(minute, 0, 59);
+        timer = 0f;
+        OnMinuteChanged?.Invoke();
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -82,14 +114,17 @@ public class TimeManager : MonoBehaviour
         {
             timer -= realSecondsPerGameMinute;
             
+            // 시각을 먼저 올바른 값으로 맞춘 뒤에 이벤트를 알린다.
+            // (이벤트를 먼저 부르면 구독자가 06:60이나 24시 같은 중간 값을 읽게 된다)
             Minute++;
-            OnMinuteChanged?.Invoke();
+            elapsedMinutes += 1;
+            bool hourChanged = false;
 
             if (Minute >= 60)
             {
                 Minute = 0;
                 Hour++;
-                OnHourChanged?.Invoke();
+                hourChanged = true;
 
                 if (Hour >= 24)
                 {
@@ -109,6 +144,9 @@ public class TimeManager : MonoBehaviour
                     }
                 }
             }
+
+            OnMinuteChanged?.Invoke();
+            if (hourChanged) OnHourChanged?.Invoke();
         }
     }
 }

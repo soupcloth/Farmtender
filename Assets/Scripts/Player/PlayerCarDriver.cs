@@ -54,9 +54,16 @@ public class PlayerCarDriver : MonoBehaviour
 
     private CarAI nearbyCar;
     private bool promptShown;
+    private CarAI promptCar;                                               // 안내가 붙어 있는 차
+    private static readonly Vector3 PromptOffset = new Vector3(0f, 1.6f, 0f); // 차 중심에서 안내까지의 높이
+    private string shownPromptText;
     private float nextScanTime;
 
-    public bool IsDriving => drivenCar != null;
+    // "운전 중인가"는 차량 참조와 따로 기억한다. 차량이 파괴되면 참조는 null이 되지만
+    // 운전 상태는 남아 있어야 ForceExit로 플레이어를 다시 꺼내 줄 수 있다.
+    private bool isDriving;
+
+    public bool IsDriving => isDriving;
 
     private void Awake()
     {
@@ -69,13 +76,22 @@ public class PlayerCarDriver : MonoBehaviour
 
     private void Update()
     {
-        if (Time.timeScale == 0f) return;
-        if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) return;
-        if (BrewingUIManager.IsOpen) return;
+        // 운전하던 차량이 사라졌으면 (맵 밖 제거 등) 먼저 플레이어를 복구한다
+        if (isDriving && drivenCar == null) { ForceExit(); return; }
 
-        if (IsDriving)
+        // 입력을 받지 않는 동안에는 직전 가속/조향이 FixedUpdate에 계속 적용되지 않게 중립으로 돌린다
+        bool inputBlocked = Time.timeScale == 0f
+            || (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
+            || BrewingUIManager.IsOpen
+            || TabletUI.IsOpen;
+        if (inputBlocked)
         {
-            if (drivenCar == null) { ForceExit(); return; }
+            ClearDriveInput();
+            return;
+        }
+
+        if (isDriving)
+        {
 
             throttleInput = 0f;
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) throttleInput += 1f;
@@ -105,9 +121,16 @@ public class PlayerCarDriver : MonoBehaviour
         }
     }
 
+    private void ClearDriveInput()
+    {
+        throttleInput = 0f;
+        steerInput = 0f;
+        handbrakeInput = false;
+    }
+
     private void FixedUpdate()
     {
-        if (!IsDriving) return;
+        if (!isDriving) return;
         if (drivenCar == null) { ForceExit(); return; }
         if (Time.timeScale == 0f) return;
 
@@ -182,6 +205,8 @@ public class PlayerCarDriver : MonoBehaviour
 
         car.BeginPlayerControl();
         drivenCar = car;
+        isDriving = true;
+        ClearDriveInput();
         carRb = car.GetComponent<Rigidbody2D>();
         carCol = car.GetComponent<BoxCollider2D>();
         speed = 0f;
@@ -212,6 +237,15 @@ public class PlayerCarDriver : MonoBehaviour
         ExitCar(transform.position);
     }
 
+    /// <summary>
+    /// 운전 중이면 그 자리에서 바로 내린다. 저장을 불러와 플레이어 위치를 옮기기 전에 호출한다
+    /// (그러지 않으면 차량을 따라가는 처리가 불러온 위치를 다시 덮어쓴다).
+    /// </summary>
+    public void ExitForLoad()
+    {
+        if (isDriving) ForceExit();
+    }
+
     private void ExitCar(Vector2 exitPos)
     {
         if (drivenCar != null)
@@ -233,6 +267,9 @@ public class PlayerCarDriver : MonoBehaviour
         carRb = null;
         carCol = null;
         speed = 0f;
+        steerAngle = 0f;
+        isDriving = false;
+        ClearDriveInput();
     }
 
     private void SetPlayerVisible(bool visible)
@@ -316,17 +353,33 @@ public class PlayerCarDriver : MonoBehaviour
     {
         if (InteractionHUD.Instance == null) return;
 
-        if (show && !promptShown)
+        if (show)
         {
             bool english = LocalizationManager.Instance != null
                 && LocalizationManager.Instance.currentLanguage == LocalizationManager.Language.English;
-            InteractionHUD.Instance.ShowPrompt(english ? "[E] Drive" : "[E] 차량 탑승");
-            promptShown = true;
+            string text = english ? "[E] Drive" : "[E] 차량 탑승";
+
+            // 안내가 떠 있는 동안 언어를 바꿔도 바로 반영되게, 글자가 달라지면 다시 보여 준다
+            if (!promptShown || text != shownPromptText)
+            {
+                // 안내는 탈 수 있는 차 바로 위에 띄우고, 차가 움직이면 매 프레임 따라간다
+                InteractionHUD.Instance.ShowPrompt(text, nearbyCar != null ? nearbyCar.transform : transform, PromptOffset);
+                promptShown = true;
+                shownPromptText = text;
+                promptCar = nearbyCar;
+            }
+            else if (nearbyCar != promptCar)
+            {
+                // 가까운 차가 다른 차로 바뀌면 안내도 그 차로 옮긴다
+                InteractionHUD.Instance.ShowPrompt(text, nearbyCar != null ? nearbyCar.transform : transform, PromptOffset);
+                promptCar = nearbyCar;
+            }
         }
-        else if (!show && promptShown)
+        else if (promptShown)
         {
             InteractionHUD.Instance.HidePrompt();
             promptShown = false;
+            shownPromptText = null;
         }
     }
 

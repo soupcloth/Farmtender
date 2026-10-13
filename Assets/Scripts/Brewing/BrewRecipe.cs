@@ -52,16 +52,44 @@ public class BrewRecipe : ScriptableObject
     [Header("Ingredients")]
     public List<IngredientRequirement> ingredients = new List<IngredientRequirement>();
 
-    [Header("Timing (real seconds)")]
-    [Tooltip("솥에서 끓이는 시간(초)")]
-    [Min(0.1f)] public float boilSeconds = 20f;
-    [Tooltip("발효통에서 발효하는 시간(초)")]
-    [Min(0.1f)] public float fermentSeconds = 40f;
+    /// <summary>솥에서 끓이는 시간. 모든 술이 게임 시간 1시간으로 같다.</summary>
+    public const float BoilHours = 1f;
+    public const float BoilMinutes = BoilHours * 60f;
+
+    [Header("Timing (in-game hours)")]
+    [Tooltip("발효통에서 발효하는 시간 (게임 시간 기준, 시간 단위). 24 = 게임 하루")]
+    [Min(0.1f)] public float fermentHours = 24f;
+
+    /// <summary>발효 시간을 게임 분으로.</summary>
+    public float FermentMinutes => Mathf.Max(1f, fermentHours * 60f);
 
     [Header("Result")]
-    [Tooltip("발효가 끝났을 때 발효통에서 받는 아이템")]
+    [Tooltip("바 선반에서 한 번 뽑을 때마다 받는 아이템 (한 잔)")]
     public ItemData resultItem;
+    [Tooltip("예전에 쓰던 값(발효통에서 한꺼번에 받던 개수). 지금은 쓰지 않는다")]
     [Min(1)] public int resultAmount = 3;
+    [Tooltip("이 술이 담긴 발효통 하나에서 뽑을 수 있는 횟수. 0이면 종류별 기본값(맥주 15, 와인 20, 증류주 30)을 쓴다")]
+    [Min(0)] public int pourCountOverride = 0;
+
+    // 종류별 기본 횟수 (용량이 아니라 "몇 번 뽑을 수 있는지")
+    public const int BeerPours = 15;
+    public const int WinePours = 20;
+    public const int SpiritPours = 30; // 위스키, 럼 등 증류주
+
+    /// <summary>이 술이 담긴 발효통 하나에서 뽑을 수 있는 횟수.</summary>
+    public int PourCount
+    {
+        get
+        {
+            if (pourCountOverride > 0) return pourCountOverride;
+            switch (category)
+            {
+                case BrewCategory.Beer: return BeerPours;
+                case BrewCategory.Wine: return WinePours;
+                default: return SpiritPours; // 위스키를 비롯한 증류주
+            }
+        }
+    }
 
     /// <summary>카테고리별 술 색 (호스 연출의 액체 색 등).</summary>
     public static Color GetCategoryColor(BrewCategory category)

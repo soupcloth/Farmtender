@@ -22,7 +22,6 @@ MonoBehaviour:
     amount: 4
   - item: {fileID: 11400000, guid: 10fbc2e129714c4489ec6da4df4e1466, type: 2}
     amount: 2
-  boilSeconds: 25
-  fermentSeconds: 90
+  fermentHours: 72
   resultItem: {fileID: 11400000, guid: 328cf8050a891264b838ab1bb134fd2a, type: 2}
   resultAmount: 2

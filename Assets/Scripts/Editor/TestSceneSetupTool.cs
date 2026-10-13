@@ -14,7 +14,6 @@ public static partial class TestSceneSetupTool
     private const string InteractableLayerName = "Interactable";
     private const string WheatAssetPath = "Assets/Resources/Items/Item_Wheat.asset";
 
-    private static readonly string[] CleanupTargets = { "Floor", "Grid", "Player", "Harvest_Wheat", "InventoryManager", "HUD_Canvas", "FarmingManager", "TileIndicator", "Map_Bounds", "Managers", "GameManagers", "PauseManager", "Pub_Exterior", "Pub_Interior", "Brewery_Basement", "CarSystem", "CanadaGeese_Flock" };
 
     // ── 생성형 테스트 씬 ────────────────────────────────────────────
     // [변경] 예전에는 "Setup Test Scene (전체)"가 git에 올라가는 SampleScene.unity를 열어
@@ -147,44 +146,6 @@ public static partial class TestSceneSetupTool
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 
-    [MenuItem("Tools/Farmtender/Create Test Scene")]
-    public static void CreateTestScene()
-    {
-        int interactableLayer = RegisterLayerIfMissing(InteractableLayerName);
-        if (interactableLayer == -1)
-        {
-            Debug.LogError("빈 유저 레이어 슬롯이 없어 'Interactable' 레이어를 등록할 수 없습니다.");
-            return;
-        }
-
-        TileIndicator indicator = CreateFarmingEnvironment();
-        GameObject player = CreatePlayer(interactableLayer, indicator);
-        SetupMainCamera(player);
-        SetupPubArea(player);
-        
-        ItemData wheatItem = GetOrCreateWheatAsset();
-        ItemData hopItem = GetOrCreateHopAsset();
-        CreateInventoryManager(wheatItem, hopItem);
-        CreateTimeManager();
-        
-        // CreateHarvestWheat(wheatItem, interactableLayer); // 더 이상 들판에 밀을 생성하지 않음
-        CreateHUDCanvas();
-        CreateCarSystem();
-
-        InjectWaypointsToPubManager();
-
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("테스트 오브젝트 생성 완료!");
-    }
-
-    [MenuItem("Tools/Farmtender/Delete Test Scene")]
-    public static void DeleteTestScene()
-    {
-        CleanupExistingObjects();
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("테스트 오브젝트 삭제 완료!");
-    }
-
     // 예전에 SampleScene에 손으로 배치했던 펍 진입 웨이포인트 좌표(월드 좌표).
     // 생성 씬은 매번 빈 씬에서 시작하므로 여기서 코드로 다시 만든다. 위치를 바꾸려면 이 표를 수정한다.
     private static readonly (string group, (string name, Vector2 pos)[] points)[] EnterWaypointData =
@@ -271,32 +232,6 @@ public static partial class TestSceneSetupTool
     // ═══════════════════════════════════════════════════════════
     //  기존 오브젝트 클린업
     // ═══════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// 씬에 이미 존재하는 테스트 오브젝트들을 찾아 제거합니다.
-    /// 메뉴를 여러 번 실행해도 중복 생성되지 않도록 보장합니다.
-    /// </summary>
-    private static void CleanupExistingObjects()
-    {
-        int destroyedCount = 0;
-
-        // 비활성 오브젝트까지 포함하여 씬 전체를 1회만 탐색
-        GameObject[] allObjects = GameObject.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
-
-        foreach (GameObject go in allObjects)
-        {
-            if (go != null && System.Array.IndexOf(CleanupTargets, go.name) >= 0)
-            {
-                Object.DestroyImmediate(go);
-                destroyedCount++;
-            }
-        }
-
-        if (destroyedCount > 0)
-        {
-            Debug.Log($"기존 테스트 오브젝트 {destroyedCount}개를 정리했습니다.");
-        }
-    }
 
     // ═══════════════════════════════════════════════════════════
     //  레이어 등록
@@ -1247,37 +1182,8 @@ public static partial class TestSceneSetupTool
 
         fullInvObj.SetActive(false);
         
-        // ── Time UI 패널 생성 (우측 상단) ───────────────────────────
-        GameObject timePanelObj = new GameObject("Time_Panel");
-        timePanelObj.transform.SetParent(canvasObj.transform, false);
-        
-        Image timeBg = timePanelObj.AddComponent<Image>();
-        timeBg.color = new Color(0f, 0f, 0f, 0.95f); // 반투명 검은색 배경
-        
-        RectTransform timeRt = timePanelObj.GetComponent<RectTransform>();
-        timeRt.anchorMin = new Vector2(1f, 1f);
-        timeRt.anchorMax = new Vector2(1f, 1f);
-        timeRt.pivot = new Vector2(1f, 1f);
-        timeRt.anchoredPosition = new Vector2(-20f, -20f); // 우측 상단 여백
-        timeRt.sizeDelta = new Vector2(500f, 150f); // 적당히 긴 사이즈
-
-        GameObject timeTextObj = new GameObject("TimeText");
-        timeTextObj.transform.SetParent(timePanelObj.transform, false);
-        
-        TMPro.TextMeshProUGUI timeTxt = timeTextObj.AddComponent<TMPro.TextMeshProUGUI>();
-        timeTxt.font = loadedFont;
-        timeTxt.fontSize = 48; timeTxt.characterSpacing = 5f;
-        timeTxt.color = Color.white;
-        timeTxt.alignment = TMPro.TextAlignmentOptions.Center;
-        
-        RectTransform timeTxtRt = timeTextObj.GetComponent<RectTransform>();
-        timeTxtRt.anchorMin = Vector2.zero;
-        timeTxtRt.anchorMax = Vector2.one;
-        timeTxtRt.offsetMin = Vector2.zero;
-        timeTxtRt.offsetMax = Vector2.zero;
-        
-        // TimeUI 스크립트 부착
-        timeTextObj.AddComponent<TimeUI>();
+        // ── 태블릿 모양 HUD (우측 상단): 시간과 잔고. 코드는 TestSceneSetupTool.TabletHud.cs ──
+        BuildTabletHud(canvasObj.transform, loadedFont);
 
         // 일시정지 및 설정 메뉴 생성
         SetupPauseMenu(canvasObj.transform, loadedFont);
@@ -1325,10 +1231,10 @@ public static partial class TestSceneSetupTool
         };
 
         addLine("--- 조작 가이드 ---",           "guide_title",            28, true);
-        addLine("WASD / 방향키 : 이동",          "guide_move",             26, false);
+        addLine("WASD : 이동",                   "guide_move",             26, false);
         addLine("ESC : 일시정지 / 닫기",         "guide_pause",            26, false);
         addLine("Shift : 달리기",                "guide_run",              26, false);
-        addLine("우클릭 / Space : 괭이질 (땅 갈기)", "guide_hoe",              26, false);
+        addLine("Space : 괭이질 (땅 갈기)", "guide_hoe",              26, false);
         addLine("1 ~ 0 (1~10) : 퀵슬롯 직접 지정", "guide_quickslot_num",    26, false);
         addLine("마우스 스크롤 : 퀵슬롯 선택",   "guide_quickslot_scroll", 26, false);
         // [Fix #8] 실제 조작(F=심기, Tab 미매핑)에 맞춰 안내 패널 문구도 갱신.
@@ -1338,8 +1244,9 @@ public static partial class TestSceneSetupTool
         // 덮어씀), 에디터에서 텍스트를 미리 볼 때 혼동을 피하기 위해 default 문구도
         // 함께 맞춰둔다.
         addLine("좌클릭 / E : 상호작용 (문 열기/수확)", "guide_interact",         26, false);
-        addLine("F : 심기",                 "guide_plant",            26, false);
+        addLine("우클릭 / F : 심기 / 술 뽑기", "guide_plant",            26, false);
         addLine("I : 인벤토리",                  "guide_inventory",        26, false);
+        addLine("R / 태블릿 클릭 : 태블릿 열기",  "guide_tablet",           26, false);
         addLine("F1 : 도움말 켜기/끄기",         "guide_help",             26, false);
 
         // KeyHelpPanel 컴포넌트 부착 (GameManagers에)
@@ -1404,6 +1311,9 @@ public static partial class TestSceneSetupTool
 
         LocalizationManager locManager = gm.GetComponent<LocalizationManager>();
         if (locManager == null) locManager = gm.AddComponent<LocalizationManager>();
+
+        // 잔고(돈) 관리. 태블릿 HUD가 이 값을 보여준다
+        if (gm.GetComponent<MoneyManager>() == null) gm.AddComponent<MoneyManager>();
 
         // 공통 버튼 생성 헬퍼
         Button CreateBtn(string name, string text, string textKey, Transform parentTransform, float width = 500, float height = 100)
@@ -1560,7 +1470,7 @@ public static partial class TestSceneSetupTool
         sliderScaleObj.transform.SetParent(rowScale.transform, false);
         sliderScaleObj.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 60);
         Slider sliderScale = sliderScaleObj.GetComponent<Slider>();
-        sliderScale.minValue = 0.5f; sliderScale.maxValue = 1.2f; sliderScale.value = 1.0f;
+        sliderScale.minValue = 0.5f; sliderScale.maxValue = 1.2f; sliderScale.value = PauseManager.DefaultUIScale;
 
         // 4. Volume
         GameObject rowVol = CreateSettingsRow("사운드 설정", "ui_volume", settingsPanel.transform);
@@ -1959,37 +1869,40 @@ public static partial class TestSceneSetupTool
         // 펍 바 (오른쪽 위 계단을 가리지 않는 ㄴ자 카운터와 의자). 코드는 TestSceneSetupTool.PubBar.cs
         BuildPubBar(pubInterior.transform);
 
+        // 술통 배송 설비 (북쪽 벽의 벨트/승강기 문, 그 앞의 술통 선반 4칸). 코드는 TestSceneSetupTool.KegDelivery.cs
+        BuildPubKegStation(pubInterior.transform);
+
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
         // ==========================================
         GameObject breweryBasement = new GameObject("Brewery_Basement");
         breweryBasement.transform.position = new Vector3(100f, 50f, 0f); // 오프셋 위치
 
-        // 바닥 (24x16)
+        // 바닥 (크기와 위치는 TestSceneSetupTool.Brewery.cs의 Brewery* 상수를 따른다)
         GameObject brFloor = new GameObject("Brewery_Floor");
         brFloor.transform.SetParent(breweryBasement.transform);
-        brFloor.transform.localPosition = Vector3.zero;
+        brFloor.transform.localPosition = new Vector3(BreweryCenterX, BreweryCenterY, 0f);
         SpriteRenderer brFloorSr = brFloor.AddComponent<SpriteRenderer>();
         brFloorSr.sprite = GetOrCreateSquareSprite();
         brFloorSr.color = new Color(0.2f, 0.2f, 0.25f); // 어둡고 서늘한 석조 바닥 느낌
-        brFloor.transform.localScale = new Vector3(24f, 16f, 1f);
+        brFloor.transform.localScale = new Vector3(BreweryWidth, BreweryHeight, 1f);
         brFloorSr.sortingOrder = -10;
 
         // 벽 (상하좌우)
-        CreateWall(breweryBasement.transform, "Wall_Top", new Vector3(0f, 8.5f, 0f), new Vector2(24f, 1f));
-        CreateWall(breweryBasement.transform, "Wall_Bottom", new Vector3(0f, -8.5f, 0f), new Vector2(24f, 1f));
-        CreateWall(breweryBasement.transform, "Wall_Left", new Vector3(-12.5f, 0f, 0f), new Vector2(1f, 16f));
-        CreateWall(breweryBasement.transform, "Wall_Right", new Vector3(12.5f, 0f, 0f), new Vector2(1f, 16f));
+        CreateWall(breweryBasement.transform, "Wall_Top", new Vector3(BreweryCenterX, BreweryTop + 0.5f, 0f), new Vector2(BreweryWidth + 2f, 1f));
+        CreateWall(breweryBasement.transform, "Wall_Bottom", new Vector3(BreweryCenterX, BreweryBottom - 0.5f, 0f), new Vector2(BreweryWidth + 2f, 1f));
+        CreateWall(breweryBasement.transform, "Wall_Left", new Vector3(BreweryLeft - 0.5f, BreweryCenterY, 0f), new Vector2(1f, BreweryHeight));
+        CreateWall(breweryBasement.transform, "Wall_Right", new Vector3(BreweryRight + 0.5f, BreweryCenterY, 0f), new Vector2(1f, BreweryHeight));
 
         // 양조장 -> 술집으로 올라가는 계단
         GameObject stairsToPub = new GameObject("Stairs_To_Pub");
         stairsToPub.transform.SetParent(breweryBasement.transform);
-        stairsToPub.transform.localPosition = new Vector3(11f, 6.75f, 0f); // 우측 상단 모서리: 양조통 한 칸(x 10~12)을 대신 차지
+        stairsToPub.transform.localPosition = new Vector3(BreweryStairsCenter.x, BreweryStairsCenter.y, 0f); // 우측 상단 모서리 (그 왼쪽이 술통 승강기)
         stairsToPub.layer = LayerMask.NameToLayer("Interactable");
         SpriteRenderer stairsUpSr = stairsToPub.AddComponent<SpriteRenderer>();
         stairsUpSr.sprite = GetOrCreateSquareSprite();
         stairsUpSr.color = new Color(0.1f, 0.1f, 0.1f); // 어두운 색
-        stairsToPub.transform.localScale = new Vector3(2f, 2f, 1f);
+        stairsToPub.transform.localScale = new Vector3(BreweryStairsSize.x, BreweryStairsSize.y, 1f);
         stairsUpSr.sortingOrder = 1;
         BoxCollider2D stairsUpCol = stairsToPub.AddComponent<BoxCollider2D>();
         stairsUpCol.isTrigger = true;
@@ -1998,14 +1911,14 @@ public static partial class TestSceneSetupTool
 
         GameObject spawnBrewery = new GameObject("Spawn_Brewery");
         spawnBrewery.transform.SetParent(breweryBasement.transform);
-        spawnBrewery.transform.localPosition = new Vector3(11f, 4.0f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
+        spawnBrewery.transform.localPosition = new Vector3(BreweryStairsCenter.x, BreweryStairsCenter.y - 2.75f, 0f); // 계단 앞 (겹치지 않게 여유 거리)
 
-        // 발효통(벽을 따라), 끓임 솥 3개, 양조 UI를 만든다. 코드는 TestSceneSetupTool.Brewery.cs
-        BuildBrewery(breweryBasement.transform, new Vector2(11f, 6.75f), new Vector2(2f, 2f));
+        // 발효통(벽을 따라), 컨베이어 벨트, 끓임 솥 3개, 양조 UI를 만든다. 코드는 TestSceneSetupTool.Brewery.cs
+        BuildBrewery(breweryBasement.transform);
 
-        // 진짜 2D 조명 연출 (상단 3개, 중앙 3개, 하단 3개 - 총 9개)
-        float[] lightXPositions = { -8f, 0f, 8f };
-        float[] lightYPositions = { 7.5f, 0f, -7.5f };
+        // 진짜 2D 조명 연출 (상단 3개, 중앙 3개, 하단 3개 - 총 9개). 넓어진 방에 맞춰 간격과 반경을 키웠다.
+        float[] lightXPositions = { -11f, 0f, 11f };
+        float[] lightYPositions = { BreweryTop - 2f, BreweryCenterY, BreweryBottom + 2f };
 
         foreach (float ly in lightYPositions)
         {
@@ -2019,7 +1932,7 @@ public static partial class TestSceneSetupTool
                 light2D.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
                 light2D.color = new Color(1f, 0.7f, 0.4f); // 따뜻한 주황색 톤
                 light2D.intensity = 1.2f;
-                light2D.pointLightOuterRadius = 6f; // 빛이 퍼지는 최대 반경
+                light2D.pointLightOuterRadius = 8.5f; // 빛이 퍼지는 최대 반경
                 light2D.pointLightInnerRadius = 1f; // 빛이 가장 밝은 중심 반경
             }
         }
@@ -2048,8 +1961,8 @@ public static partial class TestSceneSetupTool
         // [술집 실내 -> 지하 양조장]
         stairsDownPortal.targetSpawnPoint = spawnBrewery.transform;
         stairsDownPortal.lockCameraBounds = false; // 맵 바운더리에 갇히지 않게 함
-        stairsDownPortal.targetCameraMin = new Vector2(100f - 12f, 50f - 8f);
-        stairsDownPortal.targetCameraMax = new Vector2(100f + 12f, 50f + 8f);
+        stairsDownPortal.targetCameraMin = new Vector2(100f + BreweryLeft, 50f + BreweryBottom);
+        stairsDownPortal.targetCameraMax = new Vector2(100f + BreweryRight, 50f + BreweryTop);
         stairsDownPortal.targetCameraSize = 10.5f; // 실내 줌인 (아주 약하게)
         stairsDownPortal.requireInteractKey = true;
         stairsDownPortal.promptText = "[E] Go Down";

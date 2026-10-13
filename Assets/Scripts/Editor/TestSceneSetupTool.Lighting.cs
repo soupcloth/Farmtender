@@ -29,7 +29,8 @@ public static partial class TestSceneSetupTool
             },
             new AreaLightingController.LightZone
             {
-                name = "Brewery", area = new Rect(100f - 15f, 50f - 11f, 30f, 22f),  // x 85~115, y 39~61
+                // 양조장 바닥(Brewery* 상수) + 벽 두께 여유 2
+                name = "Brewery", area = new Rect(100f + BreweryLeft - 2f, 50f + BreweryBottom - 2f, BreweryWidth + 4f, BreweryHeight + 4f),
                 intensity = BreweryLightIntensity, color = Color.white, bloom = false,
             },
         };

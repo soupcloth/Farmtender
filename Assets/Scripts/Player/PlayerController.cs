@@ -41,17 +41,17 @@ public class PlayerController : MonoBehaviour
     {
         movementInput = Vector2.zero;
         if (Time.timeScale == 0f) return;
-        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen)
+        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen || TabletUI.IsOpen)
         {
             UpdateAnimator();
             return;
         }
 
-        // 방향키(Arrow Keys) 및 WASD 입력
-        if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W))    movementInput.y += 1f;
-        if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S))  movementInput.y -= 1f;
-        if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D)) movementInput.x += 1f;
-        if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))  movementInput.x -= 1f;
+        // 이동은 WASD로만 한다 (방향키는 쓰지 않는다)
+        if (Input.GetKey(KeyCode.W)) movementInput.y += 1f;
+        if (Input.GetKey(KeyCode.S)) movementInput.y -= 1f;
+        if (Input.GetKey(KeyCode.D)) movementInput.x += 1f;
+        if (Input.GetKey(KeyCode.A)) movementInput.x -= 1f;
 
         if (movementInput != Vector2.zero)
         {
@@ -79,7 +79,7 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen)
+        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen || TabletUI.IsOpen)
         {
             // 인벤토리/양조 UI가 열려있을 때도 부드럽게 멈춤
             rb.linearVelocity = Vector2.MoveTowards(rb.linearVelocity, Vector2.zero, deceleration * Time.fixedDeltaTime);

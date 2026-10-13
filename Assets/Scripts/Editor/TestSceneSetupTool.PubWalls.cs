@@ -247,9 +247,10 @@ public static partial class TestSceneSetupTool
         CreateFrontPiece(front, "WainscotTrim", new Vector2(0f, baseY + 0.9f), new Vector2(width, 0.12f), PubWallTrim, PubWallFrontOrder + 3);
 
         // ── 술병 진열장: 바 뒤쪽(바 가로 부분 위, x 3~11) 벽에 선반 두 단 ──
-        BuildBottleShelf(front, 3f, 11f, baseY + 1.5f);
-        BuildBottleShelf(front, 3f, 11f, baseY + 2.4f);
-        BuildBottleShelf(front, 3f, 11f, baseY + 3.3f);
+        // 벽 위쪽으로 올려서 아래(징두리 윗선 0.9 ~ 선반 밑 2.6)를 비워 둔다. 이 자리에 양조통을 놓을 예정.
+        // 맨 위 병 끝이 약 4.5라서 천장(5)까지 0.5쯤 여백이 남는다.
+        BuildBottleShelf(front, 3f, 11f, baseY + 2.85f);
+        BuildBottleShelf(front, 3f, 11f, baseY + 3.75f);
 
     }
 

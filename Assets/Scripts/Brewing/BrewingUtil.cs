@@ -28,10 +28,32 @@ public static class BrewingUtil
         return item.itemName;
     }
 
-    /// <summary>남은 시간을 "1:05" 같은 형태로 표시한다.</summary>
-    public static string FormatSeconds(float seconds)
+    /// <summary>
+    /// 상태 글자를 다시 만들어야 하는지 판단하는 값. 상태, 화면에 보이는 남은 분, 언어 중 하나라도 바뀌면 값이 달라진다.
+    /// 매 프레임 문자열을 만들어 비교하는 대신 이 숫자만 비교한다.
+    /// </summary>
+    public static int LabelStamp(int state, float minutes)
     {
-        int total = Mathf.CeilToInt(Mathf.Max(0f, seconds));
+        // 번역 매니저가 아직 없을 때는 -1로 두어, 나중에 생기면 값이 달라져 글자를 다시 만들게 한다
+        int language = LocalizationManager.Instance != null ? (int)LocalizationManager.Instance.currentLanguage : -1;
+        int shownSeconds = Mathf.CeilToInt(Mathf.Max(0f, minutes));
+        unchecked
+        {
+            return (state * 31 + language) * 1000003 + shownSeconds;
+        }
+    }
+
+    /// <summary>
+    /// 양조 타이머의 기준 시계: 누적 게임 시간(분). 시간 배속과 함께 빨라진다.
+    /// (TimeManager가 없는 테스트 환경에서는 현실 1초를 게임 1분으로 친다)
+    /// </summary>
+    public static double NowMinutes =>
+        TimeManager.Instance != null ? TimeManager.Instance.ElapsedGameMinutes : Time.timeAsDouble;
+
+    /// <summary>남은 게임 시간(분)을 "시간:분" 형태로 표시한다. 예: 65분 → "1:05", 하루 반 → "36:00".</summary>
+    public static string FormatGameMinutes(float minutes)
+    {
+        int total = Mathf.CeilToInt(Mathf.Max(0f, minutes));
         return $"{total / 60}:{total % 60:00}";
     }
 

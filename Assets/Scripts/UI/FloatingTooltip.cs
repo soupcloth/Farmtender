@@ -3,8 +3,11 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// 월드 상의 특정 대상 머리 위를 따라다니며 정보를 표시하는 플로팅 툴팁입니다.
+/// 월드 상의 특정 대상(작물) 위에 떠서 정보를 표시하는 플로팅 툴팁입니다.
+/// 대상의 위쪽에 놓이고, 크기는 화면 높이에만 비례합니다 (UI 크기 설정과 무관).
+/// 마우스 클릭을 가로채지 않아서, 툴팁이 떠 있어도 그 뒤의 칸을 그대로 누를 수 있습니다.
 /// </summary>
+[DefaultExecutionOrder(1000)] // 카메라가 이번 프레임 위치로 옮겨진 뒤에 툴팁 위치를 잡아야 떨리지 않는다
 public class FloatingTooltip : MonoBehaviour
 {
     public static FloatingTooltip Instance { get; private set; }
@@ -14,8 +17,11 @@ public class FloatingTooltip : MonoBehaviour
     public TextMeshProUGUI tooltipText;
 
     [Header("Settings")]
-    [Tooltip("대상으로부터 얼마나 위에 띄울지 (World Space Y축 기준)")]
-    public Vector3 offset = new Vector3(0, 1.0f, 0);
+    [Tooltip("대상의 중심에서 얼마나 위에 띄울지 (월드 좌표). 툴팁의 아래쪽 가운데가 이 위치에 놓인다")]
+    public Vector3 offset = new Vector3(0, 0.75f, 0);
+
+    [Tooltip("툴팁의 크기 (1 = 원래 크기). 1080p 화면 기준이며 화면 높이에 비례한다")]
+    [SerializeField] private float tooltipScale = 0.45f;
 
     [Header("Progress Bar")]
     [SerializeField] private float barHeight = 14f;
@@ -26,6 +32,7 @@ public class FloatingTooltip : MonoBehaviour
 
     private Transform target;
     private Camera mainCam;
+    private Canvas canvas;
     private GameObject barRoot;
     private RectTransform barFill;
 
@@ -39,7 +46,15 @@ public class FloatingTooltip : MonoBehaviour
 
         Instance = this;
         mainCam = Camera.main;
+        canvas = GetComponentInParent<Canvas>();
         CreateProgressBar();
+
+        // 아래쪽 가운데를 기준점으로 삼아, 툴팁이 대상 위쪽으로 놓이게 한다
+        if (rectTransform != null) rectTransform.pivot = new Vector2(0.5f, 0f);
+
+        // 툴팁이 마우스 클릭을 가로채지 않게 한다 (툴팁 뒤의 칸도 클릭할 수 있어야 한다)
+        foreach (Graphic graphic in GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = false;
         // Awake에서는 비활성화하지 않음: Awake가 실행되어야 Instance가 설정됨
     }
 
@@ -126,11 +141,15 @@ public class FloatingTooltip : MonoBehaviour
 
     private void UpdatePosition()
     {
-        if (mainCam != null && target != null && rectTransform != null)
-        {
-            // 대상의 월드 위치 + 오프셋을 화면 좌표로 변환하여 UI 패널 이동
-            Vector3 screenPos = mainCam.WorldToScreenPoint(target.position + offset);
-            rectTransform.position = screenPos;
-        }
+        if (mainCam == null) mainCam = Camera.main;
+        if (mainCam == null || target == null || rectTransform == null) return;
+
+        // 대상의 월드 위치 + 오프셋을 화면 좌표로 변환하여 UI 패널 이동
+        rectTransform.position = mainCam.WorldToScreenPoint(target.position + offset);
+
+        // 화면 높이에만 비례하는 크기 (UI 크기 설정이 캔버스 배율을 바꿔도 툴팁 크기는 그대로다)
+        float canvasScale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+        float size = tooltipScale * (Screen.height / 1080f) / canvasScale;
+        rectTransform.localScale = new Vector3(size, size, 1f);
     }
 }

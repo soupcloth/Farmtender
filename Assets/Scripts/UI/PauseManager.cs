@@ -8,6 +8,12 @@ public class PauseManager : MonoBehaviour
 {
     public static PauseManager Instance { get; private set; }
 
+    /// <summary>처음 시작할 때의 UI 크기 (1 = 기준 해상도 1920x1080 그대로).</summary>
+    public const float DefaultUIScale = 0.85f;
+
+    /// <summary>지금 적용된 UI 크기. 나중에 만들어지는 캔버스도 이 값을 따른다.</summary>
+    public static float CurrentUIScale { get; private set; } = DefaultUIScale;
+
     [Header("UI Panels")]
     public GameObject pausePanel;
     public GameObject settingsPanel;
@@ -93,9 +99,10 @@ public class PauseManager : MonoBehaviour
 
         if (uiScaleSlider != null)
         {
-            uiScaleSlider.value = 1.0f;
+            uiScaleSlider.value = CurrentUIScale;
             uiScaleSlider.onValueChanged.AddListener(SetUIScale);
         }
+        SetUIScale(CurrentUIScale); // 슬라이더를 건드리지 않아도 기본 크기를 적용한다
     }
 
     private void Update()
@@ -126,6 +133,13 @@ public class PauseManager : MonoBehaviour
             if (BrewingUIManager.IsOpen)
             {
                 BrewingUIManager.Instance.Close();
+                return;
+            }
+
+            // 태블릿(패드)도 같은 방식으로 여기서 처리한다 (앱이 열려 있으면 홈 화면으로, 홈 화면이면 닫는다)
+            if (TabletUI.IsOpen)
+            {
+                TabletUI.Instance.Back();
                 return;
             }
 
@@ -326,6 +340,8 @@ public class PauseManager : MonoBehaviour
 
     public void SetUIScale(float scale)
     {
+        scale = Mathf.Max(0.1f, scale);
+        CurrentUIScale = scale;
         CanvasScaler[] scalers = FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include);
         foreach (CanvasScaler scaler in scalers)
         {

@@ -6,33 +6,72 @@ using UnityEngine;
 // 충돌하지 않도록 partial 클래스의 별도 파일로 분리했다.
 public static partial class TestSceneSetupTool
 {
-    // 바닥은 24x16 (x -12~12, y -8~8). 위/아래 벽 안쪽 끝이 y = ±8.
-    private const float BreweryHalfWidth = 12f;
-    private const float BreweryHalfHeight = 8f;
+    // 바닥 범위 (Brewery_Basement 로컬 좌표). 위쪽 벽(y=8)은 그대로 두고 좌우와 아래로 넓혔다: 32 x 22.
+    private const float BreweryLeft = -16f;
+    private const float BreweryRight = 16f;
+    private const float BreweryTop = 8f;
+    private const float BreweryBottom = -14f;
+    private const float BreweryWidth = BreweryRight - BreweryLeft;
+    private const float BreweryHeight = BreweryTop - BreweryBottom;
+    private const float BreweryCenterX = (BreweryLeft + BreweryRight) * 0.5f;
+    private const float BreweryCenterY = (BreweryTop + BreweryBottom) * 0.5f;
 
-    private const float TankWidth = 2f;    // 가로 한 칸. 24 / 2 = 12칸이 정확히 벽에서 벽까지 채운다
-    private const float TankDepth = 2.5f;  // 벽에서 방 안쪽으로 나오는 길이
-    private const float TankGap = 0.1f;    // 옆 탱크와 보이게 하는 틈 (충돌/배치 칸은 TankWidth 그대로)
+    // 계단(위층 펍으로): 오른쪽 위 모서리
+    private static readonly Vector2 BreweryStairsCenter = new Vector2(15f, 7f);
+    private static readonly Vector2 BreweryStairsSize = new Vector2(2f, 2f);
+
+    private const float TankWidth = 2f;    // 발효통 가로 폭
+    private const float TankDepth = 2.5f;  // 발효통 세로 길이
+    private const float TankGap = 0.1f;    // 그림 폭을 살짝 줄이는 값
+    private const float TankPitch = 3f;    // 발효통 중심 사이 간격 (통 사이에 1칸쯤 빈 공간이 생긴다)
+
+    // 컨베이어 벨트: 벽과 발효통 사이를 지난다 (벽에 붙어 있고, 발효통은 그만큼 방 안쪽으로 나와 있다).
+    // 발효통이 통째로 올라타므로 폭을 발효통 폭(1.9)보다 조금 넓게 잡는다. 가로 벨트에서는 통이 옆으로 누워서 간다.
+    private const float BeltWidth = 2.1f;
+    private const float BeltWallGap = 0.1f;                                   // 벽과 벨트 사이
+    private const float BeltTankGap = 0.2f;                                   // 벨트와 발효통 사이
+    private const float BeltNorthY = BreweryTop - BeltWallGap - BeltWidth * 0.5f;       // 6.85
+    private const float BeltSouthY = BreweryBottom + BeltWallGap + BeltWidth * 0.5f;    // -12.85
+    private const float TankNorthY = BeltNorthY - BeltWidth * 0.5f - BeltTankGap - TankDepth * 0.5f;  // 4.35
+    private const float TankSouthY = BeltSouthY + BeltWidth * 0.5f + BeltTankGap + TankDepth * 0.5f;  // -10.35
+
+    // 육교(왼쪽에서 아래 벨트와 위 벨트를 잇는 높은 벨트). 서쪽 벽에서 조금 떨어져 있고 밑으로 걸어 다닐 수 있다.
+    private const float BridgeX = -14f;
+
+    // 발효통 승강기: 위쪽 벽 오른쪽, 마지막 발효통과 계단 사이. 사람이 타는 크기가 아니라
+    // 옆으로 누운 발효통 하나(2.5 x 1.9)가 딱 들어가는 크기.
+    private const float KegLiftX = 12.35f;
+    private const float KegLiftWidth = 2.9f;
+    private const float KegLiftDepth = 2.3f;
+
+    // 발효통 가로 위치: 육교 오른쪽부터 일정 간격으로. 위쪽 줄은 승강기 앞에서 끝나고, 아래쪽 줄은 오른쪽 벽까지 간다.
+    private const float TankFirstX = -11f;
+    private const int NorthTankCount = 7;  // x -11 ~ 7 (그 오른쪽은 승강기 자리)
+    private const int SouthTankCount = 9;  // x -11 ~ 13
 
     private const string ItemsFolder = "Assets/Resources/Items";
     private const string RecipesFolder = "Assets/Resources/Recipes";
 
     /// <summary>
-    /// 양조장 전체를 만든다: 벽을 따라 놓인 발효통, 중앙의 끓임 솥 3개, (보이지 않는) 이송 시스템, 양조 UI 매니저.
-    /// 재료/레시피 에셋도 없으면 만든다(있으면 건드리지 않음).
+    /// 양조장 전체를 만든다: 벽 쪽 컨베이어 벨트와 술통 승강기, 그 앞의 발효통, 중앙의 끓임 솥 3개,
+    /// (보이지 않는) 이송 시스템, 양조 UI 매니저. 재료/레시피 에셋도 없으면 만든다(있으면 건드리지 않음).
     /// </summary>
-    private static void BuildBrewery(Transform breweryRoot, Vector2 stairsLocalCenter, Vector2 stairsSize)
+    private static void BuildBrewery(Transform breweryRoot)
     {
         EnsureBrewingAssets();
         TMPro.TMP_FontAsset font = LoadFont();
 
-        List<FermentationTank> tanks = BuildBreweryTanks(breweryRoot, stairsLocalCenter, stairsSize, font);
+        BuildBreweryConveyor(breweryRoot);
+        List<FermentationTank> tanks = BuildBreweryTanks(breweryRoot, font);
         List<BoilKettle> kettles = BuildBoilKettles(breweryRoot, font);
         BuildTransferSystem(breweryRoot, kettles, tanks);
 
         GameObject uiManager = new GameObject("BrewingUIManager");
         uiManager.transform.SetParent(breweryRoot, false);
         uiManager.AddComponent<BrewingUIManager>().SetFont(font);
+
+        // 지하 벨트/승강기와 펍의 벽 벨트/술통 선반을 잇는 배송 시스템. 코드는 TestSceneSetupTool.KegDelivery.cs
+        BuildKegDeliverySystem(breweryRoot);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -40,44 +79,29 @@ public static partial class TestSceneSetupTool
     // ═══════════════════════════════════════════════════════════
 
     /// <summary>
-    /// 발효통을 양조장 위쪽 벽과 아래쪽 벽을 따라 벽에서 벽까지 가득 채운다.
-    /// 계단(Stairs_To_Pub)이 있는 칸만 비워 둔다.
+    /// 발효통을 위쪽 줄과 아래쪽 줄에 일정 간격으로 넓게 놓는다 (통 사이에 빈 공간이 있다).
+    /// 벽과 발효통 사이로 컨베이어 벨트가 지나가므로, 발효통은 벽에서 벨트 폭만큼 떨어져 있다.
+    /// 위쪽 줄(T)은 승강기 앞에서 끝나고, 아래쪽 줄(B)은 오른쪽 벽까지 간다. 왼쪽 끝은 육교 자리라 비워 둔다.
     /// </summary>
-    private static List<FermentationTank> BuildBreweryTanks(Transform breweryRoot, Vector2 stairsLocalCenter, Vector2 stairsSize, TMPro.TMP_FontAsset font)
+    private static List<FermentationTank> BuildBreweryTanks(Transform breweryRoot, TMPro.TMP_FontAsset font)
     {
         Transform tanksRoot = new GameObject("Brew_Tanks").transform;
         tanksRoot.SetParent(breweryRoot, false);
 
         List<FermentationTank> result = new List<FermentationTank>();
-        int count = Mathf.RoundToInt(BreweryHalfWidth * 2f / TankWidth);
-        float rowY = BreweryHalfHeight - TankDepth * 0.5f;
 
-        for (int row = 0; row < 2; row++)
+        for (int i = 0; i < NorthTankCount; i++)
         {
-            bool isTopRow = row == 0;
-            float y = isTopRow ? rowY : -rowY;
-            string prefix = isTopRow ? "T" : "B";
-
-            for (int i = 0; i < count; i++)
-            {
-                float x = -BreweryHalfWidth + TankWidth * (i + 0.5f);
-
-                // 계단과 겹치는 칸은 비워서 계단이 막히지 않게 한다
-                if (OverlapsStairs(x, y, stairsLocalCenter, stairsSize)) continue;
-
-                string id = $"{prefix}{i + 1:00}";
-                result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(x, y, 0f), isTopRow, font));
-            }
+            string id = $"T{i + 1:00}";
+            result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(TankFirstX + TankPitch * i, TankNorthY, 0f), true, font));
+        }
+        for (int i = 0; i < SouthTankCount; i++)
+        {
+            string id = $"B{i + 1:00}";
+            result.Add(CreateBrewTank(tanksRoot, $"Tank_{id}", id, new Vector3(TankFirstX + TankPitch * i, TankSouthY, 0f), false, font));
         }
 
         return result;
-    }
-
-    private static bool OverlapsStairs(float x, float y, Vector2 stairsCenter, Vector2 stairsSize)
-    {
-        float halfW = TankWidth * 0.5f + stairsSize.x * 0.5f;
-        float halfH = TankDepth * 0.5f + stairsSize.y * 0.5f;
-        return Mathf.Abs(x - stairsCenter.x) < halfW && Mathf.Abs(y - stairsCenter.y) < halfH;
     }
 
     /// <summary>
@@ -147,11 +171,12 @@ public static partial class TestSceneSetupTool
 
         string[] names = { "Left", "Center", "Right" };
         string[] nameKeys = { "brew_kettle_left", "brew_kettle_center", "brew_kettle_right" }; // 번역 키
-        float[] xs = { -5f, 0f, 5f };
+        float[] xs = { -6f, 0f, 6f };
+        float kettleY = BreweryCenterY; // 위/아래 발효통 줄 사이 한가운데
 
         List<BoilKettle> kettles = new List<BoilKettle>();
         for (int i = 0; i < 3; i++)
-            kettles.Add(CreateBoilKettle(kettlesRoot, $"Kettle_{names[i]}", nameKeys[i], new Vector3(xs[i], 1f, 0f), font));
+            kettles.Add(CreateBoilKettle(kettlesRoot, $"Kettle_{names[i]}", nameKeys[i], new Vector3(xs[i], kettleY, 0f), font));
         return kettles;
     }
 
@@ -190,7 +215,12 @@ public static partial class TestSceneSetupTool
 
         BoilKettle kettle = root.AddComponent<BoilKettle>();
         kettle.nameKey = nameKey;
-        TMPro.TextMeshPro label = BrewingUtil.CreateWorldLabel(root.transform, new Vector3(0f, 2.3f, 0f), font, 4f);
+        // 상태 글자는 솥 원(내용물 원 지름 2.3) 안쪽 한가운데에 보인다. 줄이 많거나 길면 글자 크기가 자동으로 줄어든다.
+        TMPro.TextMeshPro label = BrewingUtil.CreateWorldLabel(root.transform, Vector3.zero, font, 3f);
+        label.rectTransform.sizeDelta = new Vector2(2.0f, 1.6f);
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 1.2f;
+        label.fontSizeMax = 3f;
         kettle.SetVisuals(label, contentSr);
         return kettle;
     }
@@ -238,15 +268,15 @@ public static partial class TestSceneSetupTool
 
         GetOrCreateRecipe("Recipe_Beer", "recipe_beer", "맥주", BrewCategory.Beer,
             "밀의 단맛과 홉의 쌉쌀함이 어우러진 기본 맥주.",
-            new[] { Req(wheat, 3), Req(hop, 2) }, 20f, 40f, beer, 3);
+            new[] { Req(wheat, 3), Req(hop, 2) }, 24f, beer, 3);
 
         GetOrCreateRecipe("Recipe_Wine", "recipe_wine", "와인", BrewCategory.Wine,
             "포도를 눌러 발효한 달콤한 와인.",
-            new[] { Req(grape, 5) }, 15f, 60f, wine, 3);
+            new[] { Req(grape, 5) }, 48f, wine, 3);
 
         GetOrCreateRecipe("Recipe_Whiskey", "recipe_whiskey", "위스키", BrewCategory.Whiskey,
             "보리와 밀을 오래 끓여 만든 독한 술.",
-            new[] { Req(barley, 4), Req(wheat, 2) }, 25f, 90f, whiskey, 2);
+            new[] { Req(barley, 4), Req(wheat, 2) }, 72f, whiskey, 2);
 
         AssetDatabase.SaveAssets();
     }
@@ -362,7 +392,7 @@ public static partial class TestSceneSetupTool
     }
 
     private static BrewRecipe GetOrCreateRecipe(string fileName, string id, string displayName, BrewCategory category, string description,
-        IngredientRequirement[] ingredients, float boilSeconds, float fermentSeconds, ItemData result, int resultAmount)
+        IngredientRequirement[] ingredients, float fermentHours, ItemData result, int resultAmount)
     {
         EnsureFolderExists(RecipesFolder);
         string path = $"{RecipesFolder}/{fileName}.asset";
@@ -376,8 +406,7 @@ public static partial class TestSceneSetupTool
         recipe.category = category;
         recipe.description = description;
         recipe.ingredients = new List<IngredientRequirement>(ingredients);
-        recipe.boilSeconds = boilSeconds;
-        recipe.fermentSeconds = fermentSeconds;
+        recipe.fermentHours = fermentHours; // 끓이는 시간은 모든 술이 게임 1시간으로 고정 (BrewRecipe.BoilHours)
         recipe.resultItem = result;
         recipe.resultAmount = resultAmount;
         AssetDatabase.CreateAsset(recipe, path);

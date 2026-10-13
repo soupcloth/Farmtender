@@ -10,10 +10,12 @@ public class CropNode : MonoBehaviour, IInteractable
     private Vector3Int cellPosition;
     private bool isGrown = false;
     private int hoursGrown = 0;
+    private int plantedMinute = 0; // 심은 순간의 '분'. 성장은 매 정시에 한 칸씩 오르므로 진행률 계산에 필요하다
     private int TargetGrowthHours => seedData != null ? seedData.GrowthHours : ItemData.NormalGrowthHours;
 
     public ItemData SeedData => seedData;
     public int HoursGrown => hoursGrown;
+    public int PlantedMinute => plantedMinute;
     public Vector3Int CellPosition => cellPosition;
 
     public void Setup(ItemData seed, Vector3Int cellPos)
@@ -22,6 +24,7 @@ public class CropNode : MonoBehaviour, IInteractable
         cellPosition = cellPos;
         isGrown = false;
         hoursGrown = 0;
+        plantedMinute = TimeManager.Instance != null ? Mathf.Clamp(TimeManager.Instance.Minute, 0, 59) : 0;
 
         SpriteRenderer sr = GetComponent<SpriteRenderer>();
         if (sr != null) 
@@ -100,14 +103,26 @@ public class CropNode : MonoBehaviour, IInteractable
         }
     }
 
-    /// <summary>성장 진행도 0~1 (분 단위로 부드럽게 증가)</summary>
+    /// <summary>
+    /// 성장 진행도 0~1 (분 단위로 부드럽게 증가).
+    /// 성장은 매 정시에 한 칸씩 오르므로, 심은 뒤 첫 정시까지는 (60 - 심은 분)분이 걸린다.
+    /// 그 실제 경과 시간을 기준으로 계산해서, 심자마자 진행률이 튀어 보이지 않게 한다.
+    /// </summary>
     public float GrowthProgress
     {
         get
         {
             if (IsFullyGrown) return 1f;
-            int minute = TimeManager.Instance != null ? TimeManager.Instance.Minute : 0;
-            return Mathf.Clamp01((hoursGrown * 60f + minute) / (TargetGrowthHours * 60f));
+
+            int minute = TimeManager.Instance != null ? Mathf.Clamp(TimeManager.Instance.Minute, 0, 59) : 0;
+            float firstHourMinutes = 60f - plantedMinute;
+            float totalMinutes = firstHourMinutes + (TargetGrowthHours - 1) * 60f;
+            if (totalMinutes <= 0f) return 0f;
+
+            float elapsed = hoursGrown <= 0
+                ? Mathf.Max(0f, minute - plantedMinute)
+                : firstHourMinutes + (hoursGrown - 1) * 60f + minute;
+            return Mathf.Clamp01(elapsed / totalMinutes);
         }
     }
 
@@ -169,9 +184,17 @@ public class CropNode : MonoBehaviour, IInteractable
         }
     }
 
-    public void RestoreState(int savedHours)
+    /// <summary>차에 밟혀 사라진다 (도로 밖으로 돌아가는 차가 밭을 지나갈 때).</summary>
+    public void Trample()
     {
-        hoursGrown = savedHours;
+        if (FarmingManager.Instance != null) FarmingManager.Instance.RemoveCrop(cellPosition);
+        Destroy(gameObject);
+    }
+
+    public void RestoreState(int savedHours, int savedPlantedMinute = 0)
+    {
+        hoursGrown = Mathf.Max(0, savedHours);
+        plantedMinute = Mathf.Clamp(savedPlantedMinute, 0, 59);
         if (hoursGrown >= TargetGrowthHours)
         {
             if (TimeManager.Instance != null)

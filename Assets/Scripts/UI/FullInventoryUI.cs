@@ -150,7 +150,7 @@ public class FullInventoryUI : MonoBehaviour
     // 순서에 관계없이 항상 "인벤토리만 닫힘"이 보장되도록 함.
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.I))
+        if (Input.GetKeyDown(KeyCode.I) && !TabletUI.IsOpen) // 태블릿이 열려 있는 동안은 인벤토리를 열지 않는다
         {
             SetOpen(!isOpen);
         }

@@ -34,6 +34,18 @@ public class TransferMachine : MonoBehaviour
     private static readonly Color NozzleColor = new Color(0.55f, 0.56f, 0.60f, 1f);
     private static Sprite pixelSprite;
 
+    // 진행 중인 이송 하나. 중단됐을 때 솥과 발효통의 예약을 되돌리기 위해 기억해 둔다.
+    private class ActiveTransfer
+    {
+        public BoilKettle kettle;
+        public FermentationTank tank;
+        public Coroutine routine;
+        public GameObject hose;
+        public bool resolved; // 원액이 이미 옮겨졌거나(성공) 되돌려진(실패) 뒤인지
+    }
+
+    private readonly List<ActiveTransfer> activeTransfers = new List<ActiveTransfer>();
+
     public IReadOnlyList<BoilKettle> Kettles
     {
         get { EnsureTargets(); return kettles; }
@@ -52,6 +64,34 @@ public class TransferMachine : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
+    }
+
+    // 오브젝트가 꺼지면 코루틴이 멈춘다. 솥/발효통이 "이송 중"에 갇히지 않게 예약을 되돌린다.
+    private void OnDisable()
+    {
+        CancelAllTransfers();
+    }
+
+    /// <summary>
+    /// 진행 중인 이송을 모두 중단한다. 아직 원액이 옮겨지지 않은 이송은
+    /// 솥을 "완료(원액 보관)"로, 발효통을 "비어 있음"으로 되돌린다. (불러오기 전에도 호출한다)
+    /// </summary>
+    public void CancelAllTransfers()
+    {
+        for (int i = activeTransfers.Count - 1; i >= 0; i--)
+        {
+            ActiveTransfer transfer = activeTransfers[i];
+            if (transfer.routine != null) StopCoroutine(transfer.routine);
+
+            if (!transfer.resolved)
+            {
+                if (transfer.kettle != null) transfer.kettle.CancelTransfer();
+                if (transfer.tank != null) transfer.tank.CancelReceive();
+            }
+
+            if (transfer.hose != null) Destroy(transfer.hose);
+        }
+        activeTransfers.Clear();
     }
 
     public void SetTargets(List<BoilKettle> newKettles, List<FermentationTank> newTanks)
@@ -94,7 +134,15 @@ public class TransferMachine : MonoBehaviour
         if (!tank.BeginReceive()) return false;
 
         WortData wort = kettle.BeginTransfer();
-        StartCoroutine(TransferRoutine(kettle, tank, wort));
+        if (wort == null)
+        {
+            tank.CancelReceive(); // 원액을 받지 못했으면 발효통 예약을 푼다
+            return false;
+        }
+
+        ActiveTransfer transfer = new ActiveTransfer { kettle = kettle, tank = tank };
+        activeTransfers.Add(transfer);
+        transfer.routine = StartCoroutine(TransferRoutine(transfer, wort));
         return true;
     }
 
@@ -102,8 +150,11 @@ public class TransferMachine : MonoBehaviour
     //  호스 연출
     // ═══════════════════════════════════════════════════════════
 
-    private IEnumerator TransferRoutine(BoilKettle kettle, FermentationTank tank, WortData wort)
+    private IEnumerator TransferRoutine(ActiveTransfer transfer, WortData wort)
     {
+        BoilKettle kettle = transfer.kettle;
+        FermentationTank tank = transfer.tank;
+
         float ceilingY = transform.position.y + ceilingOffsetY;
         Vector2 kettlePos = kettle.transform.position;
         Vector2 tankPos = tank.transform.position;
@@ -118,6 +169,7 @@ public class TransferMachine : MonoBehaviour
 
         Transform root = new GameObject("TransferHose").transform;
         root.SetParent(transform, true);
+        transfer.hose = root.gameObject;
 
         // 천장 배관(가로) + 솥 쪽 호스 + 발효통 쪽 호스. 각 호스 안에 액체 줄이 한 겹 더 있다.
         Transform pipe = CreateBar(root, "CeilingPipe", HoseColor, 0);
@@ -171,10 +223,20 @@ public class TransferMachine : MonoBehaviour
             yield return null;
         }
 
-        // 원액 도착: 발효 시작, 솥 비움 (오브젝트가 사라졌을 수도 있으니 확인)
-        if (tank != null && !tank.InjectWort(wort))
-            Debug.LogError("[TransferMachine] 발효통 주입에 실패했습니다.");
-        if (kettle != null) kettle.FinishTransfer();
+        // 원액 도착: 발효통 주입에 성공했을 때만 솥을 비운다.
+        // 실패하거나 발효통이 사라졌으면 원액을 잃지 않게 솥을 "완료" 상태로 되돌린다.
+        bool injected = tank != null && tank.InjectWort(wort);
+        if (injected)
+        {
+            if (kettle != null) kettle.FinishTransfer();
+        }
+        else
+        {
+            Debug.LogError("[TransferMachine] 발효통 주입에 실패했습니다. 원액을 솥에 그대로 둡니다.");
+            if (kettle != null) kettle.CancelTransfer();
+            if (tank != null) tank.CancelReceive();
+        }
+        transfer.resolved = true;
 
         liquidA.gameObject.SetActive(false);
         liquidB.gameObject.SetActive(false);
@@ -189,6 +251,7 @@ public class TransferMachine : MonoBehaviour
             yield return null;
         }
 
+        activeTransfers.Remove(transfer);
         Destroy(root.gameObject);
     }
 
