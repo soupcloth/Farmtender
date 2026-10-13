@@ -184,6 +184,13 @@ public class CropNode : MonoBehaviour, IInteractable
         }
     }
 
+    /// <summary>차에 밟혀 사라진다 (도로 밖으로 돌아가는 차가 밭을 지나갈 때).</summary>
+    public void Trample()
+    {
+        if (FarmingManager.Instance != null) FarmingManager.Instance.RemoveCrop(cellPosition);
+        Destroy(gameObject);
+    }
+
     public void RestoreState(int savedHours, int savedPlantedMinute = 0)
     {
         hoursGrown = Mathf.Max(0, savedHours);

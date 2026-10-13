@@ -550,6 +550,13 @@ public class CarAI : MonoBehaviour
             maxSpeed = Mathf.Lerp(1.5f, normalSpeed, ratio);
         }
 
+        // 자유 조향: 핸들을 꺾어 움직이고, 막히면 돌아간다 (펍 손님 차는 주차장 진입이 정확해야 해서 예전 방식 유지)
+        if (useFreeSteering && !isCustomerCar)
+        {
+            SteerDrive(maxSpeed);
+            return;
+        }
+
         UpdateRadarAndSpeed(maxSpeed);
         rb.linearVelocity = currentDirection * currentSpeed;
 
@@ -1501,6 +1508,271 @@ public class CarAI : MonoBehaviour
         if (rb != null) rb.linearVelocity = currentDirection * currentSpeed;
     }
 
+    // ── 자유 조향 주행 (핸들을 꺾어 장애물을 피해 가는 방식) ──
+    [Header("Free Steering (장애물을 피해 돌아가기)")]
+    [Tooltip("켜면 도로 주행 중인 차가 겹치지 않고, 막히면 잔디를 밟아서라도 돌아간다. 끄면 예전처럼 차선 위에서만 움직인다")]
+    [SerializeField] private bool useFreeSteering = true;
+    [Tooltip("앞차가 서 있을 때 이 시간(초)을 기다린 뒤에 돌아가기 시작한다 (차마다 이 범위에서 무작위). 성질 급한 차는 절반만 기다린다")]
+    [SerializeField] private Vector2 avoidPatienceRange = new Vector2(4f, 9f);
+    [Tooltip("움직이지 않는 장애물(버려진 차, 건물, 사람)은 이 시간(초)만 기다리고 돌아간다")]
+    [SerializeField] private float staticObstaclePatience = 1.2f;
+    [Tooltip("앞을 살피는 거리")]
+    [SerializeField] private float steerProbeDistance = 4.5f;
+    [Tooltip("앞의 장애물과 이 거리 안이면 멈춘다")]
+    [SerializeField] private float steerStopDistance = 1.5f;
+    [Tooltip("핸들을 꺾는 속도 (도/초)")]
+    [SerializeField] private float steerTurnRate = 130f;
+    [Tooltip("잔디(도로 밖)로 가는 방향에 주는 감점. 클수록 도로를 고집한다")]
+    [SerializeField] private float grassPenalty = 0.35f;
+    [Tooltip("도로 밖을 달릴 때 작물을 밟아 없앤다")]
+    [SerializeField] private bool trampleCrops = true;
+
+    private static readonly float[] SteerOffsets = { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 60f, -60f, 80f, -80f };
+
+    private BoxCollider2D bodyCollider;
+    private float avoidPatience = -1f;
+    private float followWaitTimer;      // 앞이 막혀 기다린 시간
+    private bool isAvoiding;            // 돌아가는 중인지 (아니면 차선을 따라 앞차 뒤에서 기다린다)
+    private float laneClearTimer;       // 돌아가기를 끝내도 되는지 재는 시간
+    private float nextSteerTime;
+    private Vector2 steerDirection;     // 지금 가려는 방향
+    private float steerClearance;       // 그 방향으로 비어 있는 거리
+    private bool steerBlocked;
+    private Collider2D steerBlocker;
+    private float lastSteerOffset;
+    private float reverseUntil;
+
+    /// <summary>
+    /// 도로 주행을 조향 방식으로 한다. 평소에는 자기 차선 위의 앞쪽 지점을 쫓아가고 앞차가 서면 뒤에서 기다린다.
+    /// 너무 오래 막히면 여러 방향을 살펴 비어 있는 쪽으로 핸들을 꺾어 돌아가고(도로를 우선하지만 잔디도 밟는다),
+    /// 지나간 뒤에는 다시 차선으로 돌아온다. 움직이기 전에 겹치는지 확인해서 다른 차나 건물과 겹치지 않는다.
+    /// </summary>
+    private void SteerDrive(float maxSpeed)
+    {
+        float dt = Time.fixedDeltaTime;
+        if (bodyCollider == null) bodyCollider = GetComponent<BoxCollider2D>();
+        if (avoidPatience < 0f)
+            avoidPatience = Random.Range(avoidPatienceRange.x, avoidPatienceRange.y) * (isReckless ? 0.5f : 1f);
+
+        Vector2 pos = rb.position;
+        Vector2 dir = SnapToAxis(currentDirection);
+        bool vertical = Mathf.Abs(dir.x) < 0.5f;
+        Vector2 rightOfDir = new Vector2(dir.y, -dir.x);
+
+        // 쫓아갈 지점: 자기 차선(진행 방향의 오른쪽 차선) 위에서 조금 앞
+        float laneCoord = vertical
+            ? intersectionCenter.x + rightOfDir.x * 1.25f
+            : intersectionCenter.y + rightOfDir.y * 1.25f;
+        float lateralError = Mathf.Abs(laneCoord - (vertical ? pos.x : pos.y));
+        float lookAhead = Mathf.Max(3f, lateralError * 1.5f + 2f);
+        Vector2 target = vertical
+            ? new Vector2(laneCoord, pos.y + dir.y * lookAhead)
+            : new Vector2(pos.x + dir.x * lookAhead, laneCoord);
+        Vector2 desired = (target - pos).normalized;
+
+        // 방향 판단은 0.1초마다 (매 프레임 여러 방향을 살피면 계산이 많다)
+        if (Time.time >= nextSteerTime)
+        {
+            nextSteerTime = Time.time + 0.1f;
+            ChooseSteering(pos, desired, lateralError);
+        }
+
+        float curAngle = rb.rotation;
+        float newAngle = curAngle;
+        Vector2 newPos = pos;
+
+        if (Time.time < reverseUntil)
+        {
+            // 사방이 막혔을 때: 잠깐 후진해서 각도를 다시 잡는다
+            currentSpeed = 0f;
+            Vector2 back = pos - AngleToForward(curAngle) * (1.5f * dt);
+            if (!IsFootprintBlocked(back, curAngle)) newPos = back;
+        }
+        else
+        {
+            // 속도: 막혔으면 서고, 앞이 좁을수록 천천히
+            float targetSpeed = steerBlocked ? 0f : maxSpeed * Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(steerClearance / steerProbeDistance));
+            float accel = targetSpeed < currentSpeed ? deceleration : acceleration;
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, accel * dt);
+
+            // 핸들: 고른 방향으로 서서히 돈다 (서 있을 때는 거의 돌지 못한다)
+            float targetAngle = Mathf.Atan2(steerDirection.y, steerDirection.x) * Mathf.Rad2Deg - 90f;
+            float turn = steerTurnRate * Mathf.Clamp01(currentSpeed / 1.5f + 0.15f);
+            newAngle = Mathf.MoveTowardsAngle(curAngle, targetAngle, turn * dt);
+            newPos = pos + AngleToForward(newAngle) * (currentSpeed * dt);
+
+            // 겹치게 되는 이동은 하지 않는다
+            if (IsFootprintBlocked(newPos, newAngle))
+            {
+                newPos = pos;
+                currentSpeed = 0f;
+                if (IsFootprintBlocked(pos, newAngle)) newAngle = curAngle;
+            }
+        }
+
+        rb.linearVelocity = Vector2.zero;
+        rb.MovePosition(newPos);
+        rb.MoveRotation(newAngle);
+
+        if (trampleCrops && !IsOnRoad(newPos)) TrampleCropsUnder(newPos, newAngle);
+
+        CheckAndPlayHonk(steerBlocked, steerBlocker);
+    }
+
+    // 어느 방향으로 갈지 정한다
+    private void ChooseSteering(Vector2 pos, Vector2 desired, float lateralError)
+    {
+        Collider2D blockerAhead;
+        float clearAhead = ProbeDistance(pos, desired, out blockerAhead);
+
+        if (!isAvoiding)
+        {
+            // 평소: 차선을 따라가고, 앞이 막히면 뒤에서 기다린다. 너무 오래 막히면 돌아가기로 한다.
+            bool blocked = clearAhead < steerStopDistance;
+            followWaitTimer = blocked ? followWaitTimer + 0.1f : Mathf.Max(0f, followWaitTimer - 0.2f);
+
+            CarAI carAhead = blockerAhead != null ? blockerAhead.GetComponentInParent<CarAI>() : null;
+            bool movingTraffic = carAhead != null && carAhead.currentState != CarState.Abandoned && carAhead.currentState != CarState.Parked;
+            float patience = movingTraffic ? avoidPatience : staticObstaclePatience;
+
+            if (blocked && followWaitTimer >= patience)
+            {
+                isAvoiding = true;
+                laneClearTimer = 0f;
+            }
+            else
+            {
+                steerDirection = desired;
+                steerClearance = clearAhead;
+                steerBlocked = blocked;
+                steerBlocker = blockerAhead;
+                lastSteerOffset = 0f;
+                return;
+            }
+        }
+
+        // 돌아가는 중: 여러 방향을 살펴 가장 좋은 쪽을 고른다
+        float bestScore = float.MinValue;
+        bool found = false;
+        foreach (float offset in SteerOffsets)
+        {
+            Vector2 candidate = Quaternion.Euler(0f, 0f, offset) * desired;
+            Collider2D unused;
+            float clear = ProbeDistance(pos, candidate, out unused);
+            if (clear < steerStopDistance * 0.7f) continue; // 이 방향은 막혔다
+
+            float score = Vector2.Dot(candidate, desired)                       // 가려는 쪽에 가까울수록
+                + 1.2f * Mathf.Clamp01(clear / steerProbeDistance)             // 멀리까지 비어 있을수록
+                - (IsOnRoad(pos + candidate * 2.5f) ? 0f : grassPenalty)       // 잔디는 감점 (갈 수는 있다)
+                - 0.3f * Mathf.Abs(offset - lastSteerOffset) / 160f;           // 방향을 자꾸 바꾸지 않게
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                steerDirection = candidate;
+                steerClearance = clear;
+                lastSteerOffset = offset;
+                found = true;
+            }
+        }
+
+        if (!found)
+        {
+            // 갈 수 있는 방향이 없다: 잠깐 후진한다
+            steerBlocked = true;
+            steerBlocker = blockerAhead;
+            reverseUntil = Time.time + 0.8f;
+            return;
+        }
+
+        steerBlocked = false;
+        steerBlocker = null;
+
+        // 앞이 뚫렸고 차선으로 돌아왔으면 돌아가기를 끝낸다
+        bool backOnLane = clearAhead >= steerProbeDistance * 0.9f && lateralError < 0.35f;
+        laneClearTimer = backOnLane ? laneClearTimer + 0.1f : 0f;
+        if (laneClearTimer >= 1f)
+        {
+            isAvoiding = false;
+            followWaitTimer = 0f;
+        }
+    }
+
+    private static Vector2 AngleToForward(float angleDeg)
+    {
+        float r = angleDeg * Mathf.Deg2Rad;
+        return new Vector2(-Mathf.Sin(r), Mathf.Cos(r));
+    }
+
+    private Vector2 BodySize()
+    {
+        if (bodyCollider == null) return new Vector2(1.5f, 2.5f);
+        Vector3 scale = bodyCollider.transform.lossyScale;
+        return new Vector2(bodyCollider.size.x * Mathf.Abs(scale.x), bodyCollider.size.y * Mathf.Abs(scale.y));
+    }
+
+    // 차가 부딪히는 물체인지 (통과할 수 있는 것, 자기 자신은 제외)
+    private bool IsSolidObstacle(Collider2D col)
+    {
+        if (col == null || col.isTrigger || col.gameObject == gameObject) return false;
+        if (col.transform.IsChildOf(transform)) return false;
+
+        // 고착을 풀기 위해 잠깐 무시하는 차 (사람과 건물은 무시하지 않는다)
+        if (col == ignoredObstacle && Time.time < ignoreObstacleUntil) return false;
+        if (Time.time < ignoreAllCarsUntil && col.GetComponentInParent<CarAI>() != null) return false;
+        return true;
+    }
+
+    // direction 쪽으로 차체가 지나갈 수 있는 거리 (steerProbeDistance까지). 이미 겹쳐 있는 물체는 빠져나올 수 있게 무시한다.
+    private float ProbeDistance(Vector2 pos, Vector2 direction, out Collider2D blocker)
+    {
+        blocker = null;
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+        float best = steerProbeDistance;
+
+        foreach (RaycastHit2D hit in Physics2D.BoxCastAll(pos, BodySize() * 0.9f, angle, direction, steerProbeDistance))
+        {
+            if (!IsSolidObstacle(hit.collider) || hit.distance <= 0.02f) continue;
+            if (hit.distance < best)
+            {
+                best = hit.distance;
+                blocker = hit.collider;
+            }
+        }
+        return best;
+    }
+
+    // 이 위치와 각도로 차를 놓으면 무언가와 겹치는지 (지금 이미 겹쳐 있는 물체는 빠져나올 수 있게 봐준다)
+    private bool IsFootprintBlocked(Vector2 pos, float angleDeg)
+    {
+        Vector2 size = BodySize() * 0.92f;
+        foreach (Collider2D hit in Physics2D.OverlapBoxAll(pos, size, angleDeg))
+        {
+            if (!IsSolidObstacle(hit)) continue;
+            if (hit.OverlapPoint(rb.position)) continue;
+            if (bodyCollider != null && hit.Distance(bodyCollider).isOverlapped) continue;
+            return true;
+        }
+        return false;
+    }
+
+    // 십자 도로 위인지 (도로 중심선에서 도로 폭의 절반 안쪽)
+    private bool IsOnRoad(Vector2 pos)
+    {
+        return Mathf.Abs(pos.x - intersectionCenter.x) <= 2.5f || Mathf.Abs(pos.y - intersectionCenter.y) <= 2.5f;
+    }
+
+    // 차 밑에 깔린 작물을 밟아 없앤다
+    private void TrampleCropsUnder(Vector2 pos, float angleDeg)
+    {
+        foreach (Collider2D hit in Physics2D.OverlapBoxAll(pos, BodySize() * 0.85f, angleDeg))
+        {
+            if (hit == null) continue;
+            CropNode crop = hit.GetComponent<CropNode>();
+            if (crop != null) crop.Trample();
+        }
+    }
+
     // ── 고착 해소 (서로 막고 서 있거나, 길을 잃고 멈춘 차) ──
     [Header("Stuck Recovery (고착 해소)")]
     [Tooltip("서로가 서로를 막고 이 시간(초) 이상 서 있으면, 한쪽이 상대를 무시하고 먼저 지나간다")]
@@ -1754,6 +2026,14 @@ public class CarAI : MonoBehaviour
     private void UpdateRejoinRoute()
     {
         if (showHonkVisualTimer > 0f) showHonkVisualTimer -= Time.fixedDeltaTime;
+
+        // 자유 조향을 쓰면 따로 복귀할 필요가 없다: 도로 주행 자체가 어디서든 자기 차선을 찾아가고 장애물도 피한다
+        if (useFreeSteering && !isCustomerCar)
+        {
+            currentDirection = resumeRouteDir;
+            ChangeState(CarState.Drive);
+            return;
+        }
 
         Vector2 pos = transform.position;
         Vector2 dir = resumeRouteDir;
