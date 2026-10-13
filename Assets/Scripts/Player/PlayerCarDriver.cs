@@ -359,9 +359,16 @@ public class PlayerCarDriver : MonoBehaviour
             // 안내가 떠 있는 동안 언어를 바꿔도 바로 반영되게, 글자가 달라지면 다시 보여 준다
             if (!promptShown || text != shownPromptText)
             {
-                InteractionHUD.Instance.ShowPrompt(text);
+                // 안내는 탈 수 있는 차 바로 위에 띄운다
+                Vector3 anchor = nearbyCar != null ? nearbyCar.transform.position + new Vector3(0f, 1.6f, 0f) : transform.position + new Vector3(0f, 2.2f, 0f);
+                InteractionHUD.Instance.ShowPrompt(text, anchor);
                 promptShown = true;
                 shownPromptText = text;
+            }
+            else if (nearbyCar != null)
+            {
+                // 차가 움직이면 안내도 따라간다
+                InteractionHUD.Instance.SetAnchor(nearbyCar.transform.position + new Vector3(0f, 1.6f, 0f));
             }
         }
         else if (promptShown)

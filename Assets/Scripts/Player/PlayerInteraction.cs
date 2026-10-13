@@ -4,6 +4,7 @@ using UnityEngine;
 /// 플레이어의 상호작용. 대상을 고르는 기준이 입력 장치에 따라 다르다.
 ///
 ///  - 키보드 (E, F): 캐릭터 근처에서 가장 알맞은 대상을 쓴다. 커서가 어디 있든 상관없다.
+///    단, 작물처럼 칸에 놓인 것은 근처에 있어도 잡지 않고 노란 칸(커서)으로 가리켜야 한다.
 ///    문, 계단, 솥, 발효통처럼 다가가서 누르는 것들은 키보드만으로 조작할 수 있다.
 ///    근처에 대상이 없으면 커서가 가리키는 대상을 쓴다.
 ///  - 마우스 (좌클릭 = E, 우클릭 = F): 커서가 가리키는 칸의 대상을 쓴다.
@@ -33,6 +34,12 @@ public class PlayerInteraction : MonoBehaviour
 
     [Tooltip("캐릭터의 발(위치 기준점)에서 몸 중심까지의 높이. 근처 대상을 찾을 때 기준점으로 쓴다")]
     [SerializeField] private float bodyCenterHeight = 0.4f;
+
+    [Tooltip("안내 문구를 대상의 윗면에서 얼마나 띄울지")]
+    [SerializeField] private float promptGap = 0.2f;
+
+    [Tooltip("키보드 대상을 둘러싸는 테두리의 색 (게임 UI의 금색 계열)")]
+    [SerializeField] private Color markerColor = new Color(1f, 0.80f, 0.36f, 0.75f);
 
     [Tooltip("상호작용 가능한 오브젝트가 위치한 레이어 마스크")]
     [SerializeField] private LayerMask interactLayer;
@@ -134,6 +141,11 @@ public class PlayerInteraction : MonoBehaviour
             }
         }
 
+        // 안내는 대상의 바로 위에 뜬다 (대상이 없는 심기 안내는 노란 칸 위)
+        Vector3 promptAnchor = currentCollider != null && currentInteractable != null
+            ? new Vector3(currentCollider.bounds.center.x, currentCollider.bounds.max.y + promptGap, 0f)
+            : new Vector3(cursorCellCenter.x, cursorCellCenter.y + 0.5f + promptGap, 0f);
+
         if (newPrompt != lastPromptText || interactableChanged)
         {
             lastPromptText = newPrompt;
@@ -142,8 +154,12 @@ public class PlayerInteraction : MonoBehaviour
                 if (string.IsNullOrEmpty(newPrompt))
                     InteractionHUD.Instance.HidePrompt();
                 else
-                    InteractionHUD.Instance.ShowPrompt(newPrompt);
+                    InteractionHUD.Instance.ShowPrompt(newPrompt, promptAnchor);
             }
+        }
+        else if (!string.IsNullOrEmpty(newPrompt) && InteractionHUD.Instance != null)
+        {
+            InteractionHUD.Instance.SetAnchor(promptAnchor); // 같은 안내가 떠 있는 동안에도 위치는 따라간다
         }
 
         // 3. 작물 정보(머리 위 툴팁과 성장 진행도): 커서가 가리키는 작물, 없으면 근처의 작물
@@ -305,6 +321,9 @@ public class PlayerInteraction : MonoBehaviour
             IInteractable interactable = GetInteractable(col);
             if (interactable == null) continue;
 
+            // 작물처럼 칸에 놓인 것들은 근처에 있다고 잡지 않는다. 노란 칸(커서)으로 가리켜야 한다.
+            if (interactable is CropNode || interactable is HarvestNode) continue;
+
             Vector2 closest = col.ClosestPoint(center);
             Vector2 toTarget = closest - center;
             float distance = toTarget.magnitude;
@@ -459,7 +478,7 @@ public class PlayerInteraction : MonoBehaviour
             bar.transform.SetParent(markerRoot, false);
             SpriteRenderer sr = bar.AddComponent<SpriteRenderer>();
             sr.sprite = markerSprite;
-            sr.color = new Color(1f, 1f, 1f, 0.85f);
+            sr.color = markerColor;
             sr.sortingOrder = 20; // 대상과 플레이어 위에 보이게
             markerBars[i] = bar.transform;
         }
