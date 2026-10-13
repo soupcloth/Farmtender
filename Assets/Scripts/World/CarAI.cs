@@ -1333,8 +1333,8 @@ public class CarAI : MonoBehaviour
 
     private bool isReckless;
 
-    // ── 자유 조향 주행 (핸들을 꺾어 장애물을 피해 가는 방식) ──
-    [Header("Free Steering (장애물을 피해 돌아가기)")]
+    // ── 자유 조향 주행 (핸들을 꺾어 움직이고, 막히면 빈 길을 찾아간다) ──
+    [Header("Free Steering (빈 길을 찾아 돌아가기)")]
     [Tooltip("켜면 도로 주행 중인 차가 겹치지 않고, 막히면 잔디를 밟아서라도 돌아간다. 끄면 예전처럼 차선 위에서만 움직인다")]
     [SerializeField] private bool useFreeSteering = true;
     [Tooltip("앞차가 서 있을 때 이 시간(초)을 기다린 뒤에 돌아가기 시작한다 (차마다 이 범위에서 무작위). 성질 급한 차는 절반만 기다린다")]
@@ -1347,41 +1347,47 @@ public class CarAI : MonoBehaviour
     [SerializeField] private float personMargin = 0.9f;
     [Tooltip("앞을 살피는 거리")]
     [SerializeField] private float steerProbeDistance = 6f;
-    [Tooltip("돌아갈 때 장애물 옆으로 이만큼 여유를 두고 지나간다 (차체 폭에 더해지는 간격)")]
-    [SerializeField] private float avoidSideGap = 1.0f;
-    [Tooltip("장애물을 이만큼 지나친 뒤에야 원래 차선으로 돌아온다 (차 뒤 범퍼 기준)")]
-    [SerializeField] private float avoidPassMargin = 2.0f;
     [Tooltip("앞의 장애물과 이 거리 안이면 멈춘다")]
     [SerializeField] private float steerStopDistance = 1.5f;
     [Tooltip("핸들을 꺾는 속도 (도/초)")]
     [SerializeField] private float steerTurnRate = 260f;
-    [Tooltip("잔디(도로 밖)로 가는 방향에 주는 감점. 클수록 도로를 고집한다")]
-    [SerializeField] private float grassPenalty = 0.35f;
     [Tooltip("도로 밖을 달릴 때 작물을 밟아 없앤다")]
     [SerializeField] private bool trampleCrops = true;
 
-    private static readonly float[] SteerOffsets = { 0f, 20f, -20f, 40f, -40f, 60f, -60f, 80f, -80f, 100f, -100f, 120f, -120f };
+    [Header("Path Finding (막혔을 때 빈 길 찾기)")]
+    [Tooltip("목적지: 자기 차선 위에서 이만큼 앞의 지점. 그 지점이 막혀 있으면 더 앞의 빈 지점을 고른다")]
+    [SerializeField] private float planGoalDistance = 12f;
+    [Tooltip("길을 찾을 때 좌우로 살피는 범위 (칸)")]
+    [SerializeField] private int planSideCells = 8;
+    [Tooltip("잔디(도로 밖) 한 칸을 지날 때 드는 추가 비용. 클수록 도로를 고집하고, 작을수록 잔디로 쉽게 나간다")]
+    [SerializeField] private float planGrassCost = 1.5f;
+    [Tooltip("길 위의 빈 공간으로 인정하는 폭 (차 폭에 더하는 여유). 클수록 넓은 길만 고른다")]
+    [SerializeField] private float planClearance = 1.0f; // 차 폭 1.5 + 1.0 = 차 길이(2.5): 어느 방향으로 돌아도 들어가는 크기
+    [Tooltip("길을 다시 찾는 간격(초). 다른 차가 움직이면 길이 바뀌므로 주기적으로 다시 찾는다")]
+    [SerializeField] private float replanInterval = 0.8f;
 
     private BoxCollider2D bodyCollider;
     private float avoidPatience = -1f;
     private float followWaitTimer;      // 앞이 막혀 기다린 시간
     private float blockedSince = -1f;   // 지금의 막힘이 시작된 시각 (막혀 있지 않으면 -1)
-    private bool isAvoiding;            // 돌아가는 중인지 (아니면 차선을 따라 앞차 뒤에서 기다린다)
-    private float laneClearTimer;       // 돌아가기를 끝내도 되는지 재는 시간
+    private bool isAvoiding;            // 빈 길을 찾아 돌아가는 중인지 (아니면 차선을 따라 앞차 뒤에서 기다린다)
     private float nextSteerTime;
     private Vector2 steerDirection;     // 지금 가려는 방향
     private float steerClearance;       // 그 방향으로 비어 있는 거리
     private bool steerBlocked;
     private Collider2D steerBlocker;
-    private float lastSteerOffset;
     private float reverseUntil;
-    private Collider2D avoidTarget;     // 지금 돌아서 지나가려는 장애물
-    private float avoidSide;            // 어느 쪽으로 돌아가는지 (+1 = 왼쪽, -1 = 오른쪽, 0 = 아직 안 정함)
+
+    // 찾아 놓은 길 (지나갈 지점들)과 진행 상황
+    private readonly List<Vector2> planPath = new List<Vector2>();
+    private int planIndex;
+    private float nextPlanTime;
+    private int planFailures;
 
     /// <summary>
     /// 도로 주행을 조향 방식으로 한다. 평소에는 자기 차선 위의 앞쪽 지점을 쫓아가고 앞차가 서면 뒤에서 기다린다.
-    /// 너무 오래 막히면 여러 방향을 살펴 비어 있는 쪽으로 핸들을 꺾어 돌아가고(도로를 우선하지만 잔디도 밟는다),
-    /// 지나간 뒤에는 다시 차선으로 돌아온다. 움직이기 전에 겹치는지 확인해서 다른 차나 건물과 겹치지 않는다.
+    /// 경적을 울리고도 오래 막히면, 차선 위 앞쪽의 목적지까지 비어 있는 길을 찾아서(도로를 우선하지만 잔디도 지난다)
+    /// 그 길을 따라간다. 움직이기 전에 겹치는지 확인해서 다른 차나 건물과 겹치지 않는다.
     /// </summary>
     private void SteerDrive(float maxSpeed)
     {
@@ -1392,39 +1398,12 @@ public class CarAI : MonoBehaviour
 
         Vector2 pos = rb.position;
         Vector2 dir = SnapToAxis(currentDirection);
-        bool vertical = Mathf.Abs(dir.x) < 0.5f;
-        Vector2 rightOfDir = new Vector2(dir.y, -dir.x);
 
-        // 쫓아갈 지점: 자기 차선(진행 방향의 오른쪽 차선) 위에서 조금 앞
-        float laneCoord = vertical
-            ? intersectionCenter.x + rightOfDir.x * 1.25f
-            : intersectionCenter.y + rightOfDir.y * 1.25f;
-        float lateralError = Mathf.Abs(laneCoord - (vertical ? pos.x : pos.y));
-
-        // 돌아가는 중에는 차선이 아니라 "장애물 옆으로 비켜난 평행선"을 쫓는다.
-        // 장애물을 완전히 지나칠 때까지 이 선을 유지해서, 옆으로 빠지자마자 차선으로 되돌아와 방금 피한 차를 들이받지 않게 한다.
-        UpdateAvoidTarget(pos, dir);
-        float followCoord = laneCoord;
-        if (isAvoiding && avoidSide != 0f && avoidTarget != null)
-        {
-            Vector2 leftOfDir = new Vector2(-dir.y, dir.x);
-            float offset = (BodySize().x + avoidSideGap) * avoidSide;
-            float obstacleCoord = vertical ? avoidTarget.bounds.center.x : avoidTarget.bounds.center.y;
-            followCoord = obstacleCoord + (vertical ? leftOfDir.x : leftOfDir.y) * offset;
-        }
-
-        float followError = Mathf.Abs(followCoord - (vertical ? pos.x : pos.y));
-        float lookAhead = Mathf.Max(3f, followError * 1.5f + 2f);
-        Vector2 target = vertical
-            ? new Vector2(followCoord, pos.y + dir.y * lookAhead)
-            : new Vector2(pos.x + dir.x * lookAhead, followCoord);
-        Vector2 desired = (target - pos).normalized;
-
-        // 방향 판단은 0.1초마다 (매 프레임 여러 방향을 살피면 계산이 많다)
+        // 방향 판단은 0.1초마다 (매 프레임 살피면 계산이 많다)
         if (Time.time >= nextSteerTime)
         {
             nextSteerTime = Time.time + 0.1f;
-            ChooseSteering(pos, desired, lateralError);
+            ChooseSteering(pos, dir);
         }
 
         float curAngle = rb.rotation;
@@ -1433,19 +1412,22 @@ public class CarAI : MonoBehaviour
 
         if (Time.time < reverseUntil)
         {
-            // 사방이 막혔을 때: 잠깐 후진해서 각도를 다시 잡는다
+            // 길이 전혀 없을 때: 잠깐 후진해서 자리를 다시 잡는다
             currentSpeed = 0f;
             Vector2 back = pos - AngleToForward(curAngle) * (1.5f * dt);
             if (!IsFootprintBlocked(back, curAngle)) newPos = back;
         }
         else
         {
-            // 속도: 막혔으면 서고, 앞이 좁을수록 천천히
-            float targetSpeed = steerBlocked ? 0f : maxSpeed * Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(steerClearance / steerProbeDistance));
+            // 속도: 막혔으면 서고, 앞이 좁거나 많이 꺾어야 하면 천천히
+            Vector2 forward = AngleToForward(curAngle);
+            float turnSlow = Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(Vector2.Dot(forward, steerDirection)));
+            float roomSlow = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(steerClearance / steerProbeDistance));
+            float targetSpeed = steerBlocked ? 0f : maxSpeed * turnSlow * roomSlow;
             float accel = targetSpeed < currentSpeed ? deceleration : acceleration;
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, accel * dt);
 
-            // 핸들: 고른 방향으로 서서히 돈다 (서 있을 때는 거의 돌지 못한다)
+            // 핸들: 가려는 방향으로 서서히 돈다
             float targetAngle = Mathf.Atan2(steerDirection.y, steerDirection.x) * Mathf.Rad2Deg - 90f;
             float turn = steerTurnRate * Mathf.Clamp01(currentSpeed / 1.0f + 0.35f);
             newAngle = Mathf.MoveTowardsAngle(curAngle, targetAngle, turn * dt);
@@ -1524,15 +1506,38 @@ public class CarAI : MonoBehaviour
         return false;
     }
 
-    // 어느 방향으로 갈지 정한다
-    private void ChooseSteering(Vector2 pos, Vector2 desired, float lateralError)
+    // 자기 차선 위의 좌표와, 차선 위에서 distance만큼 앞의 지점
+    private float LaneCoord(Vector2 dir)
     {
-        Collider2D blockerAhead;
-        float clearAhead = ProbeDistance(pos, desired, out blockerAhead);
+        Vector2 rightOfDir = new Vector2(dir.y, -dir.x);
+        return Mathf.Abs(dir.x) < 0.5f
+            ? intersectionCenter.x + rightOfDir.x * 1.25f
+            : intersectionCenter.y + rightOfDir.y * 1.25f;
+    }
+
+    private Vector2 LanePointAhead(Vector2 pos, Vector2 dir, float distance)
+    {
+        float lane = LaneCoord(dir);
+        return Mathf.Abs(dir.x) < 0.5f
+            ? new Vector2(lane, pos.y + dir.y * distance)
+            : new Vector2(pos.x + dir.x * distance, lane);
+    }
+
+    // 어느 방향으로 갈지 정한다
+    private void ChooseSteering(Vector2 pos, Vector2 dir)
+    {
+        bool vertical = Mathf.Abs(dir.x) < 0.5f;
+        float lateralError = Mathf.Abs(LaneCoord(dir) - (vertical ? pos.x : pos.y));
 
         if (!isAvoiding)
         {
-            // 평소: 차선을 따라가고, 앞이 막히면 뒤에서 기다린다. 너무 오래 막히면 돌아가기로 한다.
+            // 평소: 차선 위의 조금 앞 지점을 쫓아가고, 앞이 막히면 뒤에서 기다린다
+            Vector2 laneTarget = LanePointAhead(pos, dir, Mathf.Max(3f, lateralError * 1.5f + 2f));
+            Vector2 desired = (laneTarget - pos).normalized;
+
+            Collider2D blockerAhead;
+            float clearAhead = ProbeDistance(pos, desired, out blockerAhead);
+
             bool blocked = clearAhead < steerStopDistance;
             followWaitTimer = blocked ? followWaitTimer + 0.1f : Mathf.Max(0f, followWaitTimer - 0.2f);
             if (!blocked) blockedSince = -1f;
@@ -1542,16 +1547,16 @@ public class CarAI : MonoBehaviour
             bool movingTraffic = carAhead != null && carAhead.currentState != CarState.Abandoned && carAhead.currentState != CarState.Parked;
             float patience = movingTraffic ? avoidPatience : staticObstaclePatience;
 
-            // 순서: 먼저 경적을 울리고, 그래도 비켜 주지 않을 때만 돌아간다
+            // 순서: 먼저 경적을 울리고, 그래도 비켜 주지 않을 때만 빈 길을 찾아 돌아간다
             bool honkedAtThis = blockedSince >= 0f && lastHonkTime >= blockedSince;
             bool gaveTimeToMove = honkedAtThis && Time.time >= lastHonkTime + waitAfterHonk;
 
             if (blocked && followWaitTimer >= patience && gaveTimeToMove)
             {
                 isAvoiding = true;
-                laneClearTimer = 0f;
-                avoidTarget = blockerAhead; // 이 장애물을 완전히 지나칠 때까지 옆으로 비켜서 간다
-                avoidSide = 0f;
+                planPath.Clear();
+                nextPlanTime = 0f;
+                planFailures = 0;
             }
             else
             {
@@ -1559,86 +1564,211 @@ public class CarAI : MonoBehaviour
                 steerClearance = clearAhead;
                 steerBlocked = blocked;
                 steerBlocker = blockerAhead;
-                lastSteerOffset = 0f;
                 return;
             }
         }
 
-        // 돌아가는 중: 여러 방향을 살펴 가장 좋은 쪽을 고른다
-        float bestScore = float.MinValue;
-        bool found = false;
-        foreach (float offset in SteerOffsets)
+        // 돌아가는 중: 목적지(차선 위 앞쪽)까지의 빈 길을 찾아 따라간다.
+        // 다른 차들이 움직이면 길이 바뀌므로 주기적으로 다시 찾고, 가던 길이 막히면 바로 다시 찾는다.
+        if (planPath.Count == 0 || Time.time >= nextPlanTime)
         {
-            Vector2 candidate = Quaternion.Euler(0f, 0f, offset) * desired;
-            Collider2D unused;
-            float clear = ProbeDistance(pos, candidate, out unused);
-            if (clear < steerStopDistance * 0.7f) continue; // 이 방향은 막혔다
-
-            float score = Vector2.Dot(candidate, desired)                       // 가려는 쪽에 가까울수록
-                + 1.2f * Mathf.Clamp01(clear / steerProbeDistance)             // 멀리까지 비어 있을수록
-                - (IsOnRoad(pos + candidate * 2.5f) ? 0f : grassPenalty)       // 잔디는 감점 (갈 수는 있다)
-                - 0.3f * Mathf.Abs(offset - lastSteerOffset) / 160f;           // 방향을 자꾸 바꾸지 않게
-
-            if (score > bestScore)
+            nextPlanTime = Time.time + replanInterval;
+            if (!PlanPath(pos, dir))
             {
-                bestScore = score;
-                steerDirection = candidate;
-                steerClearance = clear;
-                lastSteerOffset = offset;
-                found = true;
+                planPath.Clear();
+                steerBlocked = true;
+                steerBlocker = null;
+                planFailures++;
+                if (planFailures >= 3)
+                {
+                    planFailures = 0;
+                    reverseUntil = Time.time + 0.8f; // 길이 전혀 없으면 조금 물러나서 다시 살핀다
+                }
+                return;
+            }
+            planFailures = 0;
+        }
+
+        // 길 위에서 이미 지나친 지점은 넘어간다
+        while (planIndex < planPath.Count - 1 && Vector2.Distance(pos, planPath[planIndex]) < 1.3f) planIndex++;
+
+        Vector2 waypoint = planPath[planIndex];
+        bool atEnd = planIndex >= planPath.Count - 1 && Vector2.Distance(pos, waypoint) < 1.6f;
+        if (atEnd)
+        {
+            // 목적지에 도착: 평소 주행으로 돌아간다
+            isAvoiding = false;
+            planPath.Clear();
+            followWaitTimer = 0f;
+            blockedSince = -1f;
+            steerBlocked = false;
+            steerBlocker = null;
+            return;
+        }
+
+        Vector2 toWaypoint = waypoint - pos;
+        steerDirection = toWaypoint.sqrMagnitude > 0.0001f ? toWaypoint.normalized : dir;
+
+        Collider2D pathBlocker;
+        steerClearance = ProbeDistance(pos, steerDirection, out pathBlocker);
+        steerBlocked = steerClearance < steerStopDistance * 0.6f;
+        steerBlocker = steerBlocked ? pathBlocker : null;
+        if (steerBlocked) nextPlanTime = Mathf.Min(nextPlanTime, Time.time + 0.3f); // 가던 길이 막혔다: 곧 다시 찾는다
+    }
+
+    // ── 길 찾기: 주변을 1칸 단위로 살펴, 목적지까지 비어 있는 칸들을 잇는 가장 싼 길을 찾는다 ──
+
+    private class PlanNode
+    {
+        public Vector2Int cell;
+        public PlanNode parent;
+        public float cost;      // 출발점에서 여기까지 든 비용
+        public float estimate;  // cost + 목적지까지의 직선 거리
+        public bool closed;
+    }
+
+    private static readonly Vector2Int[] PlanNeighbors =
+    {
+        new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1),
+        new Vector2Int(1, 1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(-1, -1),
+    };
+
+    private readonly Dictionary<Vector2Int, bool> planFreeCache = new Dictionary<Vector2Int, bool>();
+    private readonly Dictionary<Vector2Int, PlanNode> planNodes = new Dictionary<Vector2Int, PlanNode>();
+    private readonly List<PlanNode> planOpen = new List<PlanNode>();
+
+    private static Vector2Int PlanCell(Vector2 p) => new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y));
+    private static Vector2 PlanCenter(Vector2Int c) => new Vector2(c.x + 0.5f, c.y + 0.5f);
+
+    /// <summary>
+    /// 지금 위치에서 목적지(자기 차선 위의 앞쪽 빈 지점)까지 빈 길을 찾아 planPath에 넣는다. 못 찾으면 false.
+    /// 도로 칸은 싸고 잔디 칸은 비싸게 쳐서, 도로로 갈 수 있으면 도로로 가고 막혔을 때만 잔디로 나간다.
+    /// </summary>
+    private bool PlanPath(Vector2 pos, Vector2 dir)
+    {
+        planFreeCache.Clear();
+        planNodes.Clear();
+        planOpen.Clear();
+
+        Vector2Int start = PlanCell(pos);
+        planFreeCache[start] = true; // 지금 서 있는 칸은 당연히 지나갈 수 있다
+
+        // 목적지: 차선 위에서 planGoalDistance 앞. 막혀 있으면 한 칸씩 더 앞을 본다
+        Vector2Int goal = start;
+        bool goalFound = false;
+        for (float d = planGoalDistance; d <= planGoalDistance + 12f; d += 1f)
+        {
+            Vector2Int candidate = PlanCell(LanePointAhead(pos, dir, d));
+            if (IsPlanCellFree(candidate))
+            {
+                goal = candidate;
+                goalFound = true;
+                break;
+            }
+        }
+        if (!goalFound) return false;
+
+        // 살피는 범위: 출발점과 목적지를 감싸는 네모에 좌우 여유를 더한 것
+        int margin = Mathf.Max(2, planSideCells);
+        int minX = Mathf.Min(start.x, goal.x) - margin, maxX = Mathf.Max(start.x, goal.x) + margin;
+        int minY = Mathf.Min(start.y, goal.y) - margin, maxY = Mathf.Max(start.y, goal.y) + margin;
+
+        PlanNode first = new PlanNode { cell = start, cost = 0f, estimate = Vector2.Distance(start, goal) };
+        planNodes[start] = first;
+        planOpen.Add(first);
+
+        PlanNode reached = null;
+        int expanded = 0;
+        while (planOpen.Count > 0 && expanded < 900)
+        {
+            // 가장 유망한 칸을 꺼낸다
+            int bestIndex = 0;
+            for (int i = 1; i < planOpen.Count; i++)
+                if (planOpen[i].estimate < planOpen[bestIndex].estimate) bestIndex = i;
+            PlanNode current = planOpen[bestIndex];
+            planOpen.RemoveAt(bestIndex);
+            if (current.closed) continue;
+            current.closed = true;
+            expanded++;
+
+            if (current.cell == goal)
+            {
+                reached = current;
+                break;
+            }
+
+            foreach (Vector2Int step in PlanNeighbors)
+            {
+                Vector2Int next = current.cell + step;
+                if (next.x < minX || next.x > maxX || next.y < minY || next.y > maxY) continue;
+                if (!IsPlanCellFree(next)) continue;
+
+                // 대각선으로 갈 때는 양옆 칸도 비어 있어야 한다 (모서리를 긁고 지나가지 않게)
+                bool diagonal = step.x != 0 && step.y != 0;
+                if (diagonal && (!IsPlanCellFree(current.cell + new Vector2Int(step.x, 0))
+                              || !IsPlanCellFree(current.cell + new Vector2Int(0, step.y)))) continue;
+
+                float stepCost = (diagonal ? 1.414f : 1f) + (IsOnRoad(PlanCenter(next)) ? 0f : planGrassCost);
+                float cost = current.cost + stepCost;
+
+                PlanNode node;
+                if (planNodes.TryGetValue(next, out node))
+                {
+                    if (node.closed || cost >= node.cost) continue;
+                }
+                else
+                {
+                    node = new PlanNode { cell = next };
+                    planNodes[next] = node;
+                }
+
+                node.parent = current;
+                node.cost = cost;
+                node.estimate = cost + Vector2.Distance(next, goal);
+                planOpen.Add(node);
             }
         }
 
-        if (!found)
-        {
-            // 갈 수 있는 방향이 없다: 잠깐 후진한다
-            steerBlocked = true;
-            steerBlocker = blockerAhead;
-            reverseUntil = Time.time + 0.8f;
-            return;
-        }
+        if (reached == null) return false;
 
-        steerBlocked = false;
-        steerBlocker = null;
-
-        // 어느 쪽으로 돌아갈지 처음 정해지면, 장애물을 지나칠 때까지 그쪽을 유지한다
-        if (avoidTarget != null && avoidSide == 0f && Mathf.Abs(lastSteerOffset) > 1f)
-            avoidSide = lastSteerOffset > 0f ? 1f : -1f; // 각도가 +면 왼쪽으로 꺾는 것
-
-        // 앞이 뚫렸고 차선으로 돌아왔으면 돌아가기를 끝낸다
-        bool backOnLane = clearAhead >= steerProbeDistance * 0.9f && lateralError < 0.35f;
-        laneClearTimer = backOnLane ? laneClearTimer + 0.1f : 0f;
-        if (laneClearTimer >= 1f)
-        {
-            isAvoiding = false;
-            followWaitTimer = 0f;
-            avoidTarget = null;
-            avoidSide = 0f;
-        }
+        // 목적지에서 거꾸로 따라가며 길을 만든다 (출발 칸은 뺀다)
+        planPath.Clear();
+        for (PlanNode n = reached; n != null && n.parent != null; n = n.parent) planPath.Add(PlanCenter(n.cell));
+        planPath.Reverse();
+        planIndex = 0;
+        return planPath.Count > 0;
     }
 
-    // 돌아서 지나가려는 장애물을 이미 지나쳤는지 확인하고, 지나쳤으면 놓아준다 (그때부터 원래 차선으로 돌아간다)
-    private void UpdateAvoidTarget(Vector2 pos, Vector2 dir)
+    // 이 칸을 차가 지나갈 수 있는지 (차 폭에 여유를 더한 크기로 확인한다)
+    private bool IsPlanCellFree(Vector2Int cell)
     {
-        if (avoidTarget == null)
+        bool free;
+        if (planFreeCache.TryGetValue(cell, out free)) return free;
+
+        Vector2 center = PlanCenter(cell);
+        free = Mathf.Abs(center.x) < 48f && Mathf.Abs(center.y) < 48f; // 맵 밖은 가지 않는다
+
+        if (free)
         {
-            avoidSide = 0f;
-            return;
+            float size = BodySize().x + planClearance;
+            foreach (Collider2D hit in Physics2D.OverlapBoxAll(center, new Vector2(size, size), 0f))
+            {
+                if (IsSolidObstacle(hit)) { free = false; break; }
+            }
         }
 
-        // 장애물의 뒤쪽 끝(진행 방향 기준으로 가장 앞선 지점)이 내 차 뒤 범퍼보다 충분히 뒤에 있으면 지나친 것이다
-        Bounds b = avoidTarget.bounds;
-        float obstacleFront = Vector2.Dot((Vector2)b.center - pos, dir)
-            + Mathf.Abs(dir.x) * b.extents.x + Mathf.Abs(dir.y) * b.extents.y;
-        float myRear = -BodySize().y * 0.5f;
-
-        bool passed = obstacleFront < myRear - avoidPassMargin;
-        bool farAway = Vector2.Distance(b.center, pos) > steerProbeDistance * 2.5f;
-        if (passed || farAway)
+        if (free)
         {
-            avoidTarget = null;
-            avoidSide = 0f;
+            // 사람 근처 칸은 피한다
+            float safe = BodySize().x + planClearance + personMargin * 2f;
+            foreach (Collider2D hit in Physics2D.OverlapBoxAll(center, new Vector2(safe, safe), 0f))
+            {
+                if (IsPerson(hit)) { free = false; break; }
+            }
         }
+
+        planFreeCache[cell] = free;
+        return free;
     }
 
     private static Vector2 AngleToForward(float angleDeg)
