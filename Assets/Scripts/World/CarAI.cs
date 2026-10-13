@@ -34,8 +34,7 @@ public class CarAI : MonoBehaviour
 
     // RejoinRoute: 플레이어가 운전하다 내린 뒤, 원래 가던 도로 차선으로 복귀하는 상태 (맨 뒤에 추가해 기존 값을 유지)
     // Abandoned: 플레이어가 도로도 주차장도 아닌 곳에 두고 내린 차. 그 자리에 서 있다가 화면 밖에서 일정 시간이 지나면 사라진다.
-    // Overtake: 성질 급한 차가 오래 막혔을 때, 뒤로 살짝 물러났다가 옆(반대 차선이나 갓길)으로 빠져서 앞지르는 상태
-    public enum CarState { Drive, WaitIntersection, Turn, EnterPub, Parked, ExitPub, RejoinRoute, Abandoned, Overtake }
+    public enum CarState { Drive, WaitIntersection, Turn, EnterPub, Parked, ExitPub, RejoinRoute, Abandoned }
     public CarState currentState = CarState.Drive;
     
     [Header("Pub Parking")]
@@ -299,12 +298,15 @@ public class CarAI : MonoBehaviour
                     isCustomerCar = true;
                 }
             }
-            // 성질 급한 차인지, 얼마나 참는지를 차마다 다르게 정한다
+            // 성질 급한 차인지 차마다 다르게 정한다 (성질 급한 차는 막혔을 때 덜 기다리고 돌아간다)
             isReckless = Random.value < recklessChance;
-            patienceSeconds = Random.Range(patienceRange.x, patienceRange.y);
 
             isInitialized = true;
         }
+
+        // 정해진 경로를 따라가는 상태(회전, 주차장 입출차, 손님 차의 직진)에서도 다른 차와 겹치지 않게,
+        // 바로 앞에 차나 사람이 있으면 이번 프레임에는 나아가지 않는다. (자유 조향 주행은 자체적으로 확인한다)
+        bodyBlocked = UsesFixedPath() && IsBodyBlockedAhead();
 
         switch (currentState)
         {
@@ -316,7 +318,6 @@ public class CarAI : MonoBehaviour
             case CarState.ExitPub: UpdateExitPub(); break;
             case CarState.RejoinRoute: UpdateRejoinRoute(); break;
             case CarState.Abandoned: UpdateAbandoned(); break;
-            case CarState.Overtake: UpdateOvertake(); break;
         }
 
         // 서로 막고 서 있거나 길을 잃고 멈춘 차를 풀어 준다
@@ -360,10 +361,6 @@ public class CarAI : MonoBehaviour
             else if (currentState == CarState.EnterPub || currentState == CarState.ExitPub)
             {
                 effectiveDist = isReversingExit ? 2.0f : detectionDistance * 0.5f; // 2.5f
-            }
-            else if (currentState == CarState.Overtake)
-            {
-                effectiveDist = overtakeRadarDistance; // 앞지르는 중에는 코앞만 본다 (차간 거리와 규칙을 무시한다)
             }
 
             currentEffectiveRadarDist = effectiveDist;
@@ -480,6 +477,14 @@ public class CarAI : MonoBehaviour
 
     private void UpdateRadarAndSpeed(float maxTargetSpeed)
     {
+        // 차체가 바로 앞의 차/사람과 겹치게 되는 상황이면 그 자리에서 선다 (서서히 줄이면 겹쳐 버린다)
+        if (bodyBlocked)
+        {
+            currentSpeed = 0f;
+            CheckAndPlayHonk(true, currentBlockingTarget);
+            return;
+        }
+
         float targetSpeed = isPathBlocked ? 0f : maxTargetSpeed;
         float accel = (targetSpeed < currentSpeed) ? (isPathBlocked ? deceleration : acceleration * 2f) : acceleration;
         currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, accel * Time.fixedDeltaTime);
@@ -559,16 +564,6 @@ public class CarAI : MonoBehaviour
 
         UpdateRadarAndSpeed(maxSpeed);
         rb.linearVelocity = currentDirection * currentSpeed;
-
-        // 앞이 막혀 서 있는 시간을 잰다. 성질 급한 차는 참을 만큼 참으면 앞지르기를 시도한다.
-        if (isPathBlocked && currentSpeed <= 0.1f) stuckTimer += Time.fixedDeltaTime;
-        else stuckTimer = Mathf.Max(0f, stuckTimer - Time.fixedDeltaTime * 2f);
-
-        if (isReckless && !isCustomerCar && stuckTimer >= patienceSeconds)
-        {
-            stuckTimer = 0f;
-            TryBeginOvertake();
-        }
     }
 
     private void UpdateWaitIntersection()
@@ -1249,7 +1244,6 @@ public class CarAI : MonoBehaviour
         switch (currentState)
         {
             case CarState.Drive:
-            case CarState.Overtake: // 앞지르던 중이면 달리던 도로 방향 그대로
             case CarState.WaitIntersection:
                 resumeRouteDir = SnapToAxis(currentDirection);
                 resumeKeepIntent = true;
@@ -1332,181 +1326,12 @@ public class CarAI : MonoBehaviour
         hasCrossed = false;
     }
 
-    // ── 법규 무시 앞지르기 (성질 급한 차) ──
-    [Header("Reckless Overtake (오래 막히면 앞지르기)")]
-    [Tooltip("차가 성질 급한 차로 정해질 확률. 0이면 아무도 앞지르지 않는다")]
+    // ── 차의 성격 ──
+    [Header("Personality")]
+    [Tooltip("차가 성질 급한 차로 정해질 확률. 성질 급한 차는 막혔을 때 절반만 기다리고 돌아간다")]
     [SerializeField, Range(0f, 1f)] private float recklessChance = 0.4f;
-    [Tooltip("막힌 채로 이 시간(초)을 참으면 앞지르기를 시도한다 (차마다 이 범위에서 무작위)")]
-    [SerializeField] private Vector2 patienceRange = new Vector2(2.5f, 6f);
-    [Tooltip("반대 차선까지의 거리 (왼쪽으로 이만큼 넘어간다)")]
-    [SerializeField] private float opposingLaneOffset = 2.5f;
-    [Tooltip("반대 차선이 막혀 있을 때 대신 쓰는 갓길까지의 거리 (오른쪽)")]
-    [SerializeField] private float shoulderOffset = 1.3f;
-    [Tooltip("앞지르는 동안의 속도 (평소 속도의 몇 배)")]
-    [SerializeField] private float overtakeSpeedMultiplier = 1.35f;
-    [Tooltip("옆으로 빠지기 전에 뒤로 물러나는 거리")]
-    [SerializeField] private float overtakeReverseDistance = 1.2f;
-    [Tooltip("최소한 이만큼은 앞으로 나아간 뒤에 원래 차선으로 돌아온다")]
-    [SerializeField] private float overtakePassDistance = 7f;
-    [Tooltip("앞지르는 동안 앞을 살피는 거리 (짧을수록 위험하게 달린다)")]
-    [SerializeField] private float overtakeRadarDistance = 1.8f;
 
     private bool isReckless;
-    private float patienceSeconds = 4f;
-    private float stuckTimer;
-
-    // 앞지르기 진행 상태: 출발점에서 도로 방향으로 얼마나 갔는지(forward), 옆으로 얼마나 비켰는지(lateral)
-    private int overtakePhase;          // 0 = 뒤로 물러남, 1 = 옆으로 빠져 앞지름, 2 = 원래 차선으로 복귀
-    private Vector2 overtakeOrigin;
-    private Vector2 overtakeDir;        // 도로 방향
-    private Vector2 overtakeSide;       // 비키는 쪽 (왼쪽 = 반대 차선, 오른쪽 = 갓길)
-    private float overtakeForward;
-    private float overtakeLateral;
-    private float overtakeTargetLateral;
-    private float overtakeBlockedTimer;
-
-    /// <summary>
-    /// 앞지르기를 시작한다. 왼쪽(반대 차선)이 비어 있으면 그쪽으로, 아니면 오른쪽 갓길로 빠진다.
-    /// 양쪽 다 막혀 있으면 이번에는 포기하고 다음에 다시 시도한다.
-    /// </summary>
-    private void TryBeginOvertake()
-    {
-        Vector2 dir = SnapToAxis(currentDirection);
-        Vector2 left = new Vector2(-dir.y, dir.x);
-        Vector2 pos = transform.position;
-
-        Vector2 side;
-        float offset;
-        if (IsStripClear(pos, dir, left, opposingLaneOffset))
-        {
-            side = left;
-            offset = opposingLaneOffset;
-        }
-        else if (IsStripClear(pos, dir, -left, shoulderOffset))
-        {
-            side = -left;
-            offset = shoulderOffset;
-        }
-        else
-        {
-            return; // 빠져나갈 곳이 없다
-        }
-
-        overtakeOrigin = pos;
-        overtakeDir = dir;
-        overtakeSide = side;
-        overtakeForward = 0f;
-        overtakeLateral = 0f;
-        overtakeTargetLateral = offset;
-        overtakeBlockedTimer = 0f;
-        // 뒤가 막혀 있으면 물러나지 않고 바로 옆으로 빠진다
-        overtakePhase = IsStripClear(pos - dir * 2.2f, dir, left, 0f, 1.6f) ? 0 : 1;
-
-        currentDirection = dir;
-        currentSpeed = 0f;
-        if (rb != null) rb.linearVelocity = Vector2.zero;
-        if (IntersectionManager.Instance != null) IntersectionManager.Instance.UnregisterCar(this);
-
-        ChangeState(CarState.Overtake);
-        StartBlinker(side == left ? TurnIntent.TurnLeft : TurnIntent.TurnRight);
-    }
-
-    /// <summary>
-    /// 도로 방향으로 길게 놓인 띠 모양 구역이 비어 있는지 본다 (차, 사람, 건물 등 무엇이든 있으면 막힌 것).
-    /// from에서 side 쪽으로 sideOffset만큼 옮긴 줄을 기준으로, 살짝 뒤부터 앞쪽 length까지 확인한다.
-    /// </summary>
-    private bool IsStripClear(Vector2 from, Vector2 dir, Vector2 side, float sideOffset, float length = 6f)
-    {
-        Vector2 center = from + side * sideOffset + dir * (length * 0.5f - 1f);
-        Vector2 size = Mathf.Abs(dir.x) > 0.5f ? new Vector2(length, 0.9f) : new Vector2(0.9f, length);
-
-        foreach (Collider2D hit in Physics2D.OverlapBoxAll(center, size, 0f))
-        {
-            if (hit == null || hit.isTrigger || hit.gameObject == gameObject) continue;
-            if (hit.transform.IsChildOf(transform)) continue;
-            return false;
-        }
-        return true;
-    }
-
-    // 앞지르기 진행: 뒤로 물러남 → 옆으로 빠져 속도를 내서 지나감 → 원래 차선으로 복귀
-    private void UpdateOvertake()
-    {
-        float dt = Time.fixedDeltaTime;
-        if (showHonkVisualTimer > 0f) showHonkVisualTimer -= dt;
-
-        float previousForward = overtakeForward;
-        float previousLateral = overtakeLateral;
-        const float LateralSpeed = 3.2f;
-
-        if (overtakePhase == 0)
-        {
-            // 0) 뒤로 살짝 물러난다
-            overtakeForward = Mathf.MoveTowards(overtakeForward, -overtakeReverseDistance, 2.2f * dt);
-            if (overtakeForward <= -overtakeReverseDistance + 0.01f) overtakePhase = 1;
-        }
-        else
-        {
-            // 코앞이 막혔으면 선다. 오래 막히면 더 버티지 않고 원래 차선으로 돌아가려 한다.
-            float targetSpeed = isPathBlocked ? 0f : normalSpeed * (overtakePhase == 1 ? overtakeSpeedMultiplier : 1f);
-            float accel = targetSpeed < currentSpeed ? deceleration : acceleration * 2f;
-            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, accel * dt);
-            overtakeForward += currentSpeed * dt;
-
-            if (overtakePhase == 1)
-            {
-                overtakeLateral = Mathf.MoveTowards(overtakeLateral, overtakeTargetLateral, LateralSpeed * dt);
-
-                overtakeBlockedTimer = isPathBlocked && currentSpeed <= 0.1f ? overtakeBlockedTimer + dt : 0f;
-
-                // 충분히 앞질렀고 원래 차선 앞쪽이 비어 있으면 돌아간다 (오래 막혔을 때도 돌아간다)
-                Vector2 laneNow = overtakeOrigin + overtakeDir * overtakeForward;
-                bool passedEnough = overtakeForward >= overtakePassDistance;
-                if ((passedEnough && IsStripClear(laneNow, overtakeDir, overtakeSide, 0f, 4f)) || overtakeBlockedTimer > 2.5f)
-                {
-                    overtakePhase = 2;
-                    overtakeBlockedTimer = 0f;
-                }
-            }
-            else
-            {
-                // 2) 원래 차선으로 복귀
-                overtakeLateral = Mathf.MoveTowards(overtakeLateral, 0f, LateralSpeed * dt);
-                if (overtakeLateral <= 0.01f)
-                {
-                    FinishOvertake();
-                    return;
-                }
-            }
-        }
-
-        Vector2 pos = overtakeOrigin + overtakeDir * overtakeForward + overtakeSide * overtakeLateral;
-        rb.MovePosition(pos);
-
-        // 차체는 실제로 움직이는 쪽을 바라본다 (뒤로 물러날 때는 앞을 본 채로 물러난다)
-        Vector2 velocity = overtakeDir * (overtakeForward - previousForward) + overtakeSide * (overtakeLateral - previousLateral);
-        Vector2 facing = overtakePhase == 0 || velocity.sqrMagnitude < 0.000001f ? overtakeDir : velocity.normalized;
-        if (Vector2.Dot(facing, overtakeDir) < 0f) facing = overtakeDir;
-        float angle = Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg;
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.Euler(0f, 0f, angle - 90f), 220f * dt);
-
-        currentDirection = overtakeDir; // 레이더와 다른 차들이 참고하는 진행 방향
-    }
-
-    private void FinishOvertake()
-    {
-        Vector2 pos = overtakeOrigin + overtakeDir * overtakeForward;
-        transform.position = new Vector3(pos.x, pos.y, transform.position.z);
-        float angle = Mathf.Atan2(overtakeDir.y, overtakeDir.x) * Mathf.Rad2Deg;
-        transform.rotation = Quaternion.Euler(0f, 0f, angle - 90f);
-
-        currentDirection = overtakeDir;
-        stuckTimer = 0f;
-        patienceSeconds = Random.Range(patienceRange.x, patienceRange.y); // 다음에는 또 다른 만큼 참는다
-
-        ChangeState(CarState.Drive); // 깜빡이도 여기서 꺼진다
-        if (rb != null) rb.linearVelocity = currentDirection * currentSpeed;
-    }
 
     // ── 자유 조향 주행 (핸들을 꺾어 장애물을 피해 가는 방식) ──
     [Header("Free Steering (장애물을 피해 돌아가기)")]
@@ -1624,6 +1449,61 @@ public class CarAI : MonoBehaviour
         CheckAndPlayHonk(steerBlocked, steerBlocker);
     }
 
+    // ── 겹침 방지 (정해진 경로를 따라가는 상태용) ──
+    private bool bodyBlocked;
+
+    // 정해진 경로 위를 움직이는 상태인지 (자유 조향으로 달리는 도로 주행은 제외)
+    private bool UsesFixedPath()
+    {
+        switch (currentState)
+        {
+            case CarState.Drive: return !(useFreeSteering && !isCustomerCar);
+            case CarState.Turn:
+            case CarState.ExitPub:
+            case CarState.RejoinRoute:
+                return true;
+            case CarState.EnterPub:
+                return !isEnterTweening; // 주차칸에 들어가는 마지막 동작은 막지 않는다
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// 지금 가는 방향으로 조금 나아갔을 때 차체가 다른 차나 사람과 겹치게 되는지.
+    /// 주차된 차와 건물은 보지 않는다 (주차장 경로는 그 사이를 지나가도록 만들어져 있다).
+    /// 이미 겹쳐 있는 상대는, 더 파고드는 방향일 때만 막는다 (빠져나가는 이동은 허용).
+    /// </summary>
+    private bool IsBodyBlockedAhead()
+    {
+        if (bodyCollider == null) bodyCollider = GetComponent<BoxCollider2D>();
+
+        Vector2 pos = rb.position;
+        Vector2 moveDir;
+        if (currentState == CarState.ExitPub && isReversingExit) moveDir = -(Vector2)transform.up;
+        else if (currentState == CarState.Drive) moveDir = currentDirection;
+        else moveDir = transform.up;
+
+        Vector2 ahead = pos + moveDir.normalized * 0.6f;
+
+        foreach (Collider2D hit in Physics2D.OverlapBoxAll(ahead, BodySize() * 0.9f, rb.rotation))
+        {
+            if (hit == null || hit.isTrigger || hit.gameObject == gameObject) continue;
+            if (hit.transform.IsChildOf(transform)) continue;
+
+            bool person = IsPerson(hit);
+            CarAI other = person ? null : hit.GetComponentInParent<CarAI>();
+            if (!person && other == null) continue;                         // 건물 등은 보지 않는다
+            if (other != null && other.currentState == CarState.Parked) continue;
+            if (other != null && Time.time < ignoreAllCarsUntil) continue;  // 고착을 푸는 마지막 수단
+
+            // 상대 쪽으로 다가가는 이동일 때만 막는다
+            Vector2 center = hit.bounds.center;
+            if (Vector2.Distance(ahead, center) < Vector2.Distance(pos, center)) return true;
+        }
+        return false;
+    }
+
     // 어느 방향으로 갈지 정한다
     private void ChooseSteering(Vector2 pos, Vector2 desired, float lateralError)
     {
@@ -1728,8 +1608,7 @@ public class CarAI : MonoBehaviour
         if (col == null || col.isTrigger || col.gameObject == gameObject) return false;
         if (col.transform.IsChildOf(transform)) return false;
 
-        // 고착을 풀기 위해 잠깐 무시하는 차 (사람과 건물은 무시하지 않는다)
-        if (col == ignoredObstacle && Time.time < ignoreObstacleUntil) return false;
+        // 고착을 푸는 마지막 수단: 아주 오래 갇혔을 때만 잠깐 다른 차를 무시한다 (사람과 건물은 무시하지 않는다)
         if (Time.time < ignoreAllCarsUntil && col.GetComponentInParent<CarAI>() != null) return false;
         return true;
     }
@@ -1778,8 +1657,14 @@ public class CarAI : MonoBehaviour
         foreach (Collider2D hit in Physics2D.OverlapBoxAll(pos, size, angleDeg))
         {
             if (!IsSolidObstacle(hit)) continue;
-            if (hit.OverlapPoint(rb.position)) continue;
-            if (bodyCollider != null && hit.Distance(bodyCollider).isOverlapped) continue;
+            // 이미 겹쳐 있는 상대: 빠져나가는 이동은 허용하고, 더 파고드는 이동은 막는다
+            bool alreadyOverlapping = hit.OverlapPoint(rb.position)
+                || (bodyCollider != null && hit.Distance(bodyCollider).isOverlapped);
+            if (alreadyOverlapping)
+            {
+                Vector2 center = hit.bounds.center;
+                if (Vector2.Distance(pos, center) >= Vector2.Distance(rb.position, center)) continue;
+            }
             return true;
         }
 
@@ -1834,7 +1719,8 @@ public class CarAI : MonoBehaviour
 
     /// <summary>
     /// 움직여야 하는 상태인데 한자리에 오래 서 있는 차를 풀어 준다. 매 물리 프레임 호출한다.
-    ///  1단계: 두 차가 서로를 막고 있으면(예: 좌회전 차와 우회전 차), 한쪽이 상대를 잠깐 무시하고 먼저 지나간다.
+    ///  1단계: 두 차가 서로를 막고 있으면(예: 좌회전 차와 우회전 차), 한쪽이 상대를 레이더에서 잠깐 무시하고 먼저 지나간다.
+    ///         (레이더만 무시한다. 차체가 실제로 겹치게 되는 이동은 여전히 막힌다)
     ///  2단계: 그래도 오래 서 있으면 강제로 푼다. 차에 막혀 있으면 모든 차를 잠깐 무시하고 빠져나가고,
     ///         막힌 것도 없는데 서 있으면(길을 잃음) 가까운 차선을 다시 찾아 복귀한다.
     ///  3단계: 여러 번 풀어도 안 되면, 화면 밖에 있을 때 조용히 없앤다.
@@ -1845,7 +1731,7 @@ public class CarAI : MonoBehaviour
 
         bool shouldBeMoving = currentState == CarState.Drive || currentState == CarState.Turn
             || currentState == CarState.EnterPub || currentState == CarState.ExitPub
-            || currentState == CarState.RejoinRoute || currentState == CarState.Overtake
+            || currentState == CarState.RejoinRoute
             || currentState == CarState.WaitIntersection;
 
         Vector2 pos = transform.position;
@@ -1904,19 +1790,20 @@ public class CarAI : MonoBehaviour
             if (IntersectionManager.Instance != null) IntersectionManager.Instance.UnregisterCar(this);
             GiveRightOfWay();
         }
-        else if (isPathBlocked)
+        else if (isPathBlocked || bodyBlocked)
         {
             // 차에 막혀 있다: 앞차도 오래 서 있을 때만(정상적으로 줄 서 있는 게 아닐 때만)
-            // 잠깐 모든 차를 무시하고 빠져나간다
+            // 마지막 수단으로 잠깐 모든 차를 무시하고 빠져나간다 (이때만 차가 겹쳐 지나갈 수 있다)
             CarAI blocker = currentBlockingTarget != null ? currentBlockingTarget.GetComponent<CarAI>() : null;
-            if (blocker != null && blocker.stillTimer >= hardStuckSeconds * 0.5f)
+            bool blockerStuckToo = blocker != null ? blocker.stillTimer >= hardStuckSeconds * 0.5f : bodyBlocked;
+            if (blockerStuckToo)
             {
                 ignoreAllCarsUntil = Time.time + pushThroughSeconds;
                 isPathBlocked = false;
             }
         }
         else if (currentState == CarState.Drive || currentState == CarState.Turn
-            || currentState == CarState.RejoinRoute || currentState == CarState.Overtake)
+            || currentState == CarState.RejoinRoute)
         {
             // 막힌 것도 없는데 서 있다 = 길을 잃었다: 가까운 차선을 다시 찾는다
             RecoverLostRoute();
