@@ -1470,7 +1470,7 @@ public static partial class TestSceneSetupTool
         sliderScaleObj.transform.SetParent(rowScale.transform, false);
         sliderScaleObj.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 60);
         Slider sliderScale = sliderScaleObj.GetComponent<Slider>();
-        sliderScale.minValue = 0.5f; sliderScale.maxValue = 1.2f; sliderScale.value = 1.0f;
+        sliderScale.minValue = 0.5f; sliderScale.maxValue = 1.2f; sliderScale.value = PauseManager.DefaultUIScale;
 
         // 4. Volume
         GameObject rowVol = CreateSettingsRow("사운드 설정", "ui_volume", settingsPanel.transform);

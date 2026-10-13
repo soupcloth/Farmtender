@@ -107,23 +107,25 @@ public static partial class TestSceneSetupTool
     }
 
     // ── 패드 (태블릿 HUD를 클릭하거나 P를 누르면 화면 가운데에 크게 열린다) ──
+    // 오른쪽 위의 태블릿이 그대로 커진 것처럼 보이도록, 테두리와 모서리를 HUD와 같은 비율로 키운다
     private const float TabletPadWidth = 1280f;   // 16:10
     private const float TabletPadHeight = 800f;
-    private const float TabletPadBezel = 16f;
-    private const float TabletPadRadius = 52f;
+    private const float TabletPadZoom = TabletPadWidth / TabletHudWidth;
+    private const float TabletPadBezel = TabletHudBezel * TabletPadZoom;
+    private const float TabletPadRadius = TabletBodyRadius * TabletPadZoom;
     private const float TabletPadHeaderHeight = 150f;
 
     /// <summary>
     /// 패드 화면을 만든다: 화면 전체를 덮는 어두운 배경 위에 큰 태블릿을 놓고,
     /// 그 화면 위쪽에 날짜·시각과 잔고를, 아래에는 앞으로 내용이 들어갈 빈 자리(Content)를 둔다.
-    /// 열고 닫는 일은 TabletUI가 맡는다.
+    /// 열고 닫는 일은 TabletUI가 맡는다: 오른쪽 위 HUD 자리에서 가운데로 커지며 나타난다.
     /// </summary>
     private static void BuildTabletPad(Transform canvas, TMP_FontAsset font, Sprite rounded, Button hudButton)
     {
         GameObject panel = new GameObject("Tablet_Pad_Panel", typeof(RectTransform));
         panel.transform.SetParent(canvas, false);
         StretchTablet((RectTransform)panel.transform, 0f, 0f, 0f, 0f);
-        CanvasGroup group = panel.AddComponent<CanvasGroup>();
+        CanvasGroup panelGroup = panel.AddComponent<CanvasGroup>();
 
         // 어두운 배경: 클릭하면 닫힌다. 패드와 형제로 두어야 패드를 클릭했을 때는 닫히지 않는다
         Image backdrop = CreateTabletImage("Backdrop", panel.transform, new Color(0f, 0f, 0f, 0.5f));
@@ -141,11 +143,17 @@ public static partial class TestSceneSetupTool
         RoundTablet(screen, rounded, TabletPadRadius - TabletPadBezel);
         StretchTablet(screen.rectTransform, TabletPadBezel, TabletPadBezel, TabletPadBezel, TabletPadBezel);
 
+        // 화면 내용 묶음: 패드가 커지는 동안 서서히 나타난다 (화면 바탕은 처음부터 보여야 하므로 따로 묶는다)
+        GameObject inner = new GameObject("Screen_Content", typeof(RectTransform));
+        inner.transform.SetParent(screen.transform, false);
+        StretchTablet((RectTransform)inner.transform, 0f, 0f, 0f, 0f);
+        CanvasGroup contentGroup = inner.AddComponent<CanvasGroup>();
+
         // ── 위쪽: 왼쪽에 날짜와 시각, 오른쪽에 잔고 카드 ──
-        const float Side = 48f;
+        const float Side = 56f;
 
         GameObject header = new GameObject("Header", typeof(RectTransform));
-        header.transform.SetParent(screen.transform, false);
+        header.transform.SetParent(inner.transform, false);
         RectTransform headerRt = (RectTransform)header.transform;
         headerRt.anchorMin = new Vector2(0f, 1f);
         headerRt.anchorMax = new Vector2(1f, 1f);
@@ -176,12 +184,12 @@ public static partial class TestSceneSetupTool
 
         // ── 내용 자리: 앞으로 만들 화면들이 여기에 들어간다 (TabletUI.ContentRoot) ──
         const float FooterHeight = 56f;
-        Image content = CreateTabletImage("Content", screen.transform, new Color(1f, 1f, 1f, 0.035f));
+        Image content = CreateTabletImage("Content", inner.transform, new Color(1f, 1f, 1f, 0.035f));
         RoundTablet(content, rounded, 26f);
         StretchTablet(content.rectTransform, Side - 16f, FooterHeight, Side - 16f, TabletPadHeaderHeight + 40f);
 
         // ── 아래쪽: 닫는 방법 안내 ──
-        TextMeshProUGUI closeHint = CreateTabletText("Close_Hint", screen.transform, font, "P / ESC : 닫기", 22f, TabletDimColor, TextAlignmentOptions.Center);
+        TextMeshProUGUI closeHint = CreateTabletText("Close_Hint", inner.transform, font, "P / ESC : 닫기", 22f, TabletDimColor, TextAlignmentOptions.Center);
         RectTransform hintRt = closeHint.rectTransform;
         hintRt.anchorMin = new Vector2(0f, 0f);
         hintRt.anchorMax = new Vector2(1f, 0f);
@@ -196,7 +204,10 @@ public static partial class TestSceneSetupTool
         so.FindProperty("panel").objectReferenceValue = panel;
         so.FindProperty("pad").objectReferenceValue = body.rectTransform;
         so.FindProperty("contentRoot").objectReferenceValue = content.rectTransform;
-        so.FindProperty("canvasGroup").objectReferenceValue = group;
+        so.FindProperty("panelGroup").objectReferenceValue = panelGroup;
+        so.FindProperty("contentGroup").objectReferenceValue = contentGroup;
+        so.FindProperty("hudRect").objectReferenceValue = hudButton.transform as RectTransform;
+        so.FindProperty("hudGroup").objectReferenceValue = hudButton.gameObject.AddComponent<CanvasGroup>(); // 패드가 나와 있는 동안 HUD를 숨기는 데 쓴다
         so.FindProperty("hudButton").objectReferenceValue = hudButton;
         so.FindProperty("backdropButton").objectReferenceValue = backdropButton;
         so.ApplyModifiedProperties();

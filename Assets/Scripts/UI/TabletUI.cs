@@ -2,8 +2,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 태블릿(패드) 화면을 열고 닫는다. 오른쪽 위의 태블릿 HUD를 클릭하거나 P를 누르면 열리고,
-/// P, ESC, 바깥쪽 클릭으로 닫힌다. 열려 있는 동안 플레이어 조작은 멈춘다 (게임 시간은 계속 흐른다).
+/// 태블릿(패드) 화면을 열고 닫는다. 오른쪽 위의 태블릿 HUD를 클릭하거나 P를 누르면,
+/// 그 태블릿을 집어 든 것처럼 HUD 자리에서 화면 가운데로 커지며 나타난다.
+/// P, ESC, 바깥쪽 클릭으로 닫으면 다시 오른쪽 위로 작아지며 돌아간다.
+/// 열려 있는 동안 게임 시간은 멈추고 플레이어 조작도 막힌다.
 /// 패드 안의 화면들은 contentRoot 아래에 만든다.
 /// </summary>
 public class TabletUI : MonoBehaviour
@@ -13,28 +15,40 @@ public class TabletUI : MonoBehaviour
     /// <summary>패드가 열려 있는지 (열려 있는 동안 이동/상호작용 입력을 막는 데 쓴다).</summary>
     public static bool IsOpen { get; private set; }
 
+    [Header("Pad")]
     [Tooltip("패드 전체 (어두운 배경 + 패드). 닫혀 있을 때는 꺼 둔다")]
     [SerializeField] private GameObject panel;
-    [Tooltip("패드 몸체. 열릴 때 살짝 커지며 나타난다")]
+    [SerializeField] private CanvasGroup panelGroup;
+    [Tooltip("패드 몸체. HUD 자리에서 화면 가운데로 커지며 나타난다")]
     [SerializeField] private RectTransform pad;
-    [Tooltip("패드 화면 안에서 내용이 들어갈 자리")]
+    [Tooltip("패드 화면의 내용 전체. 커지는 동안 서서히 나타난다")]
+    [SerializeField] private CanvasGroup contentGroup;
+    [Tooltip("패드 화면 안에서 앞으로 만들 화면들이 들어갈 자리")]
     [SerializeField] private RectTransform contentRoot;
-    [SerializeField] private CanvasGroup canvasGroup;
-    [Tooltip("오른쪽 위 태블릿 HUD (클릭하면 패드가 열린다)")]
-    [SerializeField] private Button hudButton;
     [Tooltip("패드 바깥의 어두운 배경 (클릭하면 닫힌다)")]
     [SerializeField] private Button backdropButton;
 
-    [Header("Open Animation")]
+    [Header("HUD")]
+    [Tooltip("오른쪽 위 태블릿 HUD. 패드가 나와 있는 동안은 숨긴다 (그 태블릿을 가져다 쓰는 것이므로)")]
+    [SerializeField] private RectTransform hudRect;
+    [SerializeField] private CanvasGroup hudGroup;
+    [Tooltip("HUD 클릭 버튼 (클릭하면 패드가 열린다)")]
+    [SerializeField] private Button hudButton;
+
+    [Header("Animation")]
     [SerializeField] private KeyCode toggleKey = KeyCode.P;
-    [Tooltip("열릴 때 나타나는 데 걸리는 시간(초)")]
-    [Min(0f)] [SerializeField] private float openDuration = 0.12f;
-    [Tooltip("열리기 시작할 때의 크기 (1이면 크기 변화 없음)")]
-    [Range(0.5f, 1f)] [SerializeField] private float openStartScale = 0.94f;
+    [Tooltip("HUD 자리에서 가운데까지 커지는 데(또는 돌아가는 데) 걸리는 시간(초)")]
+    [Min(0f)] [SerializeField] private float moveDuration = 0.25f;
+    [Tooltip("어두운 배경의 가장 진한 정도")]
+    [Range(0f, 1f)] [SerializeField] private float backdropAlpha = 0.5f;
 
-    private float openProgress = 1f;
+    private Graphic backdropGraphic;
+    private float progress;        // 0 = HUD 자리(닫힘), 1 = 화면 가운데(열림)
+    private Vector3 startPosition; // 패드가 출발하는 자리 (HUD의 중심, 패널 기준 좌표)
+    private float startScale = 1f; // 패드가 HUD와 같은 크기로 보이는 배율
+    private bool pausedTime;
 
-    /// <summary>패드 화면 안에서 내용이 들어갈 자리.</summary>
+    /// <summary>패드 화면 안에서 앞으로 만들 화면들이 들어갈 자리.</summary>
     public RectTransform ContentRoot => contentRoot;
 
     private void Awake()
@@ -42,12 +56,17 @@ public class TabletUI : MonoBehaviour
         Instance = this;
         IsOpen = false;
         if (panel != null) panel.SetActive(false);
+        if (backdropButton != null)
+        {
+            backdropGraphic = backdropButton.GetComponent<Graphic>();
+            backdropButton.onClick.AddListener(Close);
+        }
         if (hudButton != null) hudButton.onClick.AddListener(Toggle);
-        if (backdropButton != null) backdropButton.onClick.AddListener(Close);
     }
 
     private void OnDestroy()
     {
+        ResumeTime();
         if (Instance == this)
         {
             Instance = null;
@@ -59,16 +78,21 @@ public class TabletUI : MonoBehaviour
     {
         if (Input.GetKeyDown(toggleKey)) Toggle();
 
-        if (!IsOpen) return;
-
         // ESC는 PauseManager가 한 곳에서 처리한다. 없는 씬에서만 여기서 닫는다
-        if (Input.GetKeyDown(KeyCode.Escape) && PauseManager.Instance == null) Close();
+        if (IsOpen && Input.GetKeyDown(KeyCode.Escape) && PauseManager.Instance == null) Close();
 
-        if (openProgress < 1f)
+        if (panel == null || !panel.activeSelf) return;
+
+        float target = IsOpen ? 1f : 0f;
+        if (!Mathf.Approximately(progress, target))
         {
-            openProgress = openDuration > 0f ? Mathf.Min(1f, openProgress + Time.unscaledDeltaTime / openDuration) : 1f;
-            ApplyOpenProgress();
+            // 게임 시간이 멈춰 있어도 움직여야 하므로 실제 시간으로 잰다
+            float step = moveDuration > 0f ? Time.unscaledDeltaTime / moveDuration : 1f;
+            progress = Mathf.MoveTowards(progress, target, step);
+            ApplyProgress();
         }
+
+        if (!IsOpen && progress <= 0f) FinishClose();
     }
 
     public void Toggle()
@@ -85,10 +109,25 @@ public class TabletUI : MonoBehaviour
         if (BrewingUIManager.IsOpen) return;
 
         IsOpen = true;
-        panel.transform.SetAsLastSibling(); // 다른 HUD 위에 그린다
-        panel.SetActive(true);
-        openProgress = 0f;
-        ApplyOpenProgress();
+        Time.timeScale = 0f; // 패드를 보는 동안 게임 시간은 멈춘다
+        pausedTime = true;
+
+        if (!panel.activeSelf)
+        {
+            // 닫힌 상태에서 여는 경우: HUD가 있는 자리와 크기에서 출발한다
+            panel.transform.SetAsLastSibling(); // 다른 HUD 위에 그린다
+            panel.SetActive(true);
+            MeasureStart();
+            progress = 0f;
+        }
+
+        if (panelGroup != null) panelGroup.blocksRaycasts = true;
+        if (hudGroup != null)
+        {
+            hudGroup.alpha = 0f;
+            hudGroup.blocksRaycasts = false;
+        }
+        ApplyProgress();
     }
 
     public void Close()
@@ -96,13 +135,61 @@ public class TabletUI : MonoBehaviour
         if (!IsOpen) return;
 
         IsOpen = false;
-        if (panel != null) panel.SetActive(false);
+        ResumeTime();
+        // 돌아가는 동안에는 클릭을 가로채지 않는다. 다 돌아가면 Update에서 FinishClose가 마무리한다
+        if (panelGroup != null) panelGroup.blocksRaycasts = false;
     }
 
-    private void ApplyOpenProgress()
+    private void FinishClose()
     {
-        float t = 1f - (1f - openProgress) * (1f - openProgress); // 끝에서 부드럽게 멈춘다
-        if (canvasGroup != null) canvasGroup.alpha = t;
-        if (pad != null) pad.localScale = Vector3.one * Mathf.Lerp(openStartScale, 1f, t);
+        panel.SetActive(false);
+        if (hudGroup != null)
+        {
+            hudGroup.alpha = 1f;
+            hudGroup.blocksRaycasts = true;
+        }
+    }
+
+    private void ResumeTime()
+    {
+        if (!pausedTime) return;
+
+        pausedTime = false;
+        Time.timeScale = 1f;
+    }
+
+    // HUD의 중심과 크기를 재서, 패드가 HUD와 똑같이 겹쳐 보이는 출발 자리와 배율을 구한다
+    private void MeasureStart()
+    {
+        startPosition = Vector3.zero;
+        startScale = 1f;
+        if (hudRect == null || pad == null) return;
+
+        Vector3 hudCenter = hudRect.TransformPoint(hudRect.rect.center);
+        startPosition = panel.transform.InverseTransformPoint(hudCenter);
+        startPosition.z = 0f;
+        if (pad.rect.width > 0f) startScale = hudRect.rect.width / pad.rect.width;
+    }
+
+    private void ApplyProgress()
+    {
+        float t = progress * progress * (3f - 2f * progress); // 부드럽게 출발하고 부드럽게 멈춘다
+
+        if (pad != null)
+        {
+            pad.localPosition = Vector3.Lerp(startPosition, Vector3.zero, t);
+            float scale = Mathf.Lerp(startScale, 1f, t);
+            pad.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        // 내용은 어느 정도 커진 뒤에 나타난다 (작을 때는 어차피 읽을 수 없다)
+        if (contentGroup != null) contentGroup.alpha = Mathf.Clamp01((t - 0.35f) / 0.65f);
+
+        if (backdropGraphic != null)
+        {
+            Color color = backdropGraphic.color;
+            color.a = backdropAlpha * t;
+            backdropGraphic.color = color;
+        }
     }
 }
