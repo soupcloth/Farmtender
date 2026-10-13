@@ -1346,7 +1346,11 @@ public class CarAI : MonoBehaviour
     [Tooltip("사람(플레이어, NPC)과는 이만큼 더 거리를 둔다")]
     [SerializeField] private float personMargin = 0.9f;
     [Tooltip("앞을 살피는 거리")]
-    [SerializeField] private float steerProbeDistance = 4.5f;
+    [SerializeField] private float steerProbeDistance = 6f;
+    [Tooltip("돌아갈 때 장애물 옆으로 이만큼 여유를 두고 지나간다 (차체 폭에 더해지는 간격)")]
+    [SerializeField] private float avoidSideGap = 1.0f;
+    [Tooltip("장애물을 이만큼 지나친 뒤에야 원래 차선으로 돌아온다 (차 뒤 범퍼 기준)")]
+    [SerializeField] private float avoidPassMargin = 2.0f;
     [Tooltip("앞의 장애물과 이 거리 안이면 멈춘다")]
     [SerializeField] private float steerStopDistance = 1.5f;
     [Tooltip("핸들을 꺾는 속도 (도/초)")]
@@ -1371,6 +1375,8 @@ public class CarAI : MonoBehaviour
     private Collider2D steerBlocker;
     private float lastSteerOffset;
     private float reverseUntil;
+    private Collider2D avoidTarget;     // 지금 돌아서 지나가려는 장애물
+    private float avoidSide;            // 어느 쪽으로 돌아가는지 (+1 = 왼쪽, -1 = 오른쪽, 0 = 아직 안 정함)
 
     /// <summary>
     /// 도로 주행을 조향 방식으로 한다. 평소에는 자기 차선 위의 앞쪽 지점을 쫓아가고 앞차가 서면 뒤에서 기다린다.
@@ -1394,10 +1400,24 @@ public class CarAI : MonoBehaviour
             ? intersectionCenter.x + rightOfDir.x * 1.25f
             : intersectionCenter.y + rightOfDir.y * 1.25f;
         float lateralError = Mathf.Abs(laneCoord - (vertical ? pos.x : pos.y));
-        float lookAhead = Mathf.Max(3f, lateralError * 1.5f + 2f);
+
+        // 돌아가는 중에는 차선이 아니라 "장애물 옆으로 비켜난 평행선"을 쫓는다.
+        // 장애물을 완전히 지나칠 때까지 이 선을 유지해서, 옆으로 빠지자마자 차선으로 되돌아와 방금 피한 차를 들이받지 않게 한다.
+        UpdateAvoidTarget(pos, dir);
+        float followCoord = laneCoord;
+        if (isAvoiding && avoidSide != 0f && avoidTarget != null)
+        {
+            Vector2 leftOfDir = new Vector2(-dir.y, dir.x);
+            float offset = (BodySize().x + avoidSideGap) * avoidSide;
+            float obstacleCoord = vertical ? avoidTarget.bounds.center.x : avoidTarget.bounds.center.y;
+            followCoord = obstacleCoord + (vertical ? leftOfDir.x : leftOfDir.y) * offset;
+        }
+
+        float followError = Mathf.Abs(followCoord - (vertical ? pos.x : pos.y));
+        float lookAhead = Mathf.Max(3f, followError * 1.5f + 2f);
         Vector2 target = vertical
-            ? new Vector2(laneCoord, pos.y + dir.y * lookAhead)
-            : new Vector2(pos.x + dir.x * lookAhead, laneCoord);
+            ? new Vector2(followCoord, pos.y + dir.y * lookAhead)
+            : new Vector2(pos.x + dir.x * lookAhead, followCoord);
         Vector2 desired = (target - pos).normalized;
 
         // 방향 판단은 0.1초마다 (매 프레임 여러 방향을 살피면 계산이 많다)
@@ -1530,6 +1550,8 @@ public class CarAI : MonoBehaviour
             {
                 isAvoiding = true;
                 laneClearTimer = 0f;
+                avoidTarget = blockerAhead; // 이 장애물을 완전히 지나칠 때까지 옆으로 비켜서 간다
+                avoidSide = 0f;
             }
             else
             {
@@ -1579,6 +1601,10 @@ public class CarAI : MonoBehaviour
         steerBlocked = false;
         steerBlocker = null;
 
+        // 어느 쪽으로 돌아갈지 처음 정해지면, 장애물을 지나칠 때까지 그쪽을 유지한다
+        if (avoidTarget != null && avoidSide == 0f && Mathf.Abs(lastSteerOffset) > 1f)
+            avoidSide = lastSteerOffset > 0f ? 1f : -1f; // 각도가 +면 왼쪽으로 꺾는 것
+
         // 앞이 뚫렸고 차선으로 돌아왔으면 돌아가기를 끝낸다
         bool backOnLane = clearAhead >= steerProbeDistance * 0.9f && lateralError < 0.35f;
         laneClearTimer = backOnLane ? laneClearTimer + 0.1f : 0f;
@@ -1586,6 +1612,32 @@ public class CarAI : MonoBehaviour
         {
             isAvoiding = false;
             followWaitTimer = 0f;
+            avoidTarget = null;
+            avoidSide = 0f;
+        }
+    }
+
+    // 돌아서 지나가려는 장애물을 이미 지나쳤는지 확인하고, 지나쳤으면 놓아준다 (그때부터 원래 차선으로 돌아간다)
+    private void UpdateAvoidTarget(Vector2 pos, Vector2 dir)
+    {
+        if (avoidTarget == null)
+        {
+            avoidSide = 0f;
+            return;
+        }
+
+        // 장애물의 뒤쪽 끝(진행 방향 기준으로 가장 앞선 지점)이 내 차 뒤 범퍼보다 충분히 뒤에 있으면 지나친 것이다
+        Bounds b = avoidTarget.bounds;
+        float obstacleFront = Vector2.Dot((Vector2)b.center - pos, dir)
+            + Mathf.Abs(dir.x) * b.extents.x + Mathf.Abs(dir.y) * b.extents.y;
+        float myRear = -BodySize().y * 0.5f;
+
+        bool passed = obstacleFront < myRear - avoidPassMargin;
+        bool farAway = Vector2.Distance(b.center, pos) > steerProbeDistance * 2.5f;
+        if (passed || farAway)
+        {
+            avoidTarget = null;
+            avoidSide = 0f;
         }
     }
 
@@ -1620,7 +1672,9 @@ public class CarAI : MonoBehaviour
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
         float best = steerProbeDistance;
 
-        foreach (RaycastHit2D hit in Physics2D.BoxCastAll(pos, BodySize() * 0.9f, angle, direction, steerProbeDistance))
+        // 차체보다 조금 넓게 살펴서, 겨우 지나갈 만한 좁은 틈으로는 들어가지 않는다
+        Vector2 probeSize = new Vector2(BodySize().x + 0.35f, BodySize().y * 0.9f);
+        foreach (RaycastHit2D hit in Physics2D.BoxCastAll(pos, probeSize, angle, direction, steerProbeDistance))
         {
             if (!IsSolidObstacle(hit.collider) || hit.distance <= 0.02f) continue;
             if (hit.distance < best)
