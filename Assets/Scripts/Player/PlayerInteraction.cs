@@ -98,6 +98,7 @@ public class PlayerInteraction : MonoBehaviour
         if (Time.timeScale == 0f) return;
         if (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) return;
         if (BrewingUIManager.IsOpen) return; // 양조 UI가 열려 있는 동안은 상호작용/괭이질 입력 무시
+        if (TabletUI.IsOpen) return; // 태블릿(패드)이 열려 있는 동안도 마찬가지
 
         bool pointerOverUI = UnityEngine.EventSystems.EventSystem.current != null
             && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();

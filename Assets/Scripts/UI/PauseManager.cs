@@ -129,6 +129,13 @@ public class PauseManager : MonoBehaviour
                 return;
             }
 
+            // 태블릿(패드)도 같은 방식으로 여기서 닫는다
+            if (TabletUI.IsOpen)
+            {
+                TabletUI.Instance.Close();
+                return;
+            }
+
             if (confirmPopupPanel != null && confirmPopupPanel.activeSelf)
             {
                 CancelConfirm();

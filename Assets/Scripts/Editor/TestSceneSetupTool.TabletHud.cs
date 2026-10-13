@@ -82,6 +82,126 @@ public static partial class TestSceneSetupTool
         TimeUI timeUI = timeText.gameObject.AddComponent<TimeUI>();
         timeUI.dateSizePercent = 33;
         timeUI.dateOpacity = 0.62f;
+
+        // ── 클릭하면 패드가 열린다. 오른쪽 위에 단축키(P)를 작게 적어 둔다 ──
+        body.raycastTarget = true;
+        Button hudButton = body.gameObject.AddComponent<Button>();
+        hudButton.targetGraphic = screen;
+        ColorBlock hudColors = hudButton.colors;
+        hudColors.highlightedColor = new Color(0.86f, 0.90f, 1f, 1f);
+        hudColors.pressedColor = new Color(0.70f, 0.74f, 0.84f, 1f);
+        hudColors.selectedColor = Color.white;
+        hudColors.fadeDuration = 0.08f;
+        hudButton.colors = hudColors;
+        Navigation hudNavigation = hudButton.navigation;
+        hudNavigation.mode = Navigation.Mode.None; // 키보드(WASD/스페이스)로 눌리지 않게
+        hudButton.navigation = hudNavigation;
+
+        Image keyCap = CreateTabletImage("Key_Hint", screen.transform, TabletCardColor);
+        RoundTablet(keyCap, rounded, 9f);
+        PlaceTablet(keyCap.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-CardInset, -CardInset), new Vector2(34f, 34f));
+        TextMeshProUGUI keyText = CreateTabletText("Key_Text", keyCap.transform, font, "P", 20f, TabletDimColor, TextAlignmentOptions.Center);
+        StretchTablet(keyText.rectTransform, 0f, 0f, 0f, 0f);
+
+        BuildTabletPad(canvas, font, rounded, hudButton);
+    }
+
+    // ── 패드 (태블릿 HUD를 클릭하거나 P를 누르면 화면 가운데에 크게 열린다) ──
+    private const float TabletPadWidth = 1280f;   // 16:10
+    private const float TabletPadHeight = 800f;
+    private const float TabletPadBezel = 16f;
+    private const float TabletPadRadius = 52f;
+    private const float TabletPadHeaderHeight = 150f;
+
+    /// <summary>
+    /// 패드 화면을 만든다: 화면 전체를 덮는 어두운 배경 위에 큰 태블릿을 놓고,
+    /// 그 화면 위쪽에 날짜·시각과 잔고를, 아래에는 앞으로 내용이 들어갈 빈 자리(Content)를 둔다.
+    /// 열고 닫는 일은 TabletUI가 맡는다.
+    /// </summary>
+    private static void BuildTabletPad(Transform canvas, TMP_FontAsset font, Sprite rounded, Button hudButton)
+    {
+        GameObject panel = new GameObject("Tablet_Pad_Panel", typeof(RectTransform));
+        panel.transform.SetParent(canvas, false);
+        StretchTablet((RectTransform)panel.transform, 0f, 0f, 0f, 0f);
+        CanvasGroup group = panel.AddComponent<CanvasGroup>();
+
+        // 어두운 배경: 클릭하면 닫힌다. 패드와 형제로 두어야 패드를 클릭했을 때는 닫히지 않는다
+        Image backdrop = CreateTabletImage("Backdrop", panel.transform, new Color(0f, 0f, 0f, 0.5f));
+        backdrop.raycastTarget = true;
+        StretchTablet(backdrop.rectTransform, 0f, 0f, 0f, 0f);
+        Button backdropButton = backdrop.gameObject.AddComponent<Button>();
+        backdropButton.transition = Selectable.Transition.None;
+
+        Image body = CreateTabletImage("Pad", panel.transform, TabletBodyColor);
+        body.raycastTarget = true; // 패드 위 클릭이 뒤의 배경이나 게임 화면으로 새지 않게 막는다
+        RoundTablet(body, rounded, TabletPadRadius);
+        PlaceTablet(body.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(TabletPadWidth, TabletPadHeight));
+
+        Image screen = CreateTabletImage("Screen", body.transform, new Color(TabletScreenColor.r, TabletScreenColor.g, TabletScreenColor.b, 1f));
+        RoundTablet(screen, rounded, TabletPadRadius - TabletPadBezel);
+        StretchTablet(screen.rectTransform, TabletPadBezel, TabletPadBezel, TabletPadBezel, TabletPadBezel);
+
+        // ── 위쪽: 왼쪽에 날짜와 시각, 오른쪽에 잔고 카드 ──
+        const float Side = 48f;
+
+        GameObject header = new GameObject("Header", typeof(RectTransform));
+        header.transform.SetParent(screen.transform, false);
+        RectTransform headerRt = (RectTransform)header.transform;
+        headerRt.anchorMin = new Vector2(0f, 1f);
+        headerRt.anchorMax = new Vector2(1f, 1f);
+        headerRt.pivot = new Vector2(0.5f, 1f);
+        headerRt.offsetMin = new Vector2(Side, -TabletPadHeaderHeight - 24f);
+        headerRt.offsetMax = new Vector2(-Side, -24f);
+
+        TextMeshProUGUI timeText = CreateTabletText("TimeText", header.transform, font, string.Empty, 92f, TabletTextColor, TextAlignmentOptions.Left);
+        timeText.textWrappingMode = TextWrappingModes.NoWrap;
+        timeText.lineSpacing = -18f;
+        StretchTablet(timeText.rectTransform, 0f, 0f, 0f, 0f);
+        TimeUI timeUI = timeText.gameObject.AddComponent<TimeUI>();
+        timeUI.dateSizePercent = 32;
+        timeUI.dateOpacity = 0.62f;
+
+        Image moneyCard = CreateTabletImage("Money_Card", header.transform, TabletCardColor);
+        RoundTablet(moneyCard, rounded, 22f);
+        PlaceTablet(moneyCard.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(430f, 96f));
+
+        TextMeshProUGUI moneyLabel = CreateTabletText("Money_Label", moneyCard.transform, font, "잔고", 28f, TabletDimColor, TextAlignmentOptions.Left);
+        StretchTablet(moneyLabel.rectTransform, 26f, 0f, 26f, 0f);
+        moneyLabel.gameObject.AddComponent<LocalizedText>().textKey = "tablet_balance";
+
+        TextMeshProUGUI moneyText = CreateTabletText("Money_Text", moneyCard.transform, font, "<size=60%>HOP$</size> 0", 48f, TabletMoneyColor, TextAlignmentOptions.Right);
+        moneyText.textWrappingMode = TextWrappingModes.NoWrap;
+        StretchTablet(moneyText.rectTransform, 26f, 0f, 26f, 0f);
+        moneyText.gameObject.AddComponent<MoneyUI>();
+
+        // ── 내용 자리: 앞으로 만들 화면들이 여기에 들어간다 (TabletUI.ContentRoot) ──
+        const float FooterHeight = 56f;
+        Image content = CreateTabletImage("Content", screen.transform, new Color(1f, 1f, 1f, 0.035f));
+        RoundTablet(content, rounded, 26f);
+        StretchTablet(content.rectTransform, Side - 16f, FooterHeight, Side - 16f, TabletPadHeaderHeight + 40f);
+
+        // ── 아래쪽: 닫는 방법 안내 ──
+        TextMeshProUGUI closeHint = CreateTabletText("Close_Hint", screen.transform, font, "P / ESC : 닫기", 22f, TabletDimColor, TextAlignmentOptions.Center);
+        RectTransform hintRt = closeHint.rectTransform;
+        hintRt.anchorMin = new Vector2(0f, 0f);
+        hintRt.anchorMax = new Vector2(1f, 0f);
+        hintRt.pivot = new Vector2(0.5f, 0f);
+        hintRt.offsetMin = new Vector2(0f, 0f);
+        hintRt.offsetMax = new Vector2(0f, FooterHeight);
+        closeHint.gameObject.AddComponent<LocalizedText>().textKey = "tablet_close_hint";
+
+        // 열고 닫는 스크립트는 늘 켜져 있는 HUD 쪽에 붙인다 (패드는 닫혀 있을 때 꺼지므로)
+        TabletUI tabletUI = hudButton.gameObject.AddComponent<TabletUI>();
+        SerializedObject so = new SerializedObject(tabletUI);
+        so.FindProperty("panel").objectReferenceValue = panel;
+        so.FindProperty("pad").objectReferenceValue = body.rectTransform;
+        so.FindProperty("contentRoot").objectReferenceValue = content.rectTransform;
+        so.FindProperty("canvasGroup").objectReferenceValue = group;
+        so.FindProperty("hudButton").objectReferenceValue = hudButton;
+        so.FindProperty("backdropButton").objectReferenceValue = backdropButton;
+        so.ApplyModifiedProperties();
+
+        panel.SetActive(false);
     }
 
     // 이미지를 둥근 사각형으로 만든다. radius는 기준 해상도에서의 모서리 반지름(픽셀)

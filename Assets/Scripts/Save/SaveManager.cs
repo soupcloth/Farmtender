@@ -376,6 +376,7 @@ public class SaveManager : MonoBehaviour
 
         // 0. 불러오기 전에 진행 중이던 임시 상태를 정리한다
         if (BrewingUIManager.Instance != null && BrewingUIManager.IsOpen) BrewingUIManager.Instance.Close();
+        if (TabletUI.Instance != null) TabletUI.Instance.Close();
         if (TransferMachine.Instance != null) TransferMachine.Instance.CancelAllTransfers();
         if (KegDeliverySystem.Instance != null) KegDeliverySystem.Instance.CancelDelivery();
 

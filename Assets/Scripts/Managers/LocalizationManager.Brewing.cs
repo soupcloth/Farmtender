@@ -94,6 +94,8 @@ public partial class LocalizationManager
         Add("brew_ui_belt_busy", "컨베이어 벨트가 다른 발효통을 옮기는 중입니다.", "THE CONVEYOR IS MOVING ANOTHER TANK.");
         Add("brew_ui_no_shelf", "바 선반을 찾을 수 없습니다.", "BAR SHELF NOT FOUND.");
         Add("tablet_balance", "잔고", "BALANCE"); // 태블릿 HUD
+        Add("tablet_close_hint", "P / ESC : 닫기", "P / ESC : CLOSE");
+        Add("guide_tablet", "P / 태블릿 클릭 : 태블릿 열기", "P / CLICK TABLET : OPEN TABLET");
         Add("currency_name", "홉달러", "HOP DOLLAR"); // 화폐 이름. 금액 앞에 "HOP$"를 붙여 표기한다 (MoneyUI)
         Add("brew_ui_close", "닫기 (ESC)", "CLOSE (ESC)");
     }

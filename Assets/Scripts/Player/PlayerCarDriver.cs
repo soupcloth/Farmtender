@@ -82,7 +82,8 @@ public class PlayerCarDriver : MonoBehaviour
         // 입력을 받지 않는 동안에는 직전 가속/조향이 FixedUpdate에 계속 적용되지 않게 중립으로 돌린다
         bool inputBlocked = Time.timeScale == 0f
             || (FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen)
-            || BrewingUIManager.IsOpen;
+            || BrewingUIManager.IsOpen
+            || TabletUI.IsOpen;
         if (inputBlocked)
         {
             ClearDriveInput();

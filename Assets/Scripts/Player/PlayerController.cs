@@ -41,7 +41,7 @@ public class PlayerController : MonoBehaviour
     {
         movementInput = Vector2.zero;
         if (Time.timeScale == 0f) return;
-        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen)
+        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen || TabletUI.IsOpen)
         {
             UpdateAnimator();
             return;
@@ -79,7 +79,7 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen)
+        if ((FullInventoryUI.Instance != null && FullInventoryUI.Instance.isOpen) || BrewingUIManager.IsOpen || TabletUI.IsOpen)
         {
             // 인벤토리/양조 UI가 열려있을 때도 부드럽게 멈춤
             rb.linearVelocity = Vector2.MoveTowards(rb.linearVelocity, Vector2.zero, deceleration * Time.fixedDeltaTime);
