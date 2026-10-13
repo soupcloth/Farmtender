@@ -1,3 +1,4 @@
+using UnityEditor;
 using UnityEngine;
 
 // 도로 지도(RoadGraph) 생성 코드. 차가 따라갈 차선과 교차로 연결을 도로 배치로부터 만든다.
@@ -40,5 +41,37 @@ public static partial class TestSceneSetupTool
         string report;
         if (graph.Validate(out report)) Debug.Log("도로 지도를 만들었습니다. " + report);
         else Debug.LogError("도로 지도에 문제가 있습니다. " + report);
+
+        BuildRoadCarTester(parent, graphObj);
+    }
+
+    /// <summary>
+    /// 새 방식 차(RoadCar)의 원본과 시험 도구를 만든다. 플레이 중 F6으로 예전 차 생성을 끄고, F7로 새 차를 한 대씩 만든다.
+    /// 예전 방식 차(CarAI)와 구분되도록 초록색이다.
+    /// </summary>
+    private static void BuildRoadCarTester(Transform parent, GameObject graphObj)
+    {
+        GameObject template = new GameObject("RoadCar_Prefab");
+        template.transform.SetParent(parent);
+        template.SetActive(false);
+
+        SpriteRenderer sr = template.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateSquareSprite();
+        sr.color = new Color(0.25f, 0.75f, 0.35f); // 초록색 차
+        sr.sortingOrder = 5;
+        template.transform.localScale = new Vector3(1.5f, 2.5f, 1f); // 예전 차와 같은 크기 (폭 1.5, 길이 2.5)
+
+        BoxCollider2D col = template.AddComponent<BoxCollider2D>();
+        col.size = new Vector2(1f, 1f);
+
+        Rigidbody2D rb = template.AddComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Kinematic;
+
+        template.AddComponent<RoadCar>();
+
+        RoadCarTester tester = graphObj.AddComponent<RoadCarTester>();
+        SerializedObject so = new SerializedObject(tester);
+        so.FindProperty("carPrefab").objectReferenceValue = template;
+        so.ApplyModifiedProperties();
     }
 }
