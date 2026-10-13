@@ -1516,22 +1516,27 @@ public class CarAI : MonoBehaviour
     [SerializeField] private Vector2 avoidPatienceRange = new Vector2(4f, 9f);
     [Tooltip("움직이지 않는 장애물(버려진 차, 건물, 사람)은 이 시간(초)만 기다리고 돌아간다")]
     [SerializeField] private float staticObstaclePatience = 1.2f;
+    [Tooltip("돌아가기 전에 반드시 경적을 먼저 울리고, 울린 뒤 이 시간(초) 동안 비켜 주기를 기다린다")]
+    [SerializeField] private float waitAfterHonk = 1.5f;
+    [Tooltip("사람(플레이어, NPC)과는 이만큼 더 거리를 둔다")]
+    [SerializeField] private float personMargin = 0.9f;
     [Tooltip("앞을 살피는 거리")]
     [SerializeField] private float steerProbeDistance = 4.5f;
     [Tooltip("앞의 장애물과 이 거리 안이면 멈춘다")]
     [SerializeField] private float steerStopDistance = 1.5f;
     [Tooltip("핸들을 꺾는 속도 (도/초)")]
-    [SerializeField] private float steerTurnRate = 130f;
+    [SerializeField] private float steerTurnRate = 260f;
     [Tooltip("잔디(도로 밖)로 가는 방향에 주는 감점. 클수록 도로를 고집한다")]
     [SerializeField] private float grassPenalty = 0.35f;
     [Tooltip("도로 밖을 달릴 때 작물을 밟아 없앤다")]
     [SerializeField] private bool trampleCrops = true;
 
-    private static readonly float[] SteerOffsets = { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 60f, -60f, 80f, -80f };
+    private static readonly float[] SteerOffsets = { 0f, 20f, -20f, 40f, -40f, 60f, -60f, 80f, -80f, 100f, -100f, 120f, -120f };
 
     private BoxCollider2D bodyCollider;
     private float avoidPatience = -1f;
     private float followWaitTimer;      // 앞이 막혀 기다린 시간
+    private float blockedSince = -1f;   // 지금의 막힘이 시작된 시각 (막혀 있지 않으면 -1)
     private bool isAvoiding;            // 돌아가는 중인지 (아니면 차선을 따라 앞차 뒤에서 기다린다)
     private float laneClearTimer;       // 돌아가기를 끝내도 되는지 재는 시간
     private float nextSteerTime;
@@ -1597,7 +1602,7 @@ public class CarAI : MonoBehaviour
 
             // 핸들: 고른 방향으로 서서히 돈다 (서 있을 때는 거의 돌지 못한다)
             float targetAngle = Mathf.Atan2(steerDirection.y, steerDirection.x) * Mathf.Rad2Deg - 90f;
-            float turn = steerTurnRate * Mathf.Clamp01(currentSpeed / 1.5f + 0.15f);
+            float turn = steerTurnRate * Mathf.Clamp01(currentSpeed / 1.0f + 0.35f);
             newAngle = Mathf.MoveTowardsAngle(curAngle, targetAngle, turn * dt);
             newPos = pos + AngleToForward(newAngle) * (currentSpeed * dt);
 
@@ -1630,12 +1635,18 @@ public class CarAI : MonoBehaviour
             // 평소: 차선을 따라가고, 앞이 막히면 뒤에서 기다린다. 너무 오래 막히면 돌아가기로 한다.
             bool blocked = clearAhead < steerStopDistance;
             followWaitTimer = blocked ? followWaitTimer + 0.1f : Mathf.Max(0f, followWaitTimer - 0.2f);
+            if (!blocked) blockedSince = -1f;
+            else if (blockedSince < 0f) blockedSince = Time.time;
 
             CarAI carAhead = blockerAhead != null ? blockerAhead.GetComponentInParent<CarAI>() : null;
             bool movingTraffic = carAhead != null && carAhead.currentState != CarState.Abandoned && carAhead.currentState != CarState.Parked;
             float patience = movingTraffic ? avoidPatience : staticObstaclePatience;
 
-            if (blocked && followWaitTimer >= patience)
+            // 순서: 먼저 경적을 울리고, 그래도 비켜 주지 않을 때만 돌아간다
+            bool honkedAtThis = blockedSince >= 0f && lastHonkTime >= blockedSince;
+            bool gaveTimeToMove = honkedAtThis && Time.time >= lastHonkTime + waitAfterHonk;
+
+            if (blocked && followWaitTimer >= patience && gaveTimeToMove)
             {
                 isAvoiding = true;
                 laneClearTimer = 0f;
@@ -1739,7 +1750,25 @@ public class CarAI : MonoBehaviour
                 blocker = hit.collider;
             }
         }
+
+        // 사람은 차체보다 넓은 폭으로 한 번 더 살펴서, 옆을 스치며 지나가지 않게 한다
+        Vector2 wideSize = BodySize() * 0.9f + new Vector2(personMargin * 2f, 0f);
+        foreach (RaycastHit2D hit in Physics2D.BoxCastAll(pos, wideSize, angle, direction, steerProbeDistance))
+        {
+            if (!IsPerson(hit.collider)) continue;
+            float distance = Mathf.Max(0f, hit.distance - personMargin);
+            if (distance < best)
+            {
+                best = distance;
+                blocker = hit.collider;
+            }
+        }
         return best;
+    }
+
+    private static bool IsPerson(Collider2D col)
+    {
+        return col != null && !col.isTrigger && (col.CompareTag("Player") || col.CompareTag("NPC"));
     }
 
     // 이 위치와 각도로 차를 놓으면 무언가와 겹치는지 (지금 이미 겹쳐 있는 물체는 빠져나올 수 있게 봐준다)
@@ -1752,6 +1781,16 @@ public class CarAI : MonoBehaviour
             if (hit.OverlapPoint(rb.position)) continue;
             if (bodyCollider != null && hit.Distance(bodyCollider).isOverlapped) continue;
             return true;
+        }
+
+        // 사람 근처로는 다가가지 않는다: 여유를 둔 범위 안에 사람이 있고, 이 이동이 그 사람 쪽으로 가는 것이면 막는다
+        // (이미 가까이 붙어 있더라도 멀어지는 이동은 허용해서 차가 갇히지 않게 한다)
+        Vector2 safeSize = size + new Vector2(personMargin * 2f, personMargin * 2f);
+        foreach (Collider2D hit in Physics2D.OverlapBoxAll(pos, safeSize, angleDeg))
+        {
+            if (!IsPerson(hit)) continue;
+            Vector2 person = hit.bounds.center;
+            if (Vector2.Distance(pos, person) < Vector2.Distance(rb.position, person) + 0.0005f) return true;
         }
         return false;
     }
