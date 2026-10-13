@@ -197,6 +197,13 @@ public class CarAI : MonoBehaviour
         {
             p0 = transform.position; 
             Vector2 targetDir = GetExitDirection(spawnDirection, intent);
+
+            // 자유 조향 차는 정해진 곡선 위를 미끄러지지 않고, 핸들을 꺾어서 돈다 (펍 손님 차는 예전 방식 유지)
+            if (useFreeSteering && !isCustomerCar)
+            {
+                BeginSteeredTurn(targetDir);
+                return;
+            }
             
             Vector2 perpAxis = new Vector2(-spawnDirection.y, spawnDirection.x);
             float lateralDist = Vector2.Dot(p0 - intersectionCenter, perpAxis);
@@ -1534,8 +1541,11 @@ public class CarAI : MonoBehaviour
         if (!isAvoiding)
         {
             // 평소: 차선 위의 조금 앞 지점을 쫓아가고, 앞이 막히면 뒤에서 기다린다
-            Vector2 laneTarget = LanePointAhead(pos, dir, Mathf.Max(3f, lateralError * 1.5f + 2f));
-            Vector2 desired = (laneTarget - pos).normalized;
+            Vector2 laneTarget;
+            if (!TryGetTurnTarget(pos, out laneTarget))
+                laneTarget = LanePointAhead(pos, dir, Mathf.Max(3f, lateralError * 1.5f + 2f));
+            Vector2 toTarget = laneTarget - pos;
+            Vector2 desired = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : dir;
 
             Collider2D blockerAhead;
             float clearAhead = ProbeDistance(pos, desired, out blockerAhead);
@@ -1556,6 +1566,7 @@ public class CarAI : MonoBehaviour
             if (blocked && followWaitTimer >= patience && gaveTimeToMove)
             {
                 isAvoiding = true;
+                EndSteeredTurn();
                 planPath.Clear();
                 nextPlanTime = 0f;
                 planFailures = 0;
@@ -1745,6 +1756,100 @@ public class CarAI : MonoBehaviour
         return true;
     }
 
+    // ── 교차로 회전 (자유 조향) ──
+    // 회전할 때 따라갈 곡선 위의 지점들. 비어 있으면 회전 중이 아니다.
+    private readonly List<Vector2> turnPath = new List<Vector2>();
+    private int turnIndex;
+
+    /// <summary>
+    /// 교차로 회전을 조향 방식으로 시작한다. 예전처럼 정해진 곡선 위를 미끄러지는 대신,
+    /// 같은 모양의 곡선을 "따라갈 길"로 삼아 핸들을 꺾어 돈다. 그래서 도는 중에도 다른 차나 사람과 겹치지 않고,
+    /// 길이 막히면 경적을 울리고 기다렸다가 빈 길을 찾아 돌아간다.
+    /// 곡선은 지금 위치에서 시작해 나갈 방향의 자기 차선 위에서 끝난다.
+    /// </summary>
+    private void BeginSteeredTurn(Vector2 exitDir)
+    {
+        Vector2 start = transform.position;
+        float exitLane = LaneCoord(exitDir);
+
+        // 모퉁이 지점: 지금 달리던 직선과 나갈 차선이 만나는 곳
+        Vector2 corner = Mathf.Abs(spawnDirection.x) < 0.1f
+            ? new Vector2(start.x, exitLane)
+            : new Vector2(exitLane, start.y);
+        Vector2 end = corner + exitDir * Mathf.Max(3f, intersectionStopDistance);
+
+        turnPath.Clear();
+        const int Samples = 10;
+        for (int i = 1; i <= Samples; i++)
+        {
+            float t = i / (float)Samples;
+            float u = 1f - t;
+            turnPath.Add(u * u * start + 2f * u * t * corner + t * t * end);
+        }
+        turnPath.Add(end + exitDir * 2f); // 차선 위에서 반듯하게 빠져나가도록 조금 더
+        turnIndex = 0;
+
+        // 이제부터 나갈 방향의 도로를 달리는 것으로 본다 (자기 차선도 그 방향 기준으로 잡힌다)
+        currentDirection = exitDir;
+        isAvoiding = false;
+        planPath.Clear();
+        followWaitTimer = 0f;
+        blockedSince = -1f;
+
+        ChangeState(CarState.Drive);
+        StartBlinker(intent); // 도는 동안 깜빡이를 켠다 (끝나면 끈다)
+        hasTriggeredBlinker = true;
+    }
+
+    // 회전 곡선 위에서 지금 쫓아갈 지점. 곡선을 다 돌았으면 false (평소 차선 주행으로 돌아간다).
+    private bool TryGetTurnTarget(Vector2 pos, out Vector2 target)
+    {
+        target = pos;
+        if (turnPath.Count == 0) return false;
+
+        while (turnIndex < turnPath.Count - 1 && Vector2.Distance(pos, turnPath[turnIndex]) < 1.2f) turnIndex++;
+
+        bool finished = turnIndex >= turnPath.Count - 1 && Vector2.Distance(pos, turnPath[turnIndex]) < 1.6f;
+        if (finished)
+        {
+            EndSteeredTurn();
+            return false;
+        }
+
+        target = CarrotOn(turnPath, turnIndex, pos, 2.2f);
+        return true;
+    }
+
+    private void EndSteeredTurn()
+    {
+        if (turnPath.Count == 0) return;
+
+        turnPath.Clear();
+        StopBlinker();
+        hasTriggeredBlinker = false;
+    }
+
+    // 길(path)을 따라 lookAhead만큼 앞선 지점. 그 지점까지 곧장 갈 수 없으면 다음 지점을 그대로 돌려준다.
+    private Vector2 CarrotOn(List<Vector2> path, int index, Vector2 pos, float lookAhead)
+    {
+        float remaining = lookAhead;
+        Vector2 previous = pos;
+        Vector2 carrot = path[path.Count - 1];
+        for (int k = index; k < path.Count; k++)
+        {
+            float segment = Vector2.Distance(previous, path[k]);
+            if (segment >= remaining)
+            {
+                carrot = Vector2.Lerp(previous, path[k], segment > 0.0001f ? remaining / segment : 1f);
+                break;
+            }
+            remaining -= segment;
+            previous = path[k];
+        }
+
+        return IsStraightClear(pos, carrot) ? carrot : path[index];
+    }
+
     // ── 길 다듬기 ──
 
     /// <summary>
@@ -1835,24 +1940,7 @@ public class CarAI : MonoBehaviour
     /// </summary>
     private Vector2 PathCarrot(Vector2 pos)
     {
-        Vector2 waypoint = planPath[planIndex];
-
-        float remaining = pathLookAhead;
-        Vector2 previous = pos;
-        Vector2 carrot = planPath[planPath.Count - 1];
-        for (int k = planIndex; k < planPath.Count; k++)
-        {
-            float segment = Vector2.Distance(previous, planPath[k]);
-            if (segment >= remaining)
-            {
-                carrot = Vector2.Lerp(previous, planPath[k], segment > 0.0001f ? remaining / segment : 1f);
-                break;
-            }
-            remaining -= segment;
-            previous = planPath[k];
-        }
-
-        return IsStraightClear(pos, carrot) ? carrot : waypoint;
+        return CarrotOn(planPath, planIndex, pos, pathLookAhead);
     }
 
     // 이 칸을 차가 지나갈 수 있는지 (차 폭에 여유를 더한 크기로 확인한다)
