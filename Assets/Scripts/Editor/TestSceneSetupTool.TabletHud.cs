@@ -83,7 +83,7 @@ public static partial class TestSceneSetupTool
         timeUI.dateSizePercent = 33;
         timeUI.dateOpacity = 0.62f;
 
-        // ── 클릭하면 패드가 열린다. 오른쪽 위에 단축키(P)를 작게 적어 둔다 ──
+        // ── 클릭하면 패드가 열린다. 오른쪽 위에 단축키(R)를 작게 적어 둔다 ──
         body.raycastTarget = true;
         Button hudButton = body.gameObject.AddComponent<Button>();
         hudButton.targetGraphic = screen;
@@ -100,13 +100,13 @@ public static partial class TestSceneSetupTool
         Image keyCap = CreateTabletImage("Key_Hint", screen.transform, TabletCardColor);
         RoundTablet(keyCap, rounded, 9f);
         PlaceTablet(keyCap.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-CardInset, -CardInset), new Vector2(34f, 34f));
-        TextMeshProUGUI keyText = CreateTabletText("Key_Text", keyCap.transform, font, "P", 20f, TabletDimColor, TextAlignmentOptions.Center);
+        TextMeshProUGUI keyText = CreateTabletText("Key_Text", keyCap.transform, font, "R", 20f, TabletDimColor, TextAlignmentOptions.Center);
         StretchTablet(keyText.rectTransform, 0f, 0f, 0f, 0f);
 
         BuildTabletPad(canvas, font, rounded, hudButton);
     }
 
-    // ── 패드 (태블릿 HUD를 클릭하거나 P를 누르면 화면 가운데에 크게 열린다) ──
+    // ── 패드 (태블릿 HUD를 클릭하거나 R을 누르면 화면 가운데에 크게 열린다) ──
     // 오른쪽 위의 태블릿이 그대로 커진 것처럼 보이도록, 테두리와 모서리를 HUD와 같은 비율로 키운다
     private const float TabletPadWidth = 1280f;   // 16:10
     private const float TabletPadHeight = 800f;
@@ -189,7 +189,7 @@ public static partial class TestSceneSetupTool
         StretchTablet(content.rectTransform, Side - 16f, FooterHeight, Side - 16f, TabletPadHeaderHeight + 40f);
 
         // ── 아래쪽: 닫는 방법 안내 ──
-        TextMeshProUGUI closeHint = CreateTabletText("Close_Hint", inner.transform, font, "P / ESC : 닫기", 22f, TabletDimColor, TextAlignmentOptions.Center);
+        TextMeshProUGUI closeHint = CreateTabletText("Close_Hint", inner.transform, font, "R / ESC : 닫기", 22f, TabletDimColor, TextAlignmentOptions.Center);
         RectTransform hintRt = closeHint.rectTransform;
         hintRt.anchorMin = new Vector2(0f, 0f);
         hintRt.anchorMax = new Vector2(1f, 0f);

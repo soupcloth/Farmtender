@@ -2,9 +2,9 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 태블릿(패드) 화면을 열고 닫는다. 오른쪽 위의 태블릿 HUD를 클릭하거나 P를 누르면,
+/// 태블릿(패드) 화면을 열고 닫는다. 오른쪽 위의 태블릿 HUD를 클릭하거나 R을 누르면,
 /// 그 태블릿을 집어 든 것처럼 HUD 자리에서 화면 가운데로 커지며 나타난다.
-/// P, ESC, 바깥쪽 클릭으로 닫으면 다시 오른쪽 위로 작아지며 돌아간다.
+/// R, ESC, 바깥쪽 클릭으로 닫으면 다시 오른쪽 위로 작아지며 돌아간다.
 /// 열려 있는 동안 게임 시간은 멈추고 플레이어 조작도 막힌다.
 /// 패드 안의 화면들은 contentRoot 아래에 만든다.
 /// </summary>
@@ -36,7 +36,7 @@ public class TabletUI : MonoBehaviour
     [SerializeField] private Button hudButton;
 
     [Header("Animation")]
-    [SerializeField] private KeyCode toggleKey = KeyCode.P;
+    [SerializeField] private KeyCode toggleKey = KeyCode.R;
     [Tooltip("HUD 자리에서 가운데까지 커지는 데(또는 돌아가는 데) 걸리는 시간(초)")]
     [Min(0f)] [SerializeField] private float moveDuration = 0.25f;
     [Tooltip("어두운 배경의 가장 진한 정도")]

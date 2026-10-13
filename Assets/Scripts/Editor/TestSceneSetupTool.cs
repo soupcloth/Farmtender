@@ -1246,7 +1246,7 @@ public static partial class TestSceneSetupTool
         addLine("좌클릭 / E : 상호작용 (문 열기/수확)", "guide_interact",         26, false);
         addLine("우클릭 / F : 심기 / 술 뽑기", "guide_plant",            26, false);
         addLine("I : 인벤토리",                  "guide_inventory",        26, false);
-        addLine("P / 태블릿 클릭 : 태블릿 열기",  "guide_tablet",           26, false);
+        addLine("R / 태블릿 클릭 : 태블릿 열기",  "guide_tablet",           26, false);
         addLine("F1 : 도움말 켜기/끄기",         "guide_help",             26, false);
 
         // KeyHelpPanel 컴포넌트 부착 (GameManagers에)
