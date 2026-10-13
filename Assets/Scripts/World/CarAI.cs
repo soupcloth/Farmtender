@@ -1356,7 +1356,7 @@ public class CarAI : MonoBehaviour
     [SerializeField] private float steerProbeDistance = 6f;
     [Tooltip("앞의 장애물과 이 거리 안이면 멈춘다")]
     [SerializeField] private float steerStopDistance = 1.5f;
-    [Tooltip("핸들을 꺾는 속도 (도/초)")]
+    [Tooltip("이전 차체 회전 속도. 씬 호환용으로 보존하며 현재는 사용하지 않는다. Steering Angle Rate로 바퀴 조향 속도를 조절한다")]
     [SerializeField] private float steerTurnRate = 260f;
     [Tooltip("도로 밖을 달릴 때 작물을 밟아 없앤다")]
     [SerializeField] private bool trampleCrops = true;
@@ -1372,8 +1372,157 @@ public class CarAI : MonoBehaviour
     [SerializeField] private float planClearance = 1.0f; // 차 폭 1.5 + 1.0 = 차 길이(2.5): 어느 방향으로 돌아도 들어가는 크기
     [Tooltip("길을 따라갈 때 이만큼 앞선 지점을 쫓는다. 클수록 모퉁이를 크고 둥글게 돈다")]
     [SerializeField] private float pathLookAhead = 2.8f;
-    [Tooltip("길을 다시 찾는 간격(초). 다른 차가 움직이면 길이 바뀌므로 주기적으로 다시 찾는다")]
+    [Tooltip("기존 길의 막힘을 재검사하는 간격(초). 길이 막혔을 때만 다시 찾는다")]
     [SerializeField] private float replanInterval = 0.8f;
+
+    [Header("차량 운동과 차선 추종")]
+    [SerializeField, Tooltip("앞뒤 바퀴 축 사이 거리. 최소 회전 반경을 결정한다"), Min(0.1f)] private float wheelbase = 1.6f;
+    [SerializeField, Tooltip("차체 중심에서 뒷바퀴 축까지 거리"), Min(0f)] private float rearAxleOffset = 0.8f;
+    [SerializeField, Tooltip("앞바퀴 최대 조향각(도)"), Range(5f, 65f)] private float maxSteeringAngle = 38f;
+    [SerializeField, Tooltip("앞바퀴 조향각 변화 속도(도/초)"), Min(1f)] private float steeringAngleRate = 100f;
+    [SerializeField, Tooltip("차선 오차를 줄이는 기본 거리. 클수록 완만하게 복귀"), Min(0.5f)] private float trackingDistance = 2f;
+    [SerializeField, Tooltip("속도에 비례해 추종 거리를 늘리는 시간(초)"), Min(0f)] private float trackingTime = 0.25f;
+    [SerializeField, Tooltip("차선 복귀의 좌우 흔들림 억제. 1 이상 권장"), Min(1f)] private float trackingDamping = 1.15f;
+    [SerializeField, Tooltip("곡선 주행 중 허용할 횡가속도. 낮추면 회전 전에 더 감속"), Min(0.1f)] private float cornerAcceleration = 2.5f;
+    [SerializeField, Tooltip("교차로 회전의 뒷바퀴 축 기준 반경"), Min(0.5f)] private float intersectionTurnRadius = 3.2f;
+
+    private float steeringAngle;
+    private float planDistance;
+    private float turnDistance;
+    private Vector2? detourGoal;
+    private SteeringMath.Reference trackingReference;
+    private float previewCurvature;
+
+    // 순수 계산 시작: 물리, 시간, Transform 접근 없이 같은 계산을 외부 시뮬레이션에서도 사용한다.
+    internal static class SteeringMath
+    {
+        internal struct Reference
+        {
+            internal Vector2 point, tangent;
+            internal float curvature;
+        }
+
+        internal static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
+        internal static Vector2 Forward(float degrees)
+        {
+            double a = degrees * System.Math.PI / 180.0;
+            return new Vector2(-(float)System.Math.Sin(a), (float)System.Math.Cos(a));
+        }
+        internal static float Angle(Vector2 from, Vector2 to) =>
+            (float)System.Math.Atan2(Cross(from, to), Vector2.Dot(from, to));
+
+        internal static Vector2 SlewDirection(Vector2 previous, Vector2 requested, float rate, float dt)
+        {
+            float delta = Angle(previous, requested) * Mathf.Rad2Deg;
+            float yaw = (float)System.Math.Atan2(previous.y, previous.x) * Mathf.Rad2Deg - 90f;
+            return Forward(yaw + Mathf.Clamp(delta, -rate * dt, rate * dt));
+        }
+
+        internal static float Curvature(Vector2 rear, Vector2 forward, Reference reference,
+            float speed, float distance, float time, float damping)
+        {
+            float length = Mathf.Max(0.5f, distance + Mathf.Abs(speed) * time);
+            float error = Cross(reference.tangent, rear - reference.point);
+            float heading = Angle(reference.tangent, forward);
+            // 차선 거리와 방향 오차를 함께 감쇠시킨다. 원호 곡률은 미리 더한다.
+            return reference.curvature - error / (length * length) - 2f * damping * heading / length;
+        }
+
+        internal static void Step(ref Vector2 center, ref float yaw, ref float steering,
+            float speed, float curvature, float dt, float wheelbase, float rearOffset,
+            float maxAngle, float angleRate)
+        {
+            wheelbase = Mathf.Max(0.1f, wheelbase);
+            float requested = (float)System.Math.Atan(wheelbase * curvature) * Mathf.Rad2Deg;
+            steering = Mathf.MoveTowards(steering, Mathf.Clamp(requested, -maxAngle, maxAngle), angleRate * dt);
+            if (Mathf.Abs(speed) < 0.000001f) return; // 바퀴만 조향하고 정지한 차체는 돌리지 않는다.
+            float k = (float)System.Math.Tan(steering * Mathf.Deg2Rad) / wheelbase;
+            float distance = speed * dt;
+            float rotation = distance * k;
+            Vector2 forward = Forward(yaw);
+            Vector2 rear = center - forward * rearOffset;
+            // 일정한 조향각 구간의 원호를 정확히 적분한다.
+            float half = rotation * 0.5f;
+            float scale = Mathf.Abs(half) < 0.00001f ? 1f : (float)System.Math.Sin(half) / half;
+            rear += Forward(yaw + half * Mathf.Rad2Deg) * (distance * scale);
+            yaw += rotation * Mathf.Rad2Deg;
+            center = rear + Forward(yaw) * rearOffset;
+        }
+
+        internal static float Length(List<Vector2> path)
+        {
+            float result = 0f;
+            for (int i = 1; i < path.Count; i++) result += Vector2.Distance(path[i - 1], path[i]);
+            return result;
+        }
+
+        internal static Vector2 Sample(List<Vector2> path, float distance)
+        {
+            for (int i = 1; i < path.Count; i++)
+            {
+                Vector2 delta = path[i] - path[i - 1];
+                float length = delta.magnitude;
+                if (length < 0.00001f) continue;
+                if (distance <= length || i == path.Count - 1)
+                    return path[i - 1] + delta * (distance / length); // 끝에서 출구 접선을 연장한다.
+                distance -= length;
+            }
+            return path[0];
+        }
+
+        internal static float Project(List<Vector2> path, Vector2 point, float previous, float window)
+        {
+            float walked = 0f, best = previous, bestError = float.PositiveInfinity;
+            for (int i = 1; i < path.Count; i++)
+            {
+                Vector2 delta = path[i] - path[i - 1];
+                float length = delta.magnitude;
+                if (length < 0.00001f) continue;
+                float low = Mathf.Max(previous, walked);
+                float high = i == path.Count - 1 ? previous + window : Mathf.Min(previous + window, walked + length);
+                if (low <= high)
+                {
+                    float s = Mathf.Clamp(walked + Vector2.Dot(point - path[i - 1], delta) / length, low, high);
+                    float error = (point - (path[i - 1] + delta * ((s - walked) / length))).sqrMagnitude;
+                    if (error < bestError) { bestError = error; best = s; }
+                }
+                walked += length;
+                if (walked > previous + window) break;
+            }
+            return best;
+        }
+
+        internal static Reference OnPath(List<Vector2> path, float distance)
+        {
+            // 꺾인 선의 꼭짓점에서도 접선이 연속으로 바뀌도록 중앙 차분을 사용한다.
+            const float span = 0.65f;
+            Vector2 a = Sample(path, distance - span), b = Sample(path, distance), c = Sample(path, distance + span);
+            Vector2 ab = b - a, bc = c - b;
+            return new Reference { point = b, tangent = (c - a).normalized,
+                curvature = Angle(ab, bc) / span };
+        }
+
+        internal static void BuildTurn(List<Vector2> path, Vector2 start, Vector2 incoming,
+            Vector2 outgoing, Vector2 corner, float radius, float exitLength)
+        {
+            path.Clear();
+            Vector2 entry = corner - incoming * radius;
+            Vector2 center = entry + outgoing * radius;
+            path.Add(start);
+            if ((entry - start).sqrMagnitude > 0.0001f) path.Add(entry);
+            float sign = Cross(incoming, outgoing);
+            Vector2 radial = entry - center;
+            const int samples = 64;
+            for (int i = 1; i <= samples; i++)
+            {
+                double angle = sign * System.Math.PI * 0.5 * i / samples;
+                float cs = (float)System.Math.Cos(angle), sn = (float)System.Math.Sin(angle);
+                path.Add(center + new Vector2(radial.x * cs - radial.y * sn, radial.x * sn + radial.y * cs));
+            }
+            path.Add(corner + outgoing * (radius + exitLength));
+        }
+    }
+    // 순수 계산 끝
 
     private BoxCollider2D bodyCollider;
     private float avoidPatience = -1f;
@@ -1389,7 +1538,6 @@ public class CarAI : MonoBehaviour
 
     // 찾아 놓은 길 (지나갈 지점들)과 진행 상황
     private readonly List<Vector2> planPath = new List<Vector2>();
-    private int planIndex;
     private float nextPlanTime;
     private int planFailures;
 
@@ -1404,60 +1552,99 @@ public class CarAI : MonoBehaviour
         if (bodyCollider == null) bodyCollider = GetComponent<BoxCollider2D>();
         if (avoidPatience < 0f)
             avoidPatience = Random.Range(avoidPatienceRange.x, avoidPatienceRange.y) * (isReckless ? 0.5f : 1f);
-
         Vector2 pos = rb.position;
         Vector2 dir = SnapToAxis(currentDirection);
-
-        // 방향 판단은 0.1초마다 (매 프레임 살피면 계산이 많다)
+        UpdateTracking(pos, dir);
+        // 물리 탐지만 저빈도로 수행하고 추종 기준선은 매 물리 프레임 갱신한다.
         if (Time.time >= nextSteerTime)
         {
             nextSteerTime = Time.time + 0.1f;
             ChooseSteering(pos, dir);
         }
-
-        float curAngle = rb.rotation;
-        float newAngle = curAngle;
+        float newAngle = rb.rotation;
         Vector2 newPos = pos;
-
         if (Time.time < reverseUntil)
         {
-            // 길이 전혀 없을 때: 잠깐 후진해서 자리를 다시 잡는다
             currentSpeed = 0f;
-            Vector2 back = pos - AngleToForward(curAngle) * (1.5f * dt);
-            if (!IsFootprintBlocked(back, curAngle)) newPos = back;
+            Vector2 back = pos - AngleToForward(newAngle) * (1.5f * dt);
+            if (!IsFootprintBlocked(back, newAngle)) newPos = back;
         }
         else
         {
-            // 속도: 막혔으면 서고, 앞이 좁거나 많이 꺾어야 하면 천천히
-            Vector2 forward = AngleToForward(curAngle);
-            float turnSlow = Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(Vector2.Dot(forward, steerDirection)));
-            float roomSlow = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(steerClearance / steerProbeDistance));
-            float targetSpeed = steerBlocked ? 0f : maxSpeed * turnSlow * roomSlow;
-            float accel = targetSpeed < currentSpeed ? deceleration : acceleration;
-            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, accel * dt);
-
-            // 핸들: 가려는 방향으로 서서히 돈다
-            float targetAngle = Mathf.Atan2(steerDirection.y, steerDirection.x) * Mathf.Rad2Deg - 90f;
-            float turn = steerTurnRate * Mathf.Clamp01(currentSpeed / 1.0f + 0.35f);
-            newAngle = Mathf.MoveTowardsAngle(curAngle, targetAngle, turn * dt);
-            newPos = pos + AngleToForward(newAngle) * (currentSpeed * dt);
-
-            // 겹치게 되는 이동은 하지 않는다
+            Vector2 forward = SteeringMath.Forward(newAngle);
+            Vector2 rear = pos - forward * rearAxleOffset;
+            float curvature = SteeringMath.Curvature(rear, forward, trackingReference,
+                currentSpeed, trackingDistance, trackingTime, trackingDamping);
+            float roomSlow = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(steerClearance / Mathf.Max(0.1f, steerProbeDistance)));
+            float bend = Mathf.Max(Mathf.Abs(curvature), previewCurvature);
+            float cornerSpeed = Mathf.Sqrt(Mathf.Max(0.1f, cornerAcceleration) / Mathf.Max(0.001f, bend));
+            float targetSpeed = steerBlocked ? 0f : Mathf.Min(maxSpeed * roomSlow, cornerSpeed);
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed,
+                (targetSpeed < currentSpeed ? deceleration : acceleration) * dt);
+            SteeringMath.Step(ref newPos, ref newAngle, ref steeringAngle, currentSpeed, curvature,
+                dt, wheelbase, rearAxleOffset, maxSteeringAngle, steeringAngleRate);
+            // 이동을 취소하면 회전도 함께 취소한다. 제자리에서 차체가 돌아서는 것을 막는다.
             if (IsFootprintBlocked(newPos, newAngle))
             {
                 newPos = pos;
+                newAngle = rb.rotation;
                 currentSpeed = 0f;
-                if (IsFootprintBlocked(pos, newAngle)) newAngle = curAngle;
             }
         }
-
         rb.linearVelocity = Vector2.zero;
         rb.MovePosition(newPos);
         rb.MoveRotation(newAngle);
-
         if (trampleCrops && !IsOnRoad(newPos)) TrampleCropsUnder(newPos, newAngle);
-
         CheckAndPlayHonk(steerBlocked, steerBlocker);
+    }
+
+    private void UpdateTracking(Vector2 center, Vector2 dir)
+    {
+        Vector2 rear = center - SteeringMath.Forward(rb.rotation) * rearAxleOffset;
+        List<Vector2> path = isAvoiding && planPath.Count > 1 ? planPath : turnPath;
+        float progress = 0f;
+        if (path.Count > 1)
+        {
+            float old = path == planPath ? planDistance : turnDistance;
+            progress = SteeringMath.Project(path, rear, old, Mathf.Max(0.5f, currentSpeed * Time.fixedDeltaTime * 2f));
+            if (path == planPath) planDistance = progress; else turnDistance = progress;
+            trackingReference = SteeringMath.OnPath(path, progress);
+            float length = SteeringMath.Length(path);
+            float lateral = Mathf.Abs(SteeringMath.Cross(dir, rear - path[path.Count - 1]));
+            float heading = Mathf.Abs(SteeringMath.Angle(dir, SteeringMath.Forward(rb.rotation))) * Mathf.Rad2Deg;
+            if (progress >= length - 0.1f && lateral < 0.08f && heading < 2f)
+            {
+                if (path == planPath)
+                {
+                    isAvoiding = false;
+                    planPath.Clear();
+                    detourGoal = null;
+                    followWaitTimer = 0f;
+                    blockedSince = -1f;
+                }
+                else EndSteeredTurn();
+            }
+        }
+        if (path.Count < 2)
+            trackingReference = new SteeringMath.Reference { point = LanePointAhead(rear, dir, 0f), tangent = dir };
+        previewCurvature = Mathf.Abs(trackingReference.curvature);
+        if (path.Count > 1)
+        {
+            // 앞쪽 곡률을 읽어 곡선 진입 전에 감속한다.
+            float horizon = Mathf.Max(pathLookAhead, currentSpeed * currentSpeed / Mathf.Max(0.1f, 2f * deceleration) + 1f);
+            for (float ahead = 0.5f; ahead <= horizon; ahead += 0.5f)
+                previewCurvature = Mathf.Max(previewCurvature, Mathf.Abs(SteeringMath.OnPath(path, progress + ahead).curvature));
+        }
+        Vector2 target = trackingReference.point + trackingReference.tangent * (trackingDistance + currentSpeed * trackingTime);
+        if (path.Count > 1)
+        {
+            if (path == planPath) target = PathCarrot();
+            else TryGetTurnTarget(out target);
+        }
+        Vector2 requested = (target - rear).normalized;
+        // 경로 교체 때도 탐지 방향이 한 프레임에 튀지 않게 제한한다.
+        if (steerDirection.sqrMagnitude < 0.5f) steerDirection = SteeringMath.Forward(rb.rotation);
+        steerDirection = SteeringMath.SlewDirection(steerDirection, requested, steeringAngleRate, Time.fixedDeltaTime);
     }
 
     // ── 겹침 방지 (정해진 경로를 따라가는 상태용) ──
@@ -1535,17 +1722,9 @@ public class CarAI : MonoBehaviour
     // 어느 방향으로 갈지 정한다
     private void ChooseSteering(Vector2 pos, Vector2 dir)
     {
-        bool vertical = Mathf.Abs(dir.x) < 0.5f;
-        float lateralError = Mathf.Abs(LaneCoord(dir) - (vertical ? pos.x : pos.y));
-
         if (!isAvoiding)
         {
-            // 평소: 차선 위의 조금 앞 지점을 쫓아가고, 앞이 막히면 뒤에서 기다린다
-            Vector2 laneTarget;
-            if (!TryGetTurnTarget(pos, out laneTarget))
-                laneTarget = LanePointAhead(pos, dir, Mathf.Max(3f, lateralError * 1.5f + 2f));
-            Vector2 toTarget = laneTarget - pos;
-            Vector2 desired = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : dir;
+            Vector2 desired = steerDirection;
 
             Collider2D blockerAhead;
             float clearAhead = ProbeDistance(pos, desired, out blockerAhead);
@@ -1568,6 +1747,7 @@ public class CarAI : MonoBehaviour
                 isAvoiding = true;
                 EndSteeredTurn();
                 planPath.Clear();
+                detourGoal = null;
                 nextPlanTime = 0f;
                 planFailures = 0;
             }
@@ -1582,11 +1762,16 @@ public class CarAI : MonoBehaviour
         }
 
         // 돌아가는 중: 목적지(차선 위 앞쪽)까지의 빈 길을 찾아 따라간다.
-        // 다른 차들이 움직이면 길이 바뀌므로 주기적으로 다시 찾고, 가던 길이 막히면 바로 다시 찾는다.
-        if (planPath.Count == 0 || Time.time >= nextPlanTime)
+        // 유효한 길은 유지한다. 검사 주기가 와도 막힌 경우에만 교체한다.
+        bool needsPlan = false;
+        if (Time.time >= nextPlanTime)
         {
             nextPlanTime = Time.time + replanInterval;
-            if (!PlanPath(pos, dir))
+            needsPlan = planPath.Count == 0 || !RemainingPlanClear(pos);
+        }
+        if (needsPlan)
+        {
+            if (!PlanPath(pos - SteeringMath.Forward(rb.rotation) * rearAxleOffset, dir))
             {
                 planPath.Clear();
                 steerBlocked = true;
@@ -1602,26 +1787,7 @@ public class CarAI : MonoBehaviour
             planFailures = 0;
         }
 
-        // 길 위에서 이미 지나친 지점은 넘어간다
-        while (planIndex < planPath.Count - 1 && Vector2.Distance(pos, planPath[planIndex]) < 1.3f) planIndex++;
-
-        Vector2 waypoint = planPath[planIndex];
-        bool atEnd = planIndex >= planPath.Count - 1 && Vector2.Distance(pos, waypoint) < 1.6f;
-        if (atEnd)
-        {
-            // 목적지에 도착: 평소 주행으로 돌아간다
-            isAvoiding = false;
-            planPath.Clear();
-            followWaitTimer = 0f;
-            blockedSince = -1f;
-            steerBlocked = false;
-            steerBlocker = null;
-            return;
-        }
-
-        // 길을 따라 조금 앞선 지점을 쫓아서 모퉁이를 둥글게 돈다
-        Vector2 toCarrot = PathCarrot(pos) - pos;
-        steerDirection = toCarrot.sqrMagnitude > 0.0001f ? toCarrot.normalized : dir;
+        if (planPath.Count < 2) { steerBlocked = true; return; }
 
         Collider2D pathBlocker;
         steerClearance = ProbeDistance(pos, steerDirection, out pathBlocker);
@@ -1672,7 +1838,7 @@ public class CarAI : MonoBehaviour
         bool goalFound = false;
         for (float d = planGoalDistance; d <= planGoalDistance + 12f; d += 1f)
         {
-            Vector2Int candidate = PlanCell(LanePointAhead(pos, dir, d));
+            Vector2Int candidate = PlanCell(detourGoal ?? LanePointAhead(pos, dir, d));
             if (IsPlanCellFree(candidate))
             {
                 goal = candidate;
@@ -1681,6 +1847,7 @@ public class CarAI : MonoBehaviour
             }
         }
         if (!goalFound) return false;
+        if (!detourGoal.HasValue) detourGoal = LanePointAhead(PlanCenter(goal), dir, 0f);
 
         // 살피는 범위: 출발점과 목적지를 감싸는 네모에 좌우 여유를 더한 것
         int margin = Mathf.Max(2, planSideCells);
@@ -1749,17 +1916,23 @@ public class CarAI : MonoBehaviour
         planPath.Clear();
         for (PlanNode n = reached; n != null && n.parent != null; n = n.parent) planPath.Add(PlanCenter(n.cell));
         planPath.Reverse();
-        planIndex = 0;
         if (planPath.Count == 0) return false;
 
         SmoothPlanPath(pos); // 각진 길을 곧게 편다
+        Vector2 exit = detourGoal.Value;
+        Vector2 last = planPath[planPath.Count - 1];
+        if (!IsStraightClear(last, exit) || !IsStraightClear(exit, exit + dir * 6f)) return false;
+        planPath.Add(exit);
+        planPath.Add(exit + dir * 6f);
+        planPath.Insert(0, pos);
+        // 새 경로 좌표계에 현재 위치를 투영하여 진행을 이어간다.
+        planDistance = SteeringMath.Project(planPath, pos, 0f, SteeringMath.Length(planPath));
         return true;
     }
 
     // ── 교차로 회전 (자유 조향) ──
     // 회전할 때 따라갈 곡선 위의 지점들. 비어 있으면 회전 중이 아니다.
     private readonly List<Vector2> turnPath = new List<Vector2>();
-    private int turnIndex;
 
     /// <summary>
     /// 교차로 회전을 조향 방식으로 시작한다. 예전처럼 정해진 곡선 위를 미끄러지는 대신,
@@ -1769,56 +1942,36 @@ public class CarAI : MonoBehaviour
     /// </summary>
     private void BeginSteeredTurn(Vector2 exitDir)
     {
-        Vector2 start = transform.position;
-        float exitLane = LaneCoord(exitDir);
-
-        // 모퉁이 지점: 지금 달리던 직선과 나갈 차선이 만나는 곳
-        Vector2 corner = Mathf.Abs(spawnDirection.x) < 0.1f
-            ? new Vector2(start.x, exitLane)
-            : new Vector2(exitLane, start.y);
-        Vector2 end = corner + exitDir * Mathf.Max(3f, intersectionStopDistance);
-
-        turnPath.Clear();
-        const int Samples = 10;
-        for (int i = 1; i <= Samples; i++)
-        {
-            float t = i / (float)Samples;
-            float u = 1f - t;
-            turnPath.Add(u * u * start + 2f * u * t * corner + t * t * end);
-        }
-        turnPath.Add(end + exitDir * 2f); // 차선 위에서 반듯하게 빠져나가도록 조금 더
-        turnIndex = 0;
-
-        // 이제부터 나갈 방향의 도로를 달리는 것으로 본다 (자기 차선도 그 방향 기준으로 잡힌다)
+        Vector2 incoming = SnapToAxis(spawnDirection);
+        Vector2 rear = rb.position - SteeringMath.Forward(rb.rotation) * rearAxleOffset;
+        Vector2 corner = Mathf.Abs(incoming.x) < 0.1f
+            ? new Vector2(LaneCoord(incoming), LaneCoord(exitDir))
+            : new Vector2(LaneCoord(exitDir), LaneCoord(incoming));
+        float minimum = wheelbase / Mathf.Tan(maxSteeringAngle * Mathf.Deg2Rad);
+        float available = Vector2.Dot(corner - rear, incoming);
+        float radius = Mathf.Max(minimum * 1.1f, Mathf.Min(intersectionTurnRadius, available));
+        SteeringMath.BuildTurn(turnPath, rear, incoming, exitDir, corner, radius, 8f);
+        turnDistance = 0f;
         currentDirection = exitDir;
         isAvoiding = false;
         planPath.Clear();
+        detourGoal = null;
         followWaitTimer = 0f;
         blockedSince = -1f;
-
+        nextSteerTime = 0f;
         ChangeState(CarState.Drive);
-        StartBlinker(intent); // 도는 동안 깜빡이를 켠다 (끝나면 끈다)
+        StartBlinker(intent);
         hasTriggeredBlinker = true;
     }
 
-    // 회전 곡선 위에서 지금 쫓아갈 지점. 곡선을 다 돌았으면 false (평소 차선 주행으로 돌아간다).
-    private bool TryGetTurnTarget(Vector2 pos, out Vector2 target)
+    private bool TryGetTurnTarget(out Vector2 target)
     {
-        target = pos;
-        if (turnPath.Count == 0) return false;
-
-        while (turnIndex < turnPath.Count - 1 && Vector2.Distance(pos, turnPath[turnIndex]) < 1.2f) turnIndex++;
-
-        bool finished = turnIndex >= turnPath.Count - 1 && Vector2.Distance(pos, turnPath[turnIndex]) < 1.6f;
-        if (finished)
-        {
-            EndSteeredTurn();
-            return false;
-        }
-
-        target = CarrotOn(turnPath, turnIndex, pos, 2.2f);
+        target = Vector2.zero;
+        if (turnPath.Count < 2) return false;
+        target = CarrotOn(turnPath, trackingDistance);
         return true;
     }
+
 
     private void EndSteeredTurn()
     {
@@ -1829,25 +1982,25 @@ public class CarAI : MonoBehaviour
         hasTriggeredBlinker = false;
     }
 
-    // 길(path)을 따라 lookAhead만큼 앞선 지점. 그 지점까지 곧장 갈 수 없으면 다음 지점을 그대로 돌려준다.
-    private Vector2 CarrotOn(List<Vector2> path, int index, Vector2 pos, float lookAhead)
+    // 진행 거리로 목표점을 계산한다. 장애물 판단으로 목표점을 갑자기 바꾸지 않는다.
+    private Vector2 CarrotOn(List<Vector2> path, float lookAhead)
     {
-        float remaining = lookAhead;
-        Vector2 previous = pos;
-        Vector2 carrot = path[path.Count - 1];
-        for (int k = index; k < path.Count; k++)
-        {
-            float segment = Vector2.Distance(previous, path[k]);
-            if (segment >= remaining)
-            {
-                carrot = Vector2.Lerp(previous, path[k], segment > 0.0001f ? remaining / segment : 1f);
-                break;
-            }
-            remaining -= segment;
-            previous = path[k];
-        }
+        float progress = path == turnPath ? turnDistance : planDistance;
+        return SteeringMath.Sample(path, progress + lookAhead + currentSpeed * trackingTime);
+    }
 
-        return IsStraightClear(pos, carrot) ? carrot : path[index];
+    private bool RemainingPlanClear(Vector2 pos)
+    {
+        if (planPath.Count < 2) return false;
+        Vector2 previous = pos;
+        float end = Mathf.Min(SteeringMath.Length(planPath), planDistance + Mathf.Max(steerProbeDistance, pathLookAhead));
+        for (float s = planDistance + 0.5f; s < end + 0.5f; s += 0.5f)
+        {
+            Vector2 next = SteeringMath.Sample(planPath, Mathf.Min(s, end));
+            if (!IsStraightClear(previous, next)) return false;
+            previous = next;
+        }
+        return true;
     }
 
     // ── 길 다듬기 ──
@@ -1885,7 +2038,6 @@ public class CarAI : MonoBehaviour
 
         planPath.Clear();
         planPath.AddRange(smoothed);
-        planIndex = 0;
     }
 
     // from에서 planPath[toIndex]까지 곧장 가도 되는지 (firstSkipped ~ toIndex-1 지점을 건너뛴다)
@@ -1936,11 +2088,11 @@ public class CarAI : MonoBehaviour
     /// <summary>
     /// 길 위에서 지금 쫓아갈 지점. 다음 지점을 그대로 쫓으면 꺾이는 곳마다 각지게 돌기 때문에,
     /// 길을 따라 pathLookAhead만큼 앞선 지점을 쫓아서 모퉁이를 둥글게 돈다.
-    /// 그 지점까지 곧장 갈 수 없으면(모퉁이 안쪽에 장애물이 있으면) 다음 지점을 그대로 쫓는다.
+    /// 장애물은 별도의 정지 및 재탐색 판단으로 처리한다.
     /// </summary>
-    private Vector2 PathCarrot(Vector2 pos)
+    private Vector2 PathCarrot()
     {
-        return CarrotOn(planPath, planIndex, pos, pathLookAhead);
+        return CarrotOn(planPath, pathLookAhead);
     }
 
     // 이 칸을 차가 지나갈 수 있는지 (차 폭에 여유를 더한 크기로 확인한다)
@@ -2345,6 +2497,14 @@ public class CarAI : MonoBehaviour
         if (useFreeSteering && !isCustomerCar)
         {
             currentDirection = resumeRouteDir;
+            EndSteeredTurn();
+            planPath.Clear();
+            isAvoiding = false;
+            detourGoal = null;
+            steeringAngle = 0f;
+            steerDirection = SteeringMath.Forward(rb.rotation);
+            nextSteerTime = 0f;
+            nextPlanTime = 0f;
             ChangeState(CarState.Drive);
             return;
         }
