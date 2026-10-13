@@ -1363,6 +1363,8 @@ public class CarAI : MonoBehaviour
     [SerializeField] private float planGrassCost = 1.5f;
     [Tooltip("길 위의 빈 공간으로 인정하는 폭 (차 폭에 더하는 여유). 클수록 넓은 길만 고른다")]
     [SerializeField] private float planClearance = 1.0f; // 차 폭 1.5 + 1.0 = 차 길이(2.5): 어느 방향으로 돌아도 들어가는 크기
+    [Tooltip("길을 따라갈 때 이만큼 앞선 지점을 쫓는다. 클수록 모퉁이를 크고 둥글게 돈다")]
+    [SerializeField] private float pathLookAhead = 2.8f;
     [Tooltip("길을 다시 찾는 간격(초). 다른 차가 움직이면 길이 바뀌므로 주기적으로 다시 찾는다")]
     [SerializeField] private float replanInterval = 0.8f;
 
@@ -1606,8 +1608,9 @@ public class CarAI : MonoBehaviour
             return;
         }
 
-        Vector2 toWaypoint = waypoint - pos;
-        steerDirection = toWaypoint.sqrMagnitude > 0.0001f ? toWaypoint.normalized : dir;
+        // 길을 따라 조금 앞선 지점을 쫓아서 모퉁이를 둥글게 돈다
+        Vector2 toCarrot = PathCarrot(pos) - pos;
+        steerDirection = toCarrot.sqrMagnitude > 0.0001f ? toCarrot.normalized : dir;
 
         Collider2D pathBlocker;
         steerClearance = ProbeDistance(pos, steerDirection, out pathBlocker);
@@ -1736,7 +1739,120 @@ public class CarAI : MonoBehaviour
         for (PlanNode n = reached; n != null && n.parent != null; n = n.parent) planPath.Add(PlanCenter(n.cell));
         planPath.Reverse();
         planIndex = 0;
-        return planPath.Count > 0;
+        if (planPath.Count == 0) return false;
+
+        SmoothPlanPath(pos); // 각진 길을 곧게 편다
+        return true;
+    }
+
+    // ── 길 다듬기 ──
+
+    /// <summary>
+    /// 칸 중심을 잇는 각진 길을 다듬는다: 중간 지점을 건너뛰고 곧장 갈 수 있으면 건너뛴다.
+    /// 건너뛰는 직선이 장애물에 걸리지 않아야 하고, 원래 길보다 잔디를 더 밟게 되는 지름길은 쓰지 않는다
+    /// (도로로 돌아가라고 찾은 길을 잔디 대각선으로 바꿔 버리면 안 된다).
+    /// </summary>
+    private void SmoothPlanPath(Vector2 startPos)
+    {
+        if (planPath.Count < 2) return;
+
+        List<Vector2> smoothed = new List<Vector2>(planPath.Count);
+        Vector2 anchor = startPos;
+        int i = 0;
+        while (i < planPath.Count)
+        {
+            // 지금 자리(anchor)에서 곧장 갈 수 있는 가장 먼 지점을 찾는다 (너무 많이 검사하지 않게 8개까지만 내다본다)
+            int best = i;
+            int last = Mathf.Min(planPath.Count - 1, i + 8);
+            for (int j = last; j > i; j--)
+            {
+                if (IsShortcutOk(anchor, i, j))
+                {
+                    best = j;
+                    break;
+                }
+            }
+
+            smoothed.Add(planPath[best]);
+            anchor = planPath[best];
+            i = best + 1;
+        }
+
+        planPath.Clear();
+        planPath.AddRange(smoothed);
+        planIndex = 0;
+    }
+
+    // from에서 planPath[toIndex]까지 곧장 가도 되는지 (firstSkipped ~ toIndex-1 지점을 건너뛴다)
+    private bool IsShortcutOk(Vector2 from, int firstSkipped, int toIndex)
+    {
+        Vector2 to = planPath[toIndex];
+        if (!IsStraightClear(from, to)) return false;
+
+        // 지름길이 밟는 잔디가, 건너뛰는 원래 길이 밟던 잔디보다 많으면 쓰지 않는다
+        int grassOnOriginal = 0;
+        for (int k = firstSkipped; k <= toIndex; k++)
+            if (!IsOnRoad(planPath[k])) grassOnOriginal++;
+
+        float length = Vector2.Distance(from, to);
+        int samples = Mathf.Max(1, Mathf.CeilToInt(length));
+        int grassOnShortcut = 0;
+        for (int k = 1; k <= samples; k++)
+            if (!IsOnRoad(Vector2.Lerp(from, to, k / (float)samples))) grassOnShortcut++;
+
+        return grassOnShortcut <= grassOnOriginal;
+    }
+
+    // 두 지점 사이를 차가 곧장 지나갈 수 있는지 (차 폭에 여유를 둔 띠 안에 장애물과 사람이 없어야 한다)
+    private bool IsStraightClear(Vector2 from, Vector2 to)
+    {
+        Vector2 delta = to - from;
+        float length = delta.magnitude;
+        if (length < 0.05f) return true;
+
+        Vector2 direction = delta / length;
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+        Vector2 size = new Vector2(BodySize().x + planClearance * 0.6f, BodySize().x);
+
+        foreach (RaycastHit2D hit in Physics2D.BoxCastAll(from, size, angle, direction, length))
+        {
+            if (hit.distance <= 0.02f) continue; // 출발 자리에서 이미 닿아 있는 것은 본다고 달라지지 않는다
+            if (IsSolidObstacle(hit.collider)) return false;
+        }
+
+        Vector2 safeSize = size + new Vector2(personMargin * 2f, 0f);
+        foreach (RaycastHit2D hit in Physics2D.BoxCastAll(from, safeSize, angle, direction, length))
+        {
+            if (IsPerson(hit.collider)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 길 위에서 지금 쫓아갈 지점. 다음 지점을 그대로 쫓으면 꺾이는 곳마다 각지게 돌기 때문에,
+    /// 길을 따라 pathLookAhead만큼 앞선 지점을 쫓아서 모퉁이를 둥글게 돈다.
+    /// 그 지점까지 곧장 갈 수 없으면(모퉁이 안쪽에 장애물이 있으면) 다음 지점을 그대로 쫓는다.
+    /// </summary>
+    private Vector2 PathCarrot(Vector2 pos)
+    {
+        Vector2 waypoint = planPath[planIndex];
+
+        float remaining = pathLookAhead;
+        Vector2 previous = pos;
+        Vector2 carrot = planPath[planPath.Count - 1];
+        for (int k = planIndex; k < planPath.Count; k++)
+        {
+            float segment = Vector2.Distance(previous, planPath[k]);
+            if (segment >= remaining)
+            {
+                carrot = Vector2.Lerp(previous, planPath[k], segment > 0.0001f ? remaining / segment : 1f);
+                break;
+            }
+            remaining -= segment;
+            previous = planPath[k];
+        }
+
+        return IsStraightClear(pos, carrot) ? carrot : waypoint;
     }
 
     // 이 칸을 차가 지나갈 수 있는지 (차 폭에 여유를 더한 크기로 확인한다)
