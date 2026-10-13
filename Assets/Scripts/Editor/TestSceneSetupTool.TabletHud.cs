@@ -189,7 +189,7 @@ public static partial class TestSceneSetupTool
         StretchTablet(content.rectTransform, Side - 16f, FooterHeight, Side - 16f, TabletPadHeaderHeight + 40f);
 
         // ── 아래쪽: 닫는 방법 안내 ──
-        TextMeshProUGUI closeHint = CreateTabletText("Close_Hint", inner.transform, font, "R / ESC : 닫기", 22f, TabletDimColor, TextAlignmentOptions.Center);
+        TextMeshProUGUI closeHint = CreateTabletText("Close_Hint", inner.transform, font, "R : 닫기   ESC : 뒤로", 22f, TabletDimColor, TextAlignmentOptions.Center);
         RectTransform hintRt = closeHint.rectTransform;
         hintRt.anchorMin = new Vector2(0f, 0f);
         hintRt.anchorMax = new Vector2(1f, 0f);
@@ -204,6 +204,7 @@ public static partial class TestSceneSetupTool
         so.FindProperty("panel").objectReferenceValue = panel;
         so.FindProperty("pad").objectReferenceValue = body.rectTransform;
         so.FindProperty("contentRoot").objectReferenceValue = content.rectTransform;
+        so.FindProperty("homeScreen").objectReferenceValue = BuildTabletApps(content.rectTransform, font, rounded); // 홈 화면과 앱들 (TestSceneSetupTool.TabletApps.cs)
         so.FindProperty("panelGroup").objectReferenceValue = panelGroup;
         so.FindProperty("contentGroup").objectReferenceValue = contentGroup;
         so.FindProperty("hudRect").objectReferenceValue = hudButton.transform as RectTransform;

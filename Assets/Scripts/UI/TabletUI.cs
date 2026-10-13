@@ -25,6 +25,8 @@ public class TabletUI : MonoBehaviour
     [SerializeField] private CanvasGroup contentGroup;
     [Tooltip("패드 화면 안에서 앞으로 만들 화면들이 들어갈 자리")]
     [SerializeField] private RectTransform contentRoot;
+    [Tooltip("앱 아이콘이 놓인 홈 화면. 앱을 열면 숨기고, 패드를 열 때마다 여기서 시작한다")]
+    [SerializeField] private GameObject homeScreen;
     [Tooltip("패드 바깥의 어두운 배경 (클릭하면 닫힌다)")]
     [SerializeField] private Button backdropButton;
 
@@ -47,6 +49,7 @@ public class TabletUI : MonoBehaviour
     private Vector3 startPosition; // 패드가 출발하는 자리 (HUD의 중심, 패널 기준 좌표)
     private float startScale = 1f; // 패드가 HUD와 같은 크기로 보이는 배율
     private bool pausedTime;
+    private GameObject currentApp; // 지금 열려 있는 앱 화면 (홈 화면이면 null)
 
     /// <summary>패드 화면 안에서 앞으로 만들 화면들이 들어갈 자리.</summary>
     public RectTransform ContentRoot => contentRoot;
@@ -79,7 +82,7 @@ public class TabletUI : MonoBehaviour
         if (Input.GetKeyDown(toggleKey)) Toggle();
 
         // ESC는 PauseManager가 한 곳에서 처리한다. 없는 씬에서만 여기서 닫는다
-        if (IsOpen && Input.GetKeyDown(KeyCode.Escape) && PauseManager.Instance == null) Close();
+        if (IsOpen && Input.GetKeyDown(KeyCode.Escape) && PauseManager.Instance == null) Back();
 
         if (panel == null || !panel.activeSelf) return;
 
@@ -119,6 +122,7 @@ public class TabletUI : MonoBehaviour
             panel.SetActive(true);
             MeasureStart();
             progress = 0f;
+            GoHome(); // 열 때마다 홈 화면에서 시작한다
         }
 
         if (panelGroup != null) panelGroup.blocksRaycasts = true;
@@ -138,6 +142,34 @@ public class TabletUI : MonoBehaviour
         ResumeTime();
         // 돌아가는 동안에는 클릭을 가로채지 않는다. 다 돌아가면 Update에서 FinishClose가 마무리한다
         if (panelGroup != null) panelGroup.blocksRaycasts = false;
+    }
+
+    /// <summary>앱 화면을 연다 (홈 화면이나 열려 있던 다른 앱은 숨긴다).</summary>
+    public void OpenApp(GameObject app)
+    {
+        if (app == null || app == currentApp) return;
+
+        if (currentApp != null) currentApp.SetActive(false);
+        if (homeScreen != null) homeScreen.SetActive(false);
+        currentApp = app;
+        app.SetActive(true);
+    }
+
+    /// <summary>열려 있는 앱을 닫고 홈 화면으로 돌아간다.</summary>
+    public void GoHome()
+    {
+        if (currentApp != null) currentApp.SetActive(false);
+        currentApp = null;
+        if (homeScreen != null) homeScreen.SetActive(true);
+    }
+
+    /// <summary>뒤로 가기(ESC): 앱이 열려 있으면 홈 화면으로, 홈 화면이면 패드를 닫는다.</summary>
+    public void Back()
+    {
+        if (!IsOpen) return;
+
+        if (currentApp != null) GoHome();
+        else Close();
     }
 
     private void FinishClose()

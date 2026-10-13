@@ -136,10 +136,10 @@ public class PauseManager : MonoBehaviour
                 return;
             }
 
-            // 태블릿(패드)도 같은 방식으로 여기서 닫는다
+            // 태블릿(패드)도 같은 방식으로 여기서 처리한다 (앱이 열려 있으면 홈 화면으로, 홈 화면이면 닫는다)
             if (TabletUI.IsOpen)
             {
-                TabletUI.Instance.Close();
+                TabletUI.Instance.Back();
                 return;
             }
 
