@@ -2174,6 +2174,9 @@ public static partial class TestSceneSetupTool
         CreateCarSpawner(carSystem.transform, "Spawner_Down", new Vector2(-0.75f, 40f), Vector2.down, carTemplate);
         CreateCarSpawner(carSystem.transform, "Spawner_Right", new Vector2(-40f, -0.75f), Vector2.right, carTemplate);
         CreateCarSpawner(carSystem.transform, "Spawner_Left", new Vector2(40f, 1.75f), Vector2.left, carTemplate);
+
+        // 도로 지도: 차가 따라갈 차선과 교차로 연결 (지금은 지도만 만들고, 차는 아직 예전 방식으로 달린다). 코드는 TestSceneSetupTool.Roads.cs
+        BuildRoadGraph(carSystem.transform);
         
         // --- 캐나다 구스 생성 (대장 + 아기 구스 1~2마리) ---
         GameObject geeseFlock = new GameObject("CanadaGeese_Flock");
