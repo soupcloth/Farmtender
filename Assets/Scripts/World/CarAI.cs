@@ -105,6 +105,9 @@ public class CarAI : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
+        // 차는 물리 주기(초당 50번)에 맞춰 움직인다. 화면은 그보다 자주 그려지므로, 보간을 켜지 않으면
+        // 움직임이 뚝뚝 끊겨 보인다 (플레이어 캐릭터와 같은 문제, 같은 해결). 보간을 켜면 그 사이를 부드럽게 이어 그린다.
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)

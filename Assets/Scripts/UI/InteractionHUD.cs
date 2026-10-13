@@ -7,6 +7,7 @@ using TMPro;
 /// 안내는 화면 한곳에 고정되지 않고, 상호작용할 대상의 바로 위에 작게 떠서 대상을 따라다닙니다.
 /// 크기는 화면 높이에만 비례하고 UI 크기 설정(UI Scale)과는 무관합니다. 마우스 클릭을 가로채지 않습니다.
 /// </summary>
+[DefaultExecutionOrder(1000)] // 카메라가 이번 프레임 위치로 옮겨진 뒤에 안내 위치를 잡아야 떨리지 않는다
 public class InteractionHUD : MonoBehaviour
 {
     public static InteractionHUD Instance { get; private set; }
@@ -24,6 +25,8 @@ public class InteractionHUD : MonoBehaviour
     private Camera mainCam;
     private Vector3 worldAnchor;       // 안내의 아래쪽 가운데가 놓일 월드 위치 (대상의 바로 위)
     private bool followWorld;
+    private Transform followTarget;    // 움직이는 대상을 따라갈 때 (차량 등). 없으면 worldAnchor에 고정
+    private Vector3 followOffset;
 
     private void Awake()
     {
@@ -88,16 +91,35 @@ public class InteractionHUD : MonoBehaviour
 
         promptText.text = text;
         worldAnchor = worldPosition;
+        followTarget = null;
         followWorld = true;
 
         PanelObject().SetActive(true);
         UpdatePosition(); // 깜빡임 방지를 위해 즉시 위치 갱신
     }
 
+    /// <summary>
+    /// 안내 문구를 움직이는 대상(차량 등) 위에 띄웁니다. 매 프레임 대상의 현재 위치 + offset을 따라가므로
+    /// 대상이 움직여도 끊기지 않고 부드럽게 붙어 다닙니다.
+    /// </summary>
+    public void ShowPrompt(string text, Transform target, Vector3 offset)
+    {
+        if (target == null)
+        {
+            ShowPrompt(text);
+            return;
+        }
+
+        ShowPrompt(text, target.position + offset);
+        followTarget = target;
+        followOffset = offset;
+    }
+
     /// <summary>떠 있는 안내의 위치만 바꿉니다 (대상이 움직이거나 대상이 바뀌었을 때).</summary>
     public void SetAnchor(Vector3 worldPosition)
     {
         worldAnchor = worldPosition;
+        followTarget = null;
     }
 
     /// <summary>위치를 주지 않으면 플레이어 머리 위에 띄웁니다 (대상의 위치를 모르는 호출용).</summary>
@@ -115,6 +137,7 @@ public class InteractionHUD : MonoBehaviour
 
         promptText.text = string.Empty;
         followWorld = false;
+        followTarget = null;
         PanelObject().SetActive(false);
     }
 
@@ -131,6 +154,7 @@ public class InteractionHUD : MonoBehaviour
         if (mainCam == null) mainCam = Camera.main;
         if (mainCam == null) return;
 
+        if (followTarget != null) worldAnchor = followTarget.position + followOffset;
         panelRect.position = mainCam.WorldToScreenPoint(worldAnchor);
 
         // 화면 높이에만 비례하는 크기 (UI 크기 설정이 캔버스 배율을 바꿔도 안내 크기는 그대로다)

@@ -7,6 +7,7 @@ using TMPro;
 /// 대상의 위쪽에 놓이고, 크기는 화면 높이에만 비례합니다 (UI 크기 설정과 무관).
 /// 마우스 클릭을 가로채지 않아서, 툴팁이 떠 있어도 그 뒤의 칸을 그대로 누를 수 있습니다.
 /// </summary>
+[DefaultExecutionOrder(1000)] // 카메라가 이번 프레임 위치로 옮겨진 뒤에 툴팁 위치를 잡아야 떨리지 않는다
 public class FloatingTooltip : MonoBehaviour
 {
     public static FloatingTooltip Instance { get; private set; }

@@ -54,6 +54,8 @@ public class PlayerCarDriver : MonoBehaviour
 
     private CarAI nearbyCar;
     private bool promptShown;
+    private CarAI promptCar;                                               // 안내가 붙어 있는 차
+    private static readonly Vector3 PromptOffset = new Vector3(0f, 1.6f, 0f); // 차 중심에서 안내까지의 높이
     private string shownPromptText;
     private float nextScanTime;
 
@@ -359,16 +361,17 @@ public class PlayerCarDriver : MonoBehaviour
             // 안내가 떠 있는 동안 언어를 바꿔도 바로 반영되게, 글자가 달라지면 다시 보여 준다
             if (!promptShown || text != shownPromptText)
             {
-                // 안내는 탈 수 있는 차 바로 위에 띄운다
-                Vector3 anchor = nearbyCar != null ? nearbyCar.transform.position + new Vector3(0f, 1.6f, 0f) : transform.position + new Vector3(0f, 2.2f, 0f);
-                InteractionHUD.Instance.ShowPrompt(text, anchor);
+                // 안내는 탈 수 있는 차 바로 위에 띄우고, 차가 움직이면 매 프레임 따라간다
+                InteractionHUD.Instance.ShowPrompt(text, nearbyCar != null ? nearbyCar.transform : transform, PromptOffset);
                 promptShown = true;
                 shownPromptText = text;
+                promptCar = nearbyCar;
             }
-            else if (nearbyCar != null)
+            else if (nearbyCar != promptCar)
             {
-                // 차가 움직이면 안내도 따라간다
-                InteractionHUD.Instance.SetAnchor(nearbyCar.transform.position + new Vector3(0f, 1.6f, 0f));
+                // 가까운 차가 다른 차로 바뀌면 안내도 그 차로 옮긴다
+                InteractionHUD.Instance.ShowPrompt(text, nearbyCar != null ? nearbyCar.transform : transform, PromptOffset);
+                promptCar = nearbyCar;
             }
         }
         else if (promptShown)
