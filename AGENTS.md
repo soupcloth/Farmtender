@@ -1,0 +1,101 @@
+# Farmtender 작업 안내 (AI 코딩 도구 공용)
+
+Codex, Claude Code 등 AI 코딩 도구가 이 저장소에서 작업할 때 따르는 규칙과 배경입니다.
+사람이 읽어도 되도록 썼습니다. 규칙을 바꿀 때는 이 파일 하나만 고칩니다 (`CLAUDE.md`는 이 파일을 불러옵니다).
+
+## 프로젝트
+
+- Unity **6000.4.3f1**, 2D 탑다운 게임. 농사를 지어 자기 펍에 재료를 대는 스타듀밸리 풍 게임.
+- 렌더링: URP 2D (Light2D, 블룸). 텍스트: TextMesh Pro.
+- 사용자는 한국어로 대화합니다. 답변도 한국어로 합니다.
+
+## 작업 시작 전
+
+1. 최신 코드를 받습니다: `git fetch --prune origin` 후 작업 브랜치를 `git pull`.
+2. **테스트 씬은 코드로 만듭니다.** `Assets/Scenes/Generated/`는 git에서 제외되어 있고, Unity 메뉴
+   `Tools > Farmtender > Setup Test Scene (전체)`가 매번 빈 씬에서 전부 다시 만듭니다.
+   - 씬 오브젝트를 손으로 고치지 말고 생성 코드(`Assets/Scripts/Editor/TestSceneSetupTool*.cs`)를 고칩니다.
+   - 생성 코드나 컴포넌트의 기본값을 바꾸면 씬을 다시 만들어야 반영된다고 사용자에게 알립니다.
+
+## 폴더
+
+```
+Assets/Scripts/
+├── Brewing/      양조: 솥(BoilKettle), 점화 미니게임, 발효통, 이송 기계, 술통 배송(KegDeliverySystem), 바 선반
+├── Camera/       CameraController
+├── Core/         인터페이스 (IHonkListener, IDrivableCar)
+├── Editor/       TestSceneSetupTool (partial 파일 여러 개: Brewery, PubBar, PubWalls, PubNorthDoor,
+│                 KegDelivery, Lighting, Roads, TabletHud, TabletApps)
+├── Farming/      FarmingManager, CropNode, TileIndicator
+├── Interaction/  IInteractable, ISecondaryInteractable
+├── Inventory/    InventoryManager, ItemData
+├── Managers/     TimeManager, MoneyManager, LocalizationManager(+ .Brewing 등 partial)
+├── Player/       PlayerController, PlayerInteraction, PlayerCarDriver
+├── Save/         SaveManager, GameData (JSON, GameData.version으로 이전 저장 파일 호환)
+├── UI/           HUD, 인벤토리, 일시정지, 태블릿(TabletUI, 상점 앱), 안내 문구
+└── World/        펍 주차장(PubParkingManager), 거위(CanadaGoose), 포탈(TeleportPortal)
+    └── Roads/    차량 AI (아래 참고)
+```
+
+## 주요 시스템
+
+### 차량 (World/Roads)
+
+층을 나눠 만들었습니다. 위 층이 아래 층을 씁니다.
+
+| 파일 | 역할 |
+|---|---|
+| `RoadGraph`, `RoadGraphBuilder` | 도로 지도: 차선, 교차로 안 회전 길(원호), 펍 주차장 출입 자리. 도로 중심선만 주면 자동 생성 |
+| `RoadRoutePlanner` | 목적지까지 거칠 차선 찾기 |
+| `RoadTraffic` | 앞차 따라가기, 교차로 진입 순서(먼저 온 차 먼저, 길이 안 겹치면 동시), 차선 자리 비었는지 |
+| `RoadDriver` (+ `.Obstacles`, `.Maneuver`) | 한 대의 운전 계산. 뒷바퀴 축 기준 자전거 모델, 정지선, 장애물 앞 정지·경적·돌아가기·후진, 차선 밖 움직임 |
+| `PubVisit` | 펍 손님: 주차장 진입 → 주차 → 후진 출차 → 출구 정지선 → 도로 합류 |
+| `RoadReturn`, `FieldPathPlanner` | 도로 밖에 버려진 차가 길을 찾아 도로로 돌아가 원래 목적지로 감 |
+| `RoadCar` | 위 계산을 실제 차(Rigidbody2D)에 적용, 물리 센서, 깜빡이, 플레이어 탑승(IDrivableCar) |
+| `RoadCarSpawner` | 진입 지점마다 차 생성, 일부는 펍 손님 |
+
+- `RoadDriver`, `RoadTraffic`, `RoadGraph`, `PubVisit` 등은 물리·Transform을 쓰지 않는 **순수 계산**입니다.
+  UnityEngine 타입(Vector2, Mathf)만 흉내 내면 Unity 없이 시뮬레이션으로 검증할 수 있습니다. 이 성질을 유지합니다.
+- 예전 차량 코드(`CarAI`, `CarSpawner`, `IntersectionManager`)는 삭제되었습니다. 되살리지 않습니다.
+
+### 맵 배치
+
+- 도로: (0.5, 0.5)에서 만나는 십자 도로, 폭 5칸, 맵 끝 ±40. 우측 통행, 차선은 중심선에서 ±1.25.
+- 펍 건물과 주차장 전체는 `TestSceneSetupTool.cs`의 `PubExteriorX` 하나를 기준으로 따라 움직입니다.
+  위치를 바꿀 때 개별 좌표를 고치지 말고 이 값을 고칩니다.
+- 펍 실내는 (100, 100), 지하 양조장은 (100, 50)에 따로 있고 포탈(TeleportPortal)로 오갑니다.
+
+### 조작
+
+WASD 이동, E/왼쪽 클릭 상호작용, F/오른쪽 클릭 심기·술 뽑기, R 태블릿, I 인벤토리, ESC 닫기/일시정지,
+Space 괭이질, Shift 달리기. 차 안에서는 WASD 운전, Space 핸드브레이크, E 하차.
+
+## 코드 규칙
+
+- **주석과 Tooltip은 한국어**로, 주변 코드와 같은 밀도와 말투로 씁니다. 식별자는 영어.
+- Inspector에서 조정할 값은 `[SerializeField]` + 한국어 `[Tooltip]`으로 둡니다.
+- `public` 멤버와 `[SerializeField]` 필드의 **이름을 바꾸지 않습니다** (씬과 저장 파일의 값이 깨집니다).
+  안 쓰게 된 필드는 지우기 전에 사용자에게 알립니다.
+- 저장 형식을 바꾸면 `GameData.version`을 올리고 예전 파일을 읽을 수 있게 합니다.
+- 새 `.cs` 파일에는 `.meta`가 필요합니다. Unity가 열려 있지 않은 상태에서 만들었다면 `.meta`도 함께 커밋합니다.
+- Unity 6 API: `FindAnyObjectByType` / `FindObjectsByType(FindObjectsInactive.…)`,
+  `ContactFilter2D.noFilter`, `Rigidbody2D.linearVelocity`를 씁니다. `GetInstanceID` 같은 폐기 예정 API는 쓰지 않습니다.
+
+## Git 규칙
+
+- 커밋 메시지와 PR 제목·본문은 **영어**로 씁니다.
+- 브랜치 이름: `feat/`, `fix/`, `hotfix/`, `refactor/`, `docs/`, `test/`, `chore/` 접두사.
+- **머지되지 않은 작업 브랜치가 있으면 새 브랜치를 만들지 말고 그 브랜치에 계속 커밋합니다.**
+  주제가 달라도 마찬가지입니다. 그 브랜치가 머지된 뒤에만 새 브랜치를 만듭니다.
+- `main`에 직접 커밋하지 않습니다. PR로 머지합니다.
+- `docs/base`, `feature/base`, `fix/base`, `test/base`는 기준 브랜치이므로 지우지 않습니다.
+
+## 검증과 보고
+
+- 기본은 Unity 에디터에서 컴파일 오류가 없는지와 실제 동작을 확인하는 것입니다.
+- Unity 에디터를 실행할 수 없는 환경이라면:
+  - Unity가 만든 `Assembly-CSharp.csproj` / `Assembly-CSharp-Editor.csproj`로 `dotnet build`해 컴파일만 확인할 수 있습니다
+    (csproj 안의 Unity 설치 경로가 그 컴퓨터와 맞아야 합니다).
+  - 순수 계산 코드는 Unity 타입을 흉내 낸 작은 콘솔 프로젝트로 시뮬레이션해 검증합니다.
+- 보고할 때 **Unity에서 실제로 확인했는지 여부를 분명히** 적습니다. 확인하지 못한 것은 확인했다고 하지 않습니다.
+- 씬을 다시 만들어야 하는 변경이면 그 사실을 알립니다.
