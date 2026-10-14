@@ -302,19 +302,25 @@ public class PubParkingManager : MonoBehaviour, IParkingLot
 
     // ── 새 방식 차(RoadCar)용 창구 (IParkingLot). 예전 방식 차와 같은 칸 목록을 함께 쓴다 ──
 
-    bool IParkingLot.TryReserve(out int slot, out Vector2 position, out float yaw, out bool northLane)
+    bool IParkingLot.TryReserveOnLane(bool northLane, out int slot, out Vector2 position, out float yaw)
     {
+        ParkingLane wanted = northLane ? ParkingLane.North : ParkingLane.South;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            ParkingSlot candidate = slots[i];
+            if (candidate.isOccupied || candidate.isReserved || candidate.spot == null || candidate.lane != wanted) continue;
+
+            candidate.isReserved = true;
+            slot = i;
+            position = candidate.spot.position;
+            yaw = candidate.spot.eulerAngles.z; // 주차했을 때 차가 향하는 각도 (0 = 위쪽)
+            return true;
+        }
+
+        slot = -1;
         position = Vector2.zero;
         yaw = 0f;
-        northLane = false;
-
-        Transform spot;
-        if (!TryReserveSlot(out spot, out slot) || spot == null) return false;
-
-        position = spot.position;
-        yaw = spot.eulerAngles.z; // 주차했을 때 차가 향하는 각도 (0 = 위쪽)
-        northLane = slots[slot].lane == ParkingLane.North;
-        return true;
+        return false;
     }
 
     void IParkingLot.Occupy(int slot) { OccupySlot(slot); }
