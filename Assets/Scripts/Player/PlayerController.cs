@@ -8,8 +8,10 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float moveSpeed = 4f;
     [Tooltip("쉬프트를 누르고 있을 때의 달리기 속도")]
     [SerializeField] private float runSpeed = 8.5f;
-    [Tooltip("달리는 동안 걷기 애니메이션 재생 속도 배율 (걷기는 1)")]
+    [Tooltip("옆으로 달리는 동안 걷기 애니메이션 재생 속도 배율 (걷기는 1)")]
     [SerializeField] private float runAnimSpeed = 2f;
+    [Tooltip("위/아래로 달리는 동안 걷기 애니메이션 재생 속도 배율 (걷기는 1)")]
+    [SerializeField] private float frontRunAnimSpeed = 1.5f;
 
     [Header("Smoothness")]
     [Tooltip("버튼을 누를 때 목표 속도에 도달하는 가속도")]
@@ -84,9 +86,9 @@ public class PlayerController : MonoBehaviour
         animator.SetInteger(FacingHash, side ? FacingSide : FacingDown);
         if (spriteRenderer != null) spriteRenderer.flipX = side && lastFacingDirection.x < 0f;
 
-        // 달리기(Shift)는 걷기보다 애니메이션도 더 빠르게 재생한다
+        // 달리기(Shift)는 걷기보다 애니메이션도 더 빠르게 재생한다 (위/아래와 옆의 배율이 따로 있다)
         bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-        animator.SetFloat(AnimSpeedHash, running ? runAnimSpeed : 1f);
+        animator.SetFloat(AnimSpeedHash, running ? (side ? runAnimSpeed : frontRunAnimSpeed) : 1f);
     }
 
     private void FixedUpdate()
