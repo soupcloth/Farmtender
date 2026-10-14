@@ -30,6 +30,7 @@ public static class PlayerAnimationSetupTool
     private const int CellSize = 32;
     private const int PixelsPerUnit = 16;
     private const float WalkFps = 10f; // 걷기 기준 프레임레이트: 4프레임 한 바퀴 0.4초 (달리기는 Animator 속도 배율로 더 빠르게)
+    private const float SideWalkFps = 8f; // 옆 걷기는 몸이 앞뒤로 크게 움직여 조금 느리게: 한 바퀴 0.5초
 
     /// <summary>
     /// 시트 슬라이스 → 클립 생성 → 컨트롤러 생성까지 한 번에 수행한다. 시트가 없으면 false.
@@ -65,7 +66,7 @@ public static class PlayerAnimationSetupTool
         Sprite[] sideFrames = File.Exists(SideSheetPath) ? SliceWalkSheet(SideSheetPath, "Racoon_walk_side") : null;
         if (sideFrames != null && sideFrames.Length > 0)
         {
-            sideWalkClip = CreateOrUpdateClip(SideWalkClipPath, sideFrames, WalkFps, true);
+            sideWalkClip = CreateOrUpdateClip(SideWalkClipPath, sideFrames, SideWalkFps, true);
             Sprite sideIdleSprite = TestSceneSetupTool.LoadPixelSprite(SideIdleSpritePath, PixelsPerUnit, pivotBottom: true);
             if (sideIdleSprite == null) sideIdleSprite = sideFrames[0];
             sideIdleClip = CreateOrUpdateClip(SideIdleClipPath, new[] { sideIdleSprite }, WalkFps, true);

@@ -7,9 +7,9 @@ public class PlayerController : MonoBehaviour
     [Header("Movement Settings")]
     [SerializeField] private float moveSpeed = 4f;
     [Tooltip("쉬프트를 누르고 있을 때의 달리기 속도")]
-    [SerializeField] private float runSpeed = 7f;
+    [SerializeField] private float runSpeed = 8.5f;
     [Tooltip("달리는 동안 걷기 애니메이션 재생 속도 배율 (걷기는 1)")]
-    [SerializeField] private float runAnimSpeed = 1.7f;
+    [SerializeField] private float runAnimSpeed = 2f;
 
     [Header("Smoothness")]
     [Tooltip("버튼을 누를 때 목표 속도에 도달하는 가속도")]
