@@ -9,6 +9,7 @@ using UnityEngine;
 /// <summary>
 /// 플레이어 애니메이션 준비 (메뉴는 없고, 'Setup Test Scene'이 호출한다).
 /// 라쿤 걷기 스프라이트 시트(Multiple)를 32x32 그리드로 슬라이스하고,
+/// (정면 = 아래, 옆 = 오른쪽 기준. 왼쪽은 PlayerController가 SpriteRenderer.flipX로 뒤집는다)
 /// 애니메이션 클립/애니메이터 컨트롤러를 만든다. 이미 있으면 갱신한다(여러 번 실행해도 안전).
 /// 'Setup Test Scene'이 Player를 만들 때도 EnsurePlayerAnimation()을 호출해 Animator를 연결한다.
 /// </summary>
@@ -16,10 +17,14 @@ public static class PlayerAnimationSetupTool
 {
     public const string SheetPath = "Assets/Sprites/Characters/Racoon_walking_down-sheet.png";
     public const string IdleSpritePath = "Assets/Sprites/Characters/_Pose_Racoon_idle.png";
+    public const string SideSheetPath = "Assets/Sprites/Characters/_Pose_Racoon_sidewalking.png";
+    public const string SideIdleSpritePath = "Assets/Sprites/Characters/_Pose_Racoon_sideidle.png";
 
     public const string AnimFolder = "Assets/Animations";
     public const string WalkClipPath = AnimFolder + "/Raccoon_Walk_Down.anim";
     public const string IdleClipPath = AnimFolder + "/Raccoon_Idle_Down.anim";
+    public const string SideWalkClipPath = AnimFolder + "/Raccoon_Walk_Side.anim";
+    public const string SideIdleClipPath = AnimFolder + "/Raccoon_Idle_Side.anim";
     public const string ControllerPath = AnimFolder + "/Raccoon_AnimatorController.controller";
 
     private const int CellSize = 32;
@@ -40,7 +45,7 @@ public static class PlayerAnimationSetupTool
             return false;
         }
 
-        Sprite[] walkFrames = SliceWalkSheet();
+        Sprite[] walkFrames = SliceWalkSheet(SheetPath, "Racoon_walk_down");
         if (walkFrames == null || walkFrames.Length == 0) return false;
         firstFrame = walkFrames[0];
 
@@ -54,7 +59,23 @@ public static class PlayerAnimationSetupTool
         if (idleSprite == null) idleSprite = walkFrames[0];
         AnimationClip idleClip = CreateOrUpdateClip(IdleClipPath, new[] { idleSprite }, WalkFps, true);
 
-        controller = BuildController(idleClip, walkClip);
+        // 옆(오른쪽) 걷기/대기: 시트가 없으면 옆 상태 없이 정면만 쓴다
+        AnimationClip sideWalkClip = null;
+        AnimationClip sideIdleClip = null;
+        Sprite[] sideFrames = File.Exists(SideSheetPath) ? SliceWalkSheet(SideSheetPath, "Racoon_walk_side") : null;
+        if (sideFrames != null && sideFrames.Length > 0)
+        {
+            sideWalkClip = CreateOrUpdateClip(SideWalkClipPath, sideFrames, WalkFps, true);
+            Sprite sideIdleSprite = TestSceneSetupTool.LoadPixelSprite(SideIdleSpritePath, PixelsPerUnit, pivotBottom: true);
+            if (sideIdleSprite == null) sideIdleSprite = sideFrames[0];
+            sideIdleClip = CreateOrUpdateClip(SideIdleClipPath, new[] { sideIdleSprite }, WalkFps, true);
+        }
+        else
+        {
+            Debug.LogWarning($"[PlayerAnimationSetupTool] 옆 걷기 시트가 없어 정면 애니메이션만 씁니다: {SideSheetPath}");
+        }
+
+        controller = BuildController(idleClip, walkClip, sideIdleClip, sideWalkClip);
         AssetDatabase.SaveAssets();
         return controller != null;
     }
@@ -63,10 +84,10 @@ public static class PlayerAnimationSetupTool
     //  스프라이트 시트 임포트 + 슬라이스
     // ═══════════════════════════════════════════════════════════
 
-    private static Sprite[] SliceWalkSheet()
+    private static Sprite[] SliceWalkSheet(string sheetPath, string spritePrefix)
     {
-        AssetDatabase.ImportAsset(SheetPath, ImportAssetOptions.ForceUpdate);
-        TextureImporter importer = AssetImporter.GetAtPath(SheetPath) as TextureImporter;
+        AssetDatabase.ImportAsset(sheetPath, ImportAssetOptions.ForceUpdate);
+        TextureImporter importer = AssetImporter.GetAtPath(sheetPath) as TextureImporter;
         if (importer == null) return null;
 
         // 1) 텍스처 임포트 설정
@@ -84,7 +105,7 @@ public static class PlayerAnimationSetupTool
         Texture2D probe = new Texture2D(2, 2);
         try
         {
-            probe.LoadImage(File.ReadAllBytes(SheetPath));
+            probe.LoadImage(File.ReadAllBytes(sheetPath));
             width = probe.width;
             height = probe.height;
         }
@@ -117,7 +138,7 @@ public static class PlayerAnimationSetupTool
         {
             for (int col = 0; col < columns; col++)
             {
-                string spriteName = $"Racoon_walk_down_{index}";
+                string spriteName = $"{spritePrefix}_{index}";
                 rects.Add(new SpriteRect
                 {
                     name = spriteName,
@@ -135,7 +156,7 @@ public static class PlayerAnimationSetupTool
         importer.SaveAndReimport();
 
         // 4) 슬라이스된 스프라이트 로드 (이름의 번호 순)
-        return AssetDatabase.LoadAllAssetRepresentationsAtPath(SheetPath)
+        return AssetDatabase.LoadAllAssetRepresentationsAtPath(sheetPath)
             .OfType<Sprite>()
             .OrderBy(s => ExtractIndex(s.name))
             .ToArray();
@@ -187,7 +208,12 @@ public static class PlayerAnimationSetupTool
         return clip;
     }
 
-    private static RuntimeAnimatorController BuildController(AnimationClip idleClip, AnimationClip walkClip)
+    // 애니메이터 Facing 값 (PlayerController와 같은 번호를 쓴다)
+    public const int FacingDown = 0;
+    public const int FacingSide = 1;
+
+    private static RuntimeAnimatorController BuildController(AnimationClip idleClip, AnimationClip walkClip,
+        AnimationClip sideIdleClip, AnimationClip sideWalkClip)
     {
         // 이미 있는 컨트롤러는 새로 만들지 않고 필요한 부분만 채운다.
         // (매번 다시 만들면 내부 fileID가 바뀌어 같은 내용인데도 git 변경/충돌이 생긴다)
@@ -200,25 +226,93 @@ public static class PlayerAnimationSetupTool
         EnsureParameter(controller, "IsMoving", AnimatorControllerParameterType.Bool, 0f);
         // 걷기/달리기 재생 속도 배율 (걷기 1, 달리기는 PlayerController가 더 큰 값을 전달)
         EnsureParameter(controller, "AnimSpeed", AnimatorControllerParameterType.Float, 1f);
+        // 바라보는 쪽: 0 정면(아래), 1 옆. 위쪽 시트가 생기면 2를 더한다.
+        EnsureParameter(controller, "Facing", AnimatorControllerParameterType.Int, 0f);
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        bool hasSide = sideIdleClip != null && sideWalkClip != null;
 
-        // 지금은 정면(아래) 걷기만 있다. 다른 방향 시트가 생기면 Walk_Down을 MoveX/MoveY 4방향 Blend Tree로 바꾸면 된다.
         AnimatorState idle = FindOrAddState(sm, "Idle_Down");
         SetMotionIfChanged(idle, idleClip);
 
         AnimatorState walk = FindOrAddState(sm, "Walk_Down");
         SetMotionIfChanged(walk, walkClip);
-        if (!walk.speedParameterActive) walk.speedParameterActive = true;
-        if (walk.speedParameter != "AnimSpeed") walk.speedParameter = "AnimSpeed";
+        EnsureSpeedParameter(walk);
 
         if (sm.defaultState != idle) sm.defaultState = idle;
 
-        EnsureTransition(idle, walk, AnimatorConditionMode.If);
-        EnsureTransition(walk, idle, AnimatorConditionMode.IfNot);
+        // 예전에는 Idle_Down ↔ Walk_Down을 IsMoving만으로 오갔다. 이제는 Any State에서
+        // (움직임, 방향) 조합마다 한 상태로 바로 가므로 예전 연결은 지운다.
+        RemoveStateTransitions(idle);
+        RemoveStateTransitions(walk);
+
+        // 옆 시트가 없으면 방향 조건 없이 정면 상태만 쓴다
+        int downFacing = hasSide ? FacingDown : -1;
+        EnsureAnyStateTransition(sm, idle, false, downFacing);
+        EnsureAnyStateTransition(sm, walk, true, downFacing);
+
+        if (hasSide)
+        {
+            AnimatorState sideIdle = FindOrAddState(sm, "Idle_Side");
+            SetMotionIfChanged(sideIdle, sideIdleClip);
+
+            AnimatorState sideWalk = FindOrAddState(sm, "Walk_Side");
+            SetMotionIfChanged(sideWalk, sideWalkClip);
+            EnsureSpeedParameter(sideWalk);
+
+            EnsureAnyStateTransition(sm, sideIdle, false, FacingSide);
+            EnsureAnyStateTransition(sm, sideWalk, true, FacingSide);
+        }
 
         EditorUtility.SetDirty(controller);
         return controller;
+    }
+
+    // 걷기 상태는 AnimSpeed로 재생 속도를 바꾼다 (달리기 = 같은 클립을 더 빠르게)
+    private static void EnsureSpeedParameter(AnimatorState state)
+    {
+        if (!state.speedParameterActive) state.speedParameterActive = true;
+        if (state.speedParameter != "AnimSpeed") state.speedParameter = "AnimSpeed";
+    }
+
+    private static void RemoveStateTransitions(AnimatorState state)
+    {
+        foreach (AnimatorStateTransition transition in state.transitions.ToArray())
+            state.RemoveTransition(transition);
+    }
+
+    /// <summary>
+    /// Any State → to 연결을 하나 두고 조건을 (IsMoving, Facing)으로 맞춘다. facing이 음수면 방향 조건을 걸지 않는다.
+    /// 같은 상태로 다시 들어가지 않게 해서, 조건이 계속 참이어도 클립이 처음부터 다시 재생되지 않는다.
+    /// </summary>
+    private static void EnsureAnyStateTransition(AnimatorStateMachine sm, AnimatorState to, bool moving, int facing)
+    {
+        List<AnimatorCondition> wanted = new List<AnimatorCondition>
+        {
+            new AnimatorCondition { mode = moving ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, parameter = "IsMoving", threshold = 0f }
+        };
+        if (facing >= 0)
+            wanted.Add(new AnimatorCondition { mode = AnimatorConditionMode.Equals, parameter = "Facing", threshold = facing });
+
+        AnimatorStateTransition transition = sm.anyStateTransitions.FirstOrDefault(t => t.destinationState == to);
+        if (transition == null) transition = sm.AddAnyStateTransition(to);
+
+        if (transition.hasExitTime) transition.hasExitTime = false;
+        if (transition.duration != 0f) transition.duration = 0f;
+        if (transition.canTransitionToSelf) transition.canTransitionToSelf = false;
+        if (!SameConditions(transition.conditions, wanted)) transition.conditions = wanted.ToArray();
+    }
+
+    private static bool SameConditions(AnimatorCondition[] current, List<AnimatorCondition> wanted)
+    {
+        if (current.Length != wanted.Count) return false;
+        for (int i = 0; i < current.Length; i++)
+        {
+            if (current[i].mode != wanted[i].mode || current[i].parameter != wanted[i].parameter
+                || !Mathf.Approximately(current[i].threshold, wanted[i].threshold))
+                return false;
+        }
+        return true;
     }
 
     private static void EnsureParameter(AnimatorController controller, string name, AnimatorControllerParameterType type, float defaultFloat)
@@ -240,17 +334,6 @@ public static class PlayerAnimationSetupTool
     private static void SetMotionIfChanged(AnimatorState state, Motion motion)
     {
         if (state.motion != motion) state.motion = motion;
-    }
-
-    private static void EnsureTransition(AnimatorState from, AnimatorState to, AnimatorConditionMode mode)
-    {
-        foreach (AnimatorStateTransition existing in from.transitions)
-            if (existing.destinationState == to) return;
-
-        AnimatorStateTransition transition = from.AddTransition(to);
-        transition.hasExitTime = false;
-        transition.duration = 0f;
-        transition.AddCondition(mode, 0f, "IsMoving");
     }
 
     private static void EnsureFolder(string folderPath)

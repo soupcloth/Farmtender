@@ -29,12 +29,18 @@ public class PlayerController : MonoBehaviour
     private static readonly int MoveYHash = Animator.StringToHash("MoveY");
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
     private static readonly int AnimSpeedHash = Animator.StringToHash("AnimSpeed");
+    private static readonly int FacingHash = Animator.StringToHash("Facing");
+    // Facing 값: 0 정면(아래), 1 옆 (PlayerAnimationSetupTool.FacingDown/FacingSide와 같은 번호)
+    private const int FacingDown = 0;
+    private const int FacingSide = 1;
     private Animator animator;
+    private SpriteRenderer spriteRenderer;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
+        spriteRenderer = GetComponent<SpriteRenderer>();
     }
 
     private void Update()
@@ -71,6 +77,12 @@ public class PlayerController : MonoBehaviour
         // 멈춰 있어도 마지막으로 바라본 방향을 유지해야 대기 모션이 방향을 따른다
         animator.SetFloat(MoveXHash, lastFacingDirection.x);
         animator.SetFloat(MoveYHash, lastFacingDirection.y);
+
+        // 옆 모습은 오른쪽 기준 그림이라 왼쪽은 좌우로 뒤집는다.
+        // 대각선도 옆 모습을 쓴다 (위쪽 그림이 아직 없고, 걷는 방향이 옆으로 보이는 편이 자연스럽다).
+        bool side = Mathf.Abs(lastFacingDirection.x) > 0.01f;
+        animator.SetInteger(FacingHash, side ? FacingSide : FacingDown);
+        if (spriteRenderer != null) spriteRenderer.flipX = side && lastFacingDirection.x < 0f;
 
         // 달리기(Shift)는 걷기보다 애니메이션도 더 빠르게 재생한다
         bool running = moving && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
