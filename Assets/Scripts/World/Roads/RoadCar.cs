@@ -43,11 +43,15 @@ public class RoadCar : MonoBehaviour, IRoadSensor
     private Rigidbody2D rb;
     private bool driving;
     private PubVisit pubVisit; // 펍에 들르는 차만 가진다
+    private Color normalColor = Color.white;
 
     public RoadDriver Driver => driver;
 
     private void Awake()
     {
+        SpriteRenderer body = GetComponent<SpriteRenderer>();
+        if (body != null) normalColor = body.color; // 원래 색 (손님 차는 만들어진 뒤에 다른 색으로 칠해진다)
+
         rb = GetComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
         rb.interpolation = RigidbodyInterpolation2D.Interpolate; // 물리 간격 사이를 부드럽게 이어 그린다
@@ -149,6 +153,13 @@ public class RoadCar : MonoBehaviour, IRoadSensor
             pubVisit.Step(Time.fixedDeltaTime);
             if (pubVisit.State == PubVisit.Phase.Done)
             {
+                // 들르지 못하고 지나가는 경우: 까닭을 콘솔에 남기고, 손님 차 색을 보통 차 색으로 되돌린다
+                if (pubVisit.SkippedReason != null)
+                {
+                    Debug.Log("[RoadCar] " + name + ": 펍에 들르지 않고 지나갑니다 (" + pubVisit.SkippedReason + ")");
+                    SpriteRenderer body = GetComponent<SpriteRenderer>();
+                    if (body != null) body.color = normalColor;
+                }
                 pubVisit = null; // 펍 방문이 끝났다: 이제 보통 차처럼 달린다
                 settings.allowReroute = true;
             }

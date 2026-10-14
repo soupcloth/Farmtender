@@ -34,6 +34,9 @@ public class PubVisit
 
     public Phase State { get; private set; }
 
+    /// <summary>펍에 들르지 않고 지나가기로 했다면 그 까닭 (들렀거나 아직 가는 중이면 null).</summary>
+    public string SkippedReason { get; private set; }
+
     /// <summary>주차장 안에서의 속도.</summary>
     public float lotSpeed = 2.4f;
     /// <summary>뒤로 빠져나올 때의 속도.</summary>
@@ -46,7 +49,8 @@ public class PubVisit
     private const float TurnLead = 1.7f;      // 통로 x의 이만큼 앞에서 꺾기 시작한다
     private const float CornerRadius = 1.4f;  // 주차장 안 모퉁이의 둥글기
     private const float MergeRadius = 2.6f;   // 도로에 합류할 때 도는 반경
-    private const int MaxArriving = 3;        // 한꺼번에 주차장으로 들어가는 중일 수 있는 차의 수
+    private const int MaxEntering = 5;        // 주차장 안에서 칸으로 가는 중일 수 있는 차의 수
+    private const int MaxInCorridor = 3;      // 들어가는 통로에 함께 있을 수 있는 차의 수 (이보다 많으면 뒤차가 도로에 걸친다)
     private const float BackOutRun = 2.2f;    // 뒤로 빠져나와 통로에 섰을 때, 칸에서 옆으로 떨어진 거리
 
     private readonly RoadDriver driver;
@@ -61,7 +65,13 @@ public class PubVisit
     private float slotLaneY;
     private float timer;
     private bool mergeLeft;
+    private bool mergeChosen;
     private bool setApproach;
+
+    // 이 차가 곧 지나갈 자리들 (뒷바퀴 축 기준, 0.75칸 간격). 주차장 안에서 서로 길이 겹치는 차끼리 순서를 정하는 데 쓴다
+    private const int ClaimCount = 7;
+    private const float ClaimStep = 0.75f;
+    private readonly Vector2[] claims = new Vector2[ClaimCount];
     private bool setHold;
 
     // 뒤로 빠져나오는 동안 이 차가 쓸어 지나가는 자리 (다른 차들은 이 자리에 들어오지 않고 앞에서 기다린다)
@@ -96,6 +106,8 @@ public class PubVisit
         if (setHold) driver.Hold = false;
         setHold = false;
         driver.HasSignalOverride = false;
+        if (setApproach) driver.HasApproachPoint = false; // 꺾을 자리에 맞춰 속도를 줄이던 것을 푼다
+        setApproach = false;
     }
 
     // 깜빡이를 직접 켠다 (꺾기 전에 미리 알리는 용도)
@@ -116,6 +128,7 @@ public class PubVisit
     /// <summary>매 물리 프레임, 운전자의 Step보다 먼저 부른다.</summary>
     public void Step(float dt)
     {
+        for (int i = 0; i < ClaimCount; i++) claims[i] = driver.ManeuverPointAhead(i * ClaimStep);
         UpdateHold();
         switch (State)
         {
@@ -147,29 +160,19 @@ public class PubVisit
                 break;
 
             case Phase.Leaving:
-                // 출구 정지선이 가까워지면 나갈 방향의 깜빡이를 켠다
-                if (driver.Maneuvering && driver.ManeuverRemaining < 7f) Signal(mergeLeft);
+                // 출구 정지선이 가까워지면 나갈 방향을 정하고 깜빡이를 켠다. 한 번 정하면 바꾸지 않는다
+                if (!mergeChosen && driver.Maneuvering && driver.ManeuverRemaining < 7f) ChooseMergeDirection();
                 if (!driver.ManeuverDone) break;
                 driver.Parked = true; // 정지선에 서서 기다린다
-                Signal(mergeLeft);
+                if (!mergeChosen) ChooseMergeDirection();
                 timer = 0.5f;
                 State = Phase.WaitingToMerge;
                 break;
 
             case Phase.WaitingToMerge:
                 timer -= dt;
-                if (timer > 0f) break;
-                if (IsMergeClear())
-                {
-                    BeginMerge();
-                }
-                else
-                {
-                    // 가려던 쪽이 막혀 있으면 반대쪽으로 나가 본다 (출구에서 오래 서 있으면 주차장 안이 밀린다)
-                    mergeLeft = !mergeLeft;
-                    Signal(mergeLeft);
-                    timer = 2f;
-                }
+                // 한 번 켠 깜빡이의 방향으로만 나간다: 그쪽에 오는 차가 없을 때까지 기다린다
+                if (timer <= 0f && IsMergeClear()) BeginMerge();
                 break;
 
             case Phase.Merging:
@@ -207,17 +210,13 @@ public class PubVisit
 
         if (slot < 0)
         {
-            // 들어가는 중인 차가 이미 많으면 들르지 않는다 (들어가는 통로가 꽉 차서 도로까지 줄이 밀리는 것을 막는다)
-            int arriving = 0;
-            foreach (PubVisit other in lotVisits)
-                if (other != this && other.slot >= 0 && (other.State == Phase.Approaching || other.State == Phase.Entering)) arriving++;
-
-            bool northLane = false;
-            if (arriving >= MaxArriving || !lot.TryReserve(out slot, out slotPosition, out slotYaw, out northLane))
+            bool northLane;
+            if (!lot.TryReserve(out slot, out slotPosition, out slotYaw, out northLane))
             {
-                // 빈 칸이 없다(또는 들어가는 줄이 길다): 그냥 지나간다
+                // 빈 칸이 없다: 그냥 지나간다
                 slot = -1;
                 driver.HasApproachPoint = false;
+                SkippedReason = "빈 주차칸이 없음";
                 Finish();
                 return;
             }
@@ -227,11 +226,13 @@ public class PubVisit
         Vector2 turnPoint = fromEast
             ? new Vector2(layout.enterX + TurnLead, layout.westLaneY)
             : new Vector2(layout.enterX - TurnLead, layout.eastLaneY);
-        bool clear = fromEast || IsZoneClear(true, layout.westLaneY, layout.enterX, 16f);
+        // 들어가는 통로 어귀가 막혀 있으면 들어가지 않는다 (도로 위에 걸쳐 서게 되므로)
+        bool entryBlocked = IsEntryBlocked();
+        bool oncomingClear = fromEast || IsZoneClear(true, layout.westLaneY, layout.enterX, 16f); // 가로지를 반대 차선에 오는 차가 없는지
 
         // 꺾을 자리에 천천히 닿도록 한다. 반대 차선에 오는 차가 있으면 그 자리에 서서 기다린다
         driver.ApproachPoint = turnPoint;
-        driver.ApproachSpeed = clear ? 1.8f : 0f;
+        driver.ApproachSpeed = oncomingClear ? 1.8f : 0f;
         driver.HasApproachPoint = true;
         setApproach = true;
         // 꺾을 자리가 가까워지면 깜빡이를 켠다: 서쪽에서 온 차는 왼쪽, 동쪽에서 온 차는 오른쪽으로 꺾어 들어간다.
@@ -239,7 +240,36 @@ public class PubVisit
         if (Vector2.Dot(turnPoint - rear, forward) < 8f) Signal(fromWest);
         else driver.HasSignalOverride = false;
 
-        if (clear && Vector2.Dot(turnPoint - rear, forward) <= 0.15f) BeginEnter(rear, forward);
+        if (Vector2.Dot(turnPoint - rear, forward) > 0.15f) return; // 아직 꺾을 자리가 아니다
+
+        if (entryBlocked)
+        {
+            // 통로가 막혀 있는데 도로 위에 서서 기다리면 뒤차들까지 막힌다: 이번에는 들르지 않고 지나간다
+            SkippedReason = "주차장 통로 어귀가 막혀 있음";
+            Cancel();
+        }
+        else if (oncomingClear)
+        {
+            BeginEnter(rear, forward);
+        }
+        // 반대 차선에 오는 차가 있으면 꺾을 자리에 서서 기다린다 (ApproachSpeed가 0이라 그 자리에 선다)
+    }
+
+    // 지금 들어가면 도로 위에 걸쳐 서게 될 수 있는지: 들어가는 통로에 이미 차가 여럿 있거나, 주차장 안에 칸으로 가는 차가 너무 많을 때.
+    // 통로는 차 두세 대 길이라서, 앞차들이 통로 안에서 멈추면 뒤차는 도로를 벗어나지 못한다
+    private bool IsEntryBlocked()
+    {
+        int entering = 0, inCorridor = 0;
+        foreach (PubVisit other in lotVisits)
+        {
+            if (other == this || other.State != Phase.Entering) continue;
+            entering++;
+            // 들어가는 통로의 아래쪽 구간(도로에서 첫 번째 주차장 통로까지)에 아직 있는 차만 센다.
+            // 그 위로 올라간 차는 멈춰 서더라도 뒤에 자리가 남는다
+            Vector2 position = other.driver.Position;
+            if (position.x > layout.enterX - 1.5f && position.y < layout.laneSouthY + 1.5f) inCorridor++;
+        }
+        return inCorridor >= MaxInCorridor || entering >= MaxEntering;
     }
 
     private Vector2 SlotForward()
@@ -338,6 +368,35 @@ public class PubVisit
                     hold = other.InZone(driver.ManeuverPointAhead(ahead), 0.9f);
                 if (hold) break;
             }
+
+            // 주차장 안을 지나가는 다른 차와 곧 지나갈 자리가 겹치면, 그 자리에 늦게 닿는 쪽이 기다린다
+            // (통로가 만나는 곳에서 옆구리를 스치거나, 앞차 꼬리에 바짝 붙는 일을 막는다)
+            foreach (PubVisit other in lotVisits)
+            {
+                if (hold) break;
+                if (other == this || !(other.IsLotTraveler || other.State == Phase.WaitingToMerge)) continue;
+
+                // 같은 방향으로 내 앞을 가는 차는 여기서 따지지 않는다: 앞을 살피는 것만으로 간격이 지켜지고,
+                // 그래야 통로에 줄을 설 때 촘촘히 붙어 설 수 있다. 여기서는 길이 옆에서 만나는 차만 본다
+                Vector2 toOther = other.driver.Position - driver.Position;
+                if (Vector2.Dot(driver.Forward, other.driver.Forward) > 0.9f && Vector2.Dot(toOther, driver.Forward) > 0f
+                    && Mathf.Abs(driver.Forward.x * toOther.y - driver.Forward.y * toOther.x) < 1f) continue;
+
+                float best = 1.9f * 1.9f;
+                int mine = -1, theirs = -1;
+                for (int i = 1; i < ClaimCount; i++)
+                {
+                    for (int k = 0; k < ClaimCount; k++)
+                    {
+                        float sqr = (claims[i] - other.claims[k]).sqrMagnitude;
+                        if (sqr >= best) continue;
+                        best = sqr;
+                        mine = i;
+                        theirs = k;
+                    }
+                }
+                if (mine >= 0 && (mine > theirs || (mine == theirs && driver.Id > other.driver.Id))) hold = true;
+            }
         }
 
         if (hold || setHold) driver.Hold = hold;
@@ -354,8 +413,21 @@ public class PubVisit
             new Vector2(layout.exitX, layout.exitStopY + driver.FrontFromAxle),
         };
         driver.BeginManeuver(RoundCorners(corners, CornerRadius), false, lotSpeed, true);
-        mergeLeft = random.NextDouble() < 0.5; // 도로에 나가서 갈 방향 (막혀 있으면 정지선에서 바꾼다)
+        mergeChosen = false;
         State = Phase.Leaving;
+    }
+
+    // 도로에 나가서 갈 방향을 정하고 깜빡이를 켠다. 지금 한쪽만 비어 있으면 그쪽으로, 아니면 아무 쪽으로나
+    private void ChooseMergeDirection()
+    {
+        mergeLeft = true;
+        bool leftClear = IsMergeClear();
+        mergeLeft = false;
+        bool rightClear = IsMergeClear();
+
+        mergeLeft = leftClear != rightClear ? leftClear : random.NextDouble() < 0.5;
+        mergeChosen = true;
+        Signal(mergeLeft);
     }
 
     // 합류하려는 차선(왼쪽으로 나갈 때는 가로지르는 차선까지)에 오는 차가 없는지

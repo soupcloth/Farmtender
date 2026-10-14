@@ -189,14 +189,16 @@ public partial class RoadDriver
             probeTimer = settings.probeInterval;
             float left = maneuverLength - maneuverDistance;
             float look = Speed * Speed / (2f * settings.comfortBraking) + settings.maneuverGap + 3f;
-            int count = Mathf.CeilToInt(look / ProbeSpacing);
+            // 좁은 곳에서 꺾을 때 차 모서리가 옆 차를 스치지 않도록, 도로에서보다 촘촘히 놓아 본다
+            const float Spacing = ProbeSpacing * 0.5f;
+            int count = Mathf.CeilToInt(look / Spacing);
 
             probeCenters.Clear();
             probeYaws.Clear();
             for (int k = 1; k <= count; k++)
             {
                 // 길의 끝 너머는 살피지 않는다 (예: 주차칸 끝에서 맞은편 칸의 차를 장애물로 보면 안 된다)
-                float ahead = Mathf.Min(k * ProbeSpacing, left);
+                float ahead = Mathf.Min(k * Spacing, left);
                 Vector2 rear = SampleManeuver(maneuverDistance + ahead);
                 Vector2 travel = SampleManeuver(maneuverDistance + ahead + 0.4f) - rear;
                 travel = travel.sqrMagnitude > 0.000001f ? travel / travel.magnitude : (maneuverReverse ? -Forward : Forward);
@@ -207,8 +209,8 @@ public partial class RoadDriver
             }
 
             RoadObstacle found;
-            int index = Sensor.FirstBlockedPose(this, probeCenters, probeYaws, settings.sideMargin, settings.personMargin, true, out found);
-            obstacleFree = index < 0 ? float.PositiveInfinity : index * ProbeSpacing;
+            int index = Sensor.FirstBlockedPose(this, probeCenters, probeYaws, settings.sideMargin + 0.1f, settings.personMargin, true, out found);
+            obstacleFree = index < 0 ? float.PositiveInfinity : index * Spacing;
             if (index >= 0) obstacle = found;
         }
 
