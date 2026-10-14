@@ -53,6 +53,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private PubVisit pubVisit; // 펍에 들르는 차만 가진다
     private bool playerDriven;
     private float abandonedOffscreenTime;
+    private string loggedDetourFailure; // 콘솔에 이미 남긴 "돌아갈 길 없음" 까닭 (같은 것을 되풀이해 남기지 않는다)
     private int goalNode = -1;      // 원래 가려던 목적지 (플레이어가 몰고 다닌 뒤에도 기억한다)
     private RoadReturn roadReturn;  // 도로에서 멀리 떨어진 곳에서 도로로 돌아가는 중일 때만 있다
     private float nextReturnTry;
@@ -208,6 +209,9 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         }
 
         driver.Step(Time.fixedDeltaTime);
+        if (driver.LastDetourFailure != null && driver.LastDetourFailure != loggedDetourFailure)
+            Debug.Log("[RoadCar] " + name + ": 막혀서 돌아가려 했지만 길이 없습니다 — " + driver.LastDetourFailure);
+        loggedDetourFailure = driver.LastDetourFailure;
         rb.MovePosition(driver.Position);
         rb.MoveRotation(driver.Yaw);
 

@@ -48,6 +48,9 @@ public partial class RoadDriver
     public bool Abandoned;
     /// <summary>다른 차들이 이 차를 "차선 위의 앞차"가 아니라 "피해 갈 물체"로 봐야 하는지.</summary>
     public bool ActsAsObstacle => Detouring || Reversing || Abandoned || Maneuvering || Parked || PlayerControlled || Rejoining;
+    /// <summary>마지막으로 돌아갈 길을 찾지 못한 까닭 (후보마다 왜 안 됐는지). 찾았으면 null. 콘솔에 남겨 확인하는 용도.</summary>
+    public string LastDetourFailure { get; private set; }
+
     /// <summary>지금 돌아가는 길 (돌아가는 중이 아니면 비어 있다). 화면에 그려 확인하는 용도.</summary>
     public IReadOnlyList<Vector2> DetourPath => detourPath;
 
@@ -62,6 +65,8 @@ public partial class RoadDriver
     private int honks;                   // 이번 막힘에서 경적을 울린 횟수
     private float nextPlanTime;
     private float reversed;              // 이번에 뒤로 물러난 거리
+    private float reverseGoal;           // 이만큼 앞이 빌 때까지 물러난다
+    private float keepBack;              // 물러난 뒤에는 다시 다가가지 않고 이 거리를 지킨다 (그 자리에서 돌아갈 길을 찾는다)
     private float exitBlockedTime;
 
     private readonly List<Vector2> detourPath = new List<Vector2>();
@@ -81,6 +86,7 @@ public partial class RoadDriver
         honks = 0;
         nextPlanTime = 0f;
         reversed = 0f;
+        keepBack = 0f;
         exitBlockedTime = 0f;
         Detouring = false;
         Reversing = false;
@@ -159,15 +165,17 @@ public partial class RoadDriver
             Probe();
         }
 
-        float wanted = Detouring ? 1f : (obstacle.isPerson ? settings.personGap : settings.obstacleGap);
-        if (Reversing) return ContinueReverse(wanted, dt);
+        float wanted = Detouring ? 1f : Mathf.Max(keepBack, obstacle.isPerson ? settings.personGap : settings.obstacleGap);
+        if (Reversing) return ContinueReverse(reverseGoal, dt);
         if (Detouring) limit = Mathf.Min(limit, settings.detourSpeed);
 
         if (float.IsPositiveInfinity(obstacleFree))
         {
+            // 막고 있던 것이 사라졌다: 처음부터 다시
             blockedTime = 0f;
             honks = 0;
             reversed = 0f;
+            keepBack = 0f;
             return limit;
         }
 
@@ -190,11 +198,13 @@ public partial class RoadDriver
             if (settings.allowDetour && honks > 0 && blockedTime >= patience && clock >= nextPlanTime)
             {
                 nextPlanTime = clock + 1f;
-                if (!TryPlanDetour()) TryStartReverse(wanted);
+                // 돌아갈 길이 안 나오면 뒤로 물러나 옆으로 빠질 공간을 만든 뒤 다시 찾는다
+                if (!TryPlanDetour()) TryStartReverse(wanted + 2.5f);
             }
         }
-        else if (room > 1f)
+        else if (room > 1f && keepBack <= 0f)
         {
+            // 앞의 것이 움직여서 간격이 벌어졌다 (물러나서 벌어진 것은 빼고)
             blockedTime = 0f;
             honks = 0;
             reversed = 0f;
@@ -206,7 +216,8 @@ public partial class RoadDriver
     private void Probe()
     {
         float braking = Mathf.Max(0.1f, settings.comfortBraking);
-        float look = Speed * Speed / (2f * braking) + Mathf.Max(settings.obstacleGap, settings.personGap) + 4f;
+        // 물러나서 기다리는 중이면 그만큼 더 멀리 본다 (안 그러면 앞의 것이 사라졌다고 착각하고 다시 다가간다)
+        float look = Speed * Speed / (2f * braking) + Mathf.Max(Mathf.Max(settings.obstacleGap, settings.personGap), keepBack) + 4f;
         int count = Mathf.CeilToInt(look / ProbeSpacing);
 
         probeCenters.Clear();
@@ -234,12 +245,13 @@ public partial class RoadDriver
         }
     }
 
-    // 돌아갈 길이 안 나왔을 때: 물체에 너무 바짝 붙어 있으면 뒤로 물러나서 공간을 만든다
-    private void TryStartReverse(float wanted)
+    // 돌아갈 길이 안 나왔을 때: 앞의 물체와의 거리가 goal이 될 때까지 뒤로 물러나서 옆으로 빠질 공간을 만든다
+    private void TryStartReverse(float goal)
     {
-        if (reversed >= settings.reverseDistance || obstacleFree >= wanted - 0.5f) return;
+        if (reversed >= settings.reverseDistance || obstacleFree >= goal - 0.3f) return;
         if (RouteIndex >= route.Count || graph.lanes[route[RouteIndex]].kind != RoadLaneKind.Road) return;
         if (!IsRearClear()) return;
+        reverseGoal = goal;
         Reversing = true;
     }
 
@@ -249,6 +261,7 @@ public partial class RoadDriver
         if (enough || reversed >= settings.reverseDistance || LaneDistance <= 0.5f || !IsRearClear())
         {
             Reversing = false;
+            keepBack = float.IsPositiveInfinity(obstacleFree) ? 0f : Mathf.Min(obstacleFree, reverseGoal); // 물러난 자리를 지킨다 (다시 다가가지 않는다)
             nextPlanTime = clock; // 물러났으니 바로 다시 길을 찾아본다
             return 0f;
         }
@@ -284,7 +297,11 @@ public partial class RoadDriver
         if (RouteIndex >= route.Count) return false;
         int laneIndex = route[RouteIndex];
         RoadLane lane = graph.lanes[laneIndex];
-        if (lane.kind != RoadLaneKind.Road || lane.points.Count < 2 || lane.length < 0.001f) return false;
+        if (lane.kind != RoadLaneKind.Road || lane.points.Count < 2 || lane.length < 0.001f)
+        {
+            LastDetourFailure = "교차로 안에서는 돌아가지 않음";
+            return false;
+        }
 
         Vector2 origin = lane.points[0];
         Vector2 dir = (lane.points[lane.points.Count - 1] - origin) / lane.length;
@@ -300,6 +317,7 @@ public partial class RoadDriver
         float lastStation = lane.length - FrontFromAxle - 1f; // 정지선(또는 차선 끝) 전에 차선으로 돌아와 있어야 한다
 
         List<Vector2> points = new List<Vector2>();
+        System.Text.StringBuilder why = new System.Text.StringBuilder();
         foreach (float offset in DetourOffsets)
         {
             if (Mathf.Abs(offset - startOffset) < 0.5f) continue; // 이미 그만큼 비켜 있는데 막혔다
@@ -310,7 +328,11 @@ public partial class RoadDriver
             float holdStart = start + rampOut;
             float holdEnd = Mathf.Max(holdStart, obstacleEnd + RearOverhang + 1.5f);
             float end = holdEnd + rampBack;
-            if (end > lastStation) continue;
+            if (end > lastStation)
+            {
+                why.Append(offset.ToString("+0.0;-0.0")).Append("칸: 정지선(또는 차선 끝)까지 돌아올 거리가 모자람. ");
+                continue;
+            }
 
             points.Clear();
             for (float s = start; ; s += 0.5f)
@@ -345,9 +367,16 @@ public partial class RoadDriver
                 }
             }
 
-            RoadObstacle ignored;
-            if (Sensor.FirstBlockedPose(this, probeCenters, probeYaws, settings.sideMargin, settings.personMargin, true, out ignored) >= 0) continue;
+            RoadObstacle blocking;
+            if (Sensor.FirstBlockedPose(this, probeCenters, probeYaws, settings.sideMargin, settings.personMargin, true, out blocking) >= 0)
+            {
+                Vector2 at = (blocking.min + blocking.max) * 0.5f;
+                why.Append(offset.ToString("+0.0;-0.0")).Append("칸: (").Append(at.x.ToString("0.0")).Append(", ").Append(at.y.ToString("0.0"))
+                   .Append(")의 ").Append(blocking.isPerson ? "사람" : "물체").Append("에 막힘. ");
+                continue;
+            }
 
+            LastDetourFailure = null;
             detourPath.Clear();
             detourPath.AddRange(points);
             detourLength = 0f;
@@ -356,11 +385,13 @@ public partial class RoadDriver
             detourEndStation = end;
             Detouring = true;
             Reversing = false;
+            keepBack = 0f;
             blockedTime = 0f;
             obstacleFree = float.PositiveInfinity;
             probeTimer = 0f;
             return true;
         }
+        LastDetourFailure = why.Length > 0 ? why.ToString() : "돌아갈 후보가 없음";
         return false;
     }
 
