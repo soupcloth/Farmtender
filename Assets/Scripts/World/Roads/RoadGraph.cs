@@ -88,6 +88,10 @@ public partial class RoadGraph : MonoBehaviour
 
     // 지점마다 거기서 출발하는 차선 목록 (필요할 때 한 번 만든다)
     [NonSerialized] private List<int>[] outgoing;
+    [NonSerialized] private RoadTraffic traffic;
+
+    /// <summary>이 지도 위를 달리는 차들의 교통 관리 (앞차 찾기, 교차로 진입 순서).</summary>
+    public RoadTraffic Traffic => traffic ?? (traffic = new RoadTraffic(this));
 
     private void Awake()
     {

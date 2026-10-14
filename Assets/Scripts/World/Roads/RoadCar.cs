@@ -3,16 +3,24 @@ using UnityEngine;
 
 /// <summary>
 /// 도로 지도를 따라 목적지까지 스스로 달리는 차 (새 방식). 주행 계산은 RoadDriver가 하고, 여기서는 그 결과를 차에 적용한다.
-/// 지금 단계에서는 다른 차나 장애물을 보지 않는다: 빈 도로에서 경로를 따라가고, 정지선에 섰다가, 목적지에서 사라진다.
+/// 같은 방식의 다른 차들과는 간격을 지키고 교차로에서 순서를 지킨다 (RoadTraffic).
+/// 사람이나 예전 방식 차 같은 다른 장애물은 아직 보지 않는다.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
 public class RoadCar : MonoBehaviour
 {
     public RoadDriver.Settings settings = new RoadDriver.Settings();
 
+    [Header("Blinkers")]
+    [Tooltip("깜빡이가 켜졌다 꺼지는 간격(초)")]
+    [SerializeField] private float blinkInterval = 0.35f;
+    [SerializeField] private Color blinkerColor = new Color(1f, 0.75f, 0.1f, 1f);
+
     [Header("Debug Drawing")]
     [Tooltip("씬 화면에 남은 경로와 지금 따라가는 기준점을 그린다")]
     [SerializeField] private bool drawRoute = true;
+
+    private GameObject blinkerLeft, blinkerRight;
 
     private readonly RoadDriver driver = new RoadDriver();
     private readonly List<int> route = new List<int>();
@@ -47,6 +55,49 @@ public class RoadCar : MonoBehaviour
 
         driving = true;
         return true;
+    }
+
+    private void OnDestroy()
+    {
+        driver.Dispose(); // 교통 관리에서 빠진다 (목적지에 도착하지 않고 사라지는 경우에도)
+    }
+
+    private void Update()
+    {
+        if (!driving) return;
+
+        // 깜빡이: 돌 방향 쪽 앞 모서리의 불이 깜빡인다
+        RoadTurn turn = driver.UpcomingTurn;
+        bool lit = turn != RoadTurn.Straight && Mathf.Repeat(Time.time, blinkInterval * 2f) < blinkInterval;
+        if (turn != RoadTurn.Straight && blinkerLeft == null) CreateBlinkers();
+        if (blinkerLeft != null) blinkerLeft.SetActive(lit && turn == RoadTurn.Left);
+        if (blinkerRight != null) blinkerRight.SetActive(lit && turn == RoadTurn.Right);
+    }
+
+    // 깜빡이 불 두 개(왼쪽, 오른쪽 앞 모서리)를 만든다. 차 그림과 같은 네모를 작게 줄여 쓴다
+    private void CreateBlinkers()
+    {
+        SpriteRenderer body = GetComponent<SpriteRenderer>();
+        blinkerLeft = CreateBlinker("Blinker_Left", -0.36f, body);
+        blinkerRight = CreateBlinker("Blinker_Right", 0.36f, body);
+    }
+
+    private GameObject CreateBlinker(string blinkerName, float localX, SpriteRenderer body)
+    {
+        GameObject obj = new GameObject(blinkerName);
+        obj.transform.SetParent(transform, false);
+        obj.transform.localPosition = new Vector3(localX, 0.42f, 0f); // 차 크기를 1로 본 좌표 (앞쪽 모서리)
+        obj.transform.localScale = new Vector3(0.24f, 0.14f, 1f);
+        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        if (body != null)
+        {
+            sr.sprite = body.sprite;
+            sr.sortingLayerID = body.sortingLayerID;
+            sr.sortingOrder = body.sortingOrder + 1;
+        }
+        sr.color = blinkerColor;
+        obj.SetActive(false);
+        return obj;
     }
 
     private void FixedUpdate()

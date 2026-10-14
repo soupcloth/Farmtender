@@ -47,6 +47,12 @@ public class RoadDriver
         [Header("Stop Line")]
         [Tooltip("정지선에서 완전히 선 뒤 출발하기까지 기다리는 시간(초)")]
         public float stopLineWait = 0.6f;
+
+        [Header("Following")]
+        [Tooltip("서 있는 앞차와 띄우는 거리")]
+        public float minGap = 1f;
+        [Tooltip("깜빡이를 켜기 시작하는 거리 (회전할 교차로의 정지선까지)")]
+        public float blinkerDistance = 10f;
     }
 
     // ── 차의 상태 ──
@@ -61,6 +67,17 @@ public class RoadDriver
     public bool Finished { get; private set; }
     /// <summary>정지선에 서서 기다리는 중인지.</summary>
     public bool WaitingAtStopLine { get; private set; }
+    /// <summary>true로 두면 그 자리에 선다 (시험용, 그리고 나중에 플레이어가 세워 둔 차 등에 쓴다).</summary>
+    public bool Hold;
+    /// <summary>만들어진 순서 번호 (같은 조건일 때 누가 먼저인지 가리는 데 쓴다).</summary>
+    public int Id { get; private set; }
+    /// <summary>뒷바퀴 축에서 앞 범퍼까지의 거리.</summary>
+    public float FrontFromAxle => settings.rearAxleOffset + settings.frontBumperOffset;
+    /// <summary>뒷바퀴 축에서 뒤 범퍼까지의 거리 (차 중심에서 앞뒤 범퍼까지의 거리는 같다고 본다).</summary>
+    public float RearOverhang => settings.frontBumperOffset - settings.rearAxleOffset;
+
+    private static int nextId;
+    private RoadTraffic traffic;
 
     // ── 경로 위의 진행 상황 ──
     /// <summary>지금 달리는 차선 (경로 안에서의 순서).</summary>
@@ -84,25 +101,30 @@ public class RoadDriver
     /// <summary>지금 차선의 번호 (지도 기준). 경로가 없으면 -1.</summary>
     public int CurrentLane => RouteIndex < route.Count ? route[RouteIndex] : -1;
 
-    /// <summary>앞으로 돌 방향 (깜빡이용): 지금 차선이나 바로 다음 차선이 회전 길이면 그 방향.</summary>
+    /// <summary>켜야 할 깜빡이: 회전 길을 도는 중이거나, 회전할 교차로의 정지선이 가까우면 그 방향. 아니면 Straight.</summary>
     public RoadTurn UpcomingTurn
     {
         get
         {
-            for (int i = RouteIndex; i < route.Count && i <= RouteIndex + 1; i++)
-            {
-                RoadLane lane = graph.lanes[route[i]];
-                if (lane.kind == RoadLaneKind.Connector && lane.turn != RoadTurn.Straight) return lane.turn;
-            }
-            return RoadTurn.Straight;
+            if (Finished || RouteIndex >= route.Count) return RoadTurn.Straight;
+
+            RoadLane lane = graph.lanes[route[RouteIndex]];
+            if (lane.kind == RoadLaneKind.Connector) return lane.turn;
+            if (RouteIndex + 1 >= route.Count || lane.length - LaneDistance > settings.blinkerDistance) return RoadTurn.Straight;
+
+            RoadLane next = graph.lanes[route[RouteIndex + 1]];
+            return next.kind == RoadLaneKind.Connector ? next.turn : RoadTurn.Straight;
         }
     }
 
     /// <summary>경로의 첫 차선 시작점에, 차선 방향을 보고 선 상태로 시작한다.</summary>
     public void Begin(RoadGraph roadGraph, List<int> lanes, Settings driveSettings)
     {
+        Dispose(); // 다시 시작하는 경우 이전 등록을 지운다
         graph = roadGraph;
         settings = driveSettings;
+        Id = nextId++;
+        Hold = false;
         route.Clear();
         route.AddRange(lanes);
         RouteIndex = 0;
@@ -120,6 +142,16 @@ public class RoadDriver
         Yaw = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
         Position = point + direction * settings.rearAxleOffset; // 뒷바퀴 축이 차선 시작점에 오도록
         ReferencePoint = point;
+
+        traffic = graph.Traffic;
+        traffic.Register(this);
+    }
+
+    /// <summary>이 차를 교통 관리에서 뺀다 (차가 사라질 때 부른다. 목적지에 도착하면 알아서 빠진다).</summary>
+    public void Dispose()
+    {
+        if (traffic != null) traffic.Unregister(this);
+        traffic = null;
     }
 
     /// <summary>dt초만큼 주행한다.</summary>
@@ -131,6 +163,7 @@ public class RoadDriver
         if (Finished)
         {
             Speed = 0f;
+            Dispose();
             return;
         }
 
@@ -206,6 +239,7 @@ public class RoadDriver
                 WaitingAtStopLine = true;
                 stopTimer += dt;
                 if (stopTimer < settings.stopLineWait) return 0f;
+                if (!MayEnterIntersection()) return 0f; // 순서가 아니거나 건너편에 자리가 없다
                 releasedStopNode = lane.to;
                 stopTimer = 0f;
             }
@@ -214,7 +248,29 @@ public class RoadDriver
                 limit = Mathf.Min(limit, Mathf.Sqrt(2f * braking * Mathf.Max(0f, remaining - 0.03f)));
             }
         }
-        return limit;
+
+        // 앞차: 앞차가 평소 감속으로 서더라도 간격을 두고 설 수 있는 속도까지만 낸다
+        float gap, leadSpeed;
+        if (traffic != null && traffic.FindLead(this, Speed * Speed / (2f * braking) + 10f, out gap, out leadSpeed))
+        {
+            float room = gap - settings.minGap;
+            limit = Mathf.Min(limit, room > 0f ? Mathf.Sqrt(leadSpeed * leadSpeed + 2f * braking * room) : 0f);
+        }
+
+        return Hold ? 0f : limit;
+    }
+
+    // 정지선에 서 있는 지금, 교차로에 들어가도 되는지 교통 관리에 묻는다
+    private bool MayEnterIntersection()
+    {
+        if (traffic == null || RouteIndex + 1 >= route.Count) return true;
+
+        int connector = route[RouteIndex + 1];
+        RoadLane next = graph.lanes[connector];
+        if (next.kind != RoadLaneKind.Connector) return true;
+
+        int exitLane = RouteIndex + 2 < route.Count ? route[RouteIndex + 2] : -1;
+        return traffic.TryEnter(this, next.intersection, connector, RouteIndex + 1, exitLane);
     }
 
     // 뒷바퀴 축에서 경로를 따라 ahead만큼 앞선 자리의 위치, 방향, 굽은 정도(왼쪽으로 굽으면 +)
