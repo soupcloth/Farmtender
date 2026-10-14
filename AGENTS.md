@@ -12,10 +12,12 @@ Codex, Claude Code 등 AI 코딩 도구가 이 저장소에서 작업할 때 따
 ## 작업 시작 전
 
 1. 최신 코드를 받습니다: `git fetch --prune origin` 후 작업 브랜치를 `git pull`.
+   사용자는 윈도우 PC와 맥북 두 곳에서 작업하므로, 다른 컴퓨터에서 올린 커밋이 있을 수 있습니다.
 2. **테스트 씬은 코드로 만듭니다.** `Assets/Scenes/Generated/`는 git에서 제외되어 있고, Unity 메뉴
    `Tools > Farmtender > Setup Test Scene (전체)`가 매번 빈 씬에서 전부 다시 만듭니다.
    - 씬 오브젝트를 손으로 고치지 말고 생성 코드(`Assets/Scripts/Editor/TestSceneSetupTool*.cs`)를 고칩니다.
    - 생성 코드나 컴포넌트의 기본값을 바꾸면 씬을 다시 만들어야 반영된다고 사용자에게 알립니다.
+   - 메뉴는 이것과 `Tools > Farmtender > Setup Main Menu Scene` 두 개뿐입니다. 다른 메뉴를 늘리지 않습니다.
 
 ## 폴더
 
@@ -65,6 +67,13 @@ Assets/Scripts/
   위치를 바꿀 때 개별 좌표를 고치지 말고 이 값을 고칩니다.
 - 펍 실내는 (100, 100), 지하 양조장은 (100, 50)에 따로 있고 포탈(TeleportPortal)로 오갑니다.
 
+### 시간, 돈, 저장
+
+- 시간: `TimeManager`의 게임 시간. 양조 같은 타이머는 실제 초가 아니라 게임 분(`ElapsedGameMinutes`) 기준입니다.
+  태블릿(패드)을 열면 `Time.timeScale = 0`으로 게임이 멈춥니다.
+- 돈: `MoneyManager`. 화폐 이름은 "홉달러", 표기는 금액 앞에 작게 `HOP$`.
+- 저장: `SaveManager` / `GameData`. 지금 `CurrentVersion = 7`. 임시 파일에 쓴 뒤 교체하고 이전 파일은 `.bak`으로 남깁니다.
+
 ### 조작
 
 WASD 이동, E/왼쪽 클릭 상호작용, F/오른쪽 클릭 심기·술 뽑기, R 태블릿, I 인벤토리, ESC 닫기/일시정지,
@@ -73,6 +82,13 @@ Space 괭이질, Shift 달리기. 차 안에서는 WASD 운전, Space 핸드브�
 ## 코드 규칙
 
 - **주석과 Tooltip은 한국어**로, 주변 코드와 같은 밀도와 말투로 씁니다. 식별자는 영어.
+- **화면에 보이는 글자는 코드에 직접 쓰지 않고** `LocalizationManager`에 키로 등록합니다 (한국어와 영어를 함께).
+  양조·태블릿 등 새 글자는 `LocalizationManager.Brewing.cs`의 `Add(key, korean, english)` 목록에 넣습니다.
+- **새 UI 창을 만들면** 열려 있는 동안 플레이어 입력이 막히도록, 기존 창(`BrewingUIManager.IsOpen`, `TabletUI.IsOpen`,
+  `FullInventoryUI`)과 같은 방식으로 `PlayerController`, `PlayerInteraction`, `PlayerCarDriver`의 검사에 추가합니다.
+  ESC는 `PauseManager` 한 곳에서 순서대로 처리하므로(인벤토리 → 양조 → 태블릿 → 일시정지), 새 창도 거기에 넣습니다.
+- **상호작용 대상**은 `IInteractable`을 구현하고 `Interactable` 레이어에 둡니다 (F 동작은 `ISecondaryInteractable`).
+- **사람**(플레이어, 거위 같은 NPC)은 `Player` / `NPC` 태그를 답니다. 차는 이 태그를 보고 사람으로 알아 더 멀리 섭니다.
 - Inspector에서 조정할 값은 `[SerializeField]` + 한국어 `[Tooltip]`으로 둡니다.
 - `public` 멤버와 `[SerializeField]` 필드의 **이름을 바꾸지 않습니다** (씬과 저장 파일의 값이 깨집니다).
   안 쓰게 된 필드는 지우기 전에 사용자에게 알립니다.
@@ -98,4 +114,6 @@ Space 괭이질, Shift 달리기. 차 안에서는 WASD 운전, Space 핸드브�
     (csproj 안의 Unity 설치 경로가 그 컴퓨터와 맞아야 합니다).
   - 순수 계산 코드는 Unity 타입을 흉내 낸 작은 콘솔 프로젝트로 시뮬레이션해 검증합니다.
 - 보고할 때 **Unity에서 실제로 확인했는지 여부를 분명히** 적습니다. 확인하지 못한 것은 확인했다고 하지 않습니다.
+- 차량 문제를 볼 때: 씬 화면 기즈모(도로 지도, 차의 경로, 돌아가는 길)와 콘솔 로그
+  (`[RoadCar] … 길이 없습니다`, `[RoadCar] … 펍에 들르지 않고 지나갑니다`)에 까닭이 나옵니다.
 - 씬을 다시 만들어야 하는 변경이면 그 사실을 알립니다.
