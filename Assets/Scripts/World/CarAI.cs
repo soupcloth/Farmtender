@@ -5,7 +5,7 @@ using System.Collections.Generic;
 public enum TurnIntent { Straight, TurnLeft, TurnRight }
 
 [RequireComponent(typeof(Rigidbody2D))]
-public class CarAI : MonoBehaviour
+public class CarAI : MonoBehaviour, IDrivableCar
 {
     [Header("Speed Settings")]
     public float normalSpeed = 5.0f;     
@@ -1282,6 +1282,12 @@ public class CarAI : MonoBehaviour
     /// 플레이어가 차에서 내렸을 때 호출. AI를 다시 켜고, 원래 가던 방향의 도로 차선으로 복귀시킨 뒤
     /// 평소처럼 주행(교차로 정지/회전, 펍 진입 등)을 이어가게 한다.
     /// </summary>
+    /// <summary>플레이어가 모는 동안: 다른 차들이 이 차의 진행 방향을 참고하므로 갱신해 둔다.</summary>
+    public void OnPlayerDriving(Vector2 forward, float speed)
+    {
+        currentDirection = forward;
+    }
+
     public void EndPlayerControl()
     {
         enabled = true;

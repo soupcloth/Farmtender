@@ -8,7 +8,7 @@ using UnityEngine;
 /// 도로 밖으로 돌아갈 때는 밑에 깔린 작물을 밟아 없앤다.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
-public class RoadCar : MonoBehaviour, IRoadSensor
+public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 {
     public RoadDriver.Settings settings = new RoadDriver.Settings();
 
@@ -27,6 +27,12 @@ public class RoadCar : MonoBehaviour, IRoadSensor
     [Tooltip("경적을 울릴 때 차 앞에 표시가 떠 있는 시간(초)")]
     [SerializeField] private float honkMarkSeconds = 0.5f;
 
+    [Header("After Player Exit")]
+    [Tooltip("플레이어가 내린 자리가 차선에서 이 거리 안이면 차선으로 돌아가 다시 달린다. 더 멀면 그 자리에 버려진다")]
+    [SerializeField] private float rejoinDistance = 3.5f;
+    [Tooltip("버려진 차가 화면 밖에 이 시간(초) 넘게 있으면 사라진다")]
+    [SerializeField] private float abandonedDespawnSeconds = 20f;
+
     [Header("Off Road")]
     [Tooltip("도로 밖을 달릴 때 밑에 깔린 작물을 밟아 없앤다")]
     [SerializeField] private bool trampleCrops = true;
@@ -43,6 +49,9 @@ public class RoadCar : MonoBehaviour, IRoadSensor
     private Rigidbody2D rb;
     private bool driving;
     private PubVisit pubVisit; // 펍에 들르는 차만 가진다
+    private bool playerDriven;
+    private float abandonedOffscreenTime;
+    private static readonly System.Random pubRandom = new System.Random();
     private Color normalColor = Color.white;
 
     public RoadDriver Driver => driver;
@@ -146,7 +155,13 @@ public class RoadCar : MonoBehaviour, IRoadSensor
 
     private void FixedUpdate()
     {
-        if (!driving) return;
+        if (!driving || playerDriven) return; // 플레이어가 모는 동안은 PlayerCarDriver가 움직인다
+
+        if (driver.Abandoned)
+        {
+            UpdateAbandoned();
+            return;
+        }
 
         if (pubVisit != null)
         {
@@ -176,6 +191,114 @@ public class RoadCar : MonoBehaviour, IRoadSensor
             driving = false;
             Destroy(gameObject); // 목적지(맵 밖으로 나가는 곳)에 도착
         }
+    }
+
+    // ── 플레이어가 타고 내리기 (IDrivableCar) ──
+
+    /// <summary>플레이어가 탔다: 스스로 달리는 것을 멈추고, 맡아 둔 주차칸과 교차로 자리를 내놓는다.</summary>
+    public void BeginPlayerControl()
+    {
+        if (pubVisit != null)
+        {
+            pubVisit.Cancel();
+            pubVisit = null;
+            settings.allowReroute = true;
+        }
+        driver.BeginPlayerControl();
+        playerDriven = true;
+        abandonedOffscreenTime = 0f;
+
+        // 손님 차였으면 보통 차 색으로 되돌린다
+        SpriteRenderer body = GetComponent<SpriteRenderer>();
+        if (body != null) body.color = normalColor;
+    }
+
+    /// <summary>플레이어가 모는 동안: 다른 차들이 이 차를 볼 수 있도록 위치와 속도를 적어 둔다.</summary>
+    public void OnPlayerDriving(Vector2 forward, float speed)
+    {
+        if (rb != null) driver.SetPose(rb.position, rb.rotation, speed);
+    }
+
+    /// <summary>
+    /// 플레이어가 내렸다. 내린 자리에 따라:
+    /// 도로 위(또는 바로 옆)이고 차가 차선 방향을 보고 있으면 차선으로 돌아가 아무 출구로나 간다.
+    /// 주차장 안이면 통로를 따라 출구로 나가 도로에 합류한다.
+    /// 그 밖의 곳이면 그 자리에 버려진다 (다른 차들은 돌아서 가고, 화면 밖에 오래 있으면 사라진다).
+    /// </summary>
+    public void EndPlayerControl()
+    {
+        playerDriven = false;
+        if (!driving || graph == null) return;
+
+        if (rb != null) driver.SetPose(rb.position, rb.rotation, 0f);
+        if (TryLeaveLot() || TryRejoinRoad()) return;
+
+        driver.Abandon();
+    }
+
+    // 가까운 차선(차가 보는 방향과 같은 쪽으로 가는 차선)으로 돌아가, 거기서 갈 수 있는 출구 중 하나로 간다
+    private bool TryRejoinRoad()
+    {
+        int lane;
+        float distance, lateral;
+        if (!graph.TryFindNearestLane(driver.RearAxle, driver.Forward, rejoinDistance, out lane, out distance, out lateral)) return false;
+
+        List<int> lanes = new List<int> { lane };
+        int end = graph.lanes[lane].to;
+        if (graph.nodes[end].kind != RoadNodeKind.Exit)
+        {
+            List<int> exits = graph.NodesOfKind(RoadNodeKind.Exit);
+            List<int> rest = new List<int>();
+            int first = Random.Range(0, Mathf.Max(1, exits.Count));
+            bool found = false;
+            for (int i = 0; i < exits.Count && !found; i++)
+            {
+                found = RoadRoutePlanner.FindRoute(graph, end, exits[(first + i) % exits.Count], rest);
+                if (found) lanes.AddRange(rest);
+            }
+            if (!found) return false;
+        }
+
+        driver.ResumeOnLane(lanes, distance);
+        return true;
+    }
+
+    // 주차장 안에서 내렸으면: 통로를 따라 출구 정지선으로 가서, 손님 차가 나갈 때와 똑같이 도로에 합류한다
+    private bool TryLeaveLot()
+    {
+        PubParkingManager pub = PubParkingManager.Instance;
+        PubLotLayout layout;
+        List<Vector2> lotPath;
+        float stopX;
+        if (pub == null || !pub.TryGetLayout(graph, out layout)) return false;
+        if (!pub.TryGetLotExitPath(driver.Position, out lotPath, out stopX) || lotPath.Count == 0) return false;
+        if (Mathf.Abs(stopX - layout.exitX) > 0.2f) return false; // 나가는 통로로 이어지는 길만 쓴다
+
+        List<Vector2> corners = new List<Vector2> { driver.RearAxle };
+        corners.AddRange(lotPath);
+        // 정지선에는 앞 범퍼를 맞춘다 (길은 뒷바퀴 축 기준이므로 그만큼 위에서 끝낸다)
+        corners[corners.Count - 1] = new Vector2(layout.exitX, layout.exitStopY + driver.FrontFromAxle);
+
+        // 첫 구간이 차의 앞쪽이어야 한다 (뒤돌아 있으면 따라갈 수 없다)
+        if (Vector2.Dot(driver.Forward, corners[1] - corners[0]) <= 0.2f) return false;
+
+        pubVisit = PubVisit.LeaveLot(driver, graph, layout, pub, pubRandom, corners);
+        return true;
+    }
+
+    // 버려진 차: 화면 밖에 오래 있으면 사라진다 (화면 안에 있는 동안은 그대로 둔다. 플레이어가 다시 탈 수 있다)
+    private void UpdateAbandoned()
+    {
+        Camera cam = Camera.main;
+        bool visible = false;
+        if (cam != null)
+        {
+            Vector3 view = cam.WorldToViewportPoint(transform.position);
+            visible = view.x >= -0.15f && view.x <= 1.15f && view.y >= -0.15f && view.y <= 1.15f;
+        }
+
+        abandonedOffscreenTime = visible ? 0f : abandonedOffscreenTime + Time.fixedDeltaTime;
+        if (abandonedOffscreenTime >= abandonedDespawnSeconds) Destroy(gameObject);
     }
 
     // ── 차의 눈 (IRoadSensor) ──

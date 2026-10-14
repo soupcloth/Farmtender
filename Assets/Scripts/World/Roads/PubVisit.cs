@@ -106,6 +106,22 @@ public class PubVisit
         lotVisits.Add(this);
     }
 
+    /// <summary>
+    /// 주차장 안에 서 있는 차(예: 플레이어가 몰다 내린 차)를 출구로 내보낸다: corners(뒷바퀴 축이 지나갈 모서리 점들,
+    /// 마지막 점은 출구 정지선 앞)를 따라간 뒤, 손님 차가 나갈 때와 똑같이 정지선에서 기다렸다가 도로에 합류한다.
+    /// </summary>
+    public static PubVisit LeaveLot(RoadDriver roadDriver, RoadGraph roadGraph, PubLotLayout lotLayout, IParkingLot parkingLot,
+        System.Random rng, List<Vector2> corners)
+    {
+        PubVisit visit = new PubVisit(roadDriver, roadGraph, lotLayout, parkingLot, rng);
+        visit.slotLaneY = corners[0].y; // 지금 있는 통로 (다른 차들이 통로의 붐비는 정도를 셀 때 쓴다)
+        roadDriver.ReleaseFromPlayer();
+        roadDriver.BeginManeuver(RoundCorners(corners, CornerRadius), false, visit.lotSpeed, true);
+        visit.mergeChosen = false;
+        visit.State = Phase.Leaving;
+        return visit;
+    }
+
     // 방문이 끝났다 (도로로 돌아갔거나, 그만뒀거나, 빈 칸이 없었다)
     private void Finish()
     {

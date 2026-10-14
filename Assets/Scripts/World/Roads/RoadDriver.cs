@@ -155,7 +155,7 @@ public partial class RoadDriver
     {
         get
         {
-            if (Finished) return RoadTurn.Straight;
+            if (Finished || PlayerControlled) return RoadTurn.Straight;
             if (HasSignalOverride) return SignalOverride;
             if (Parked) return RoadTurn.Straight;
             if (Maneuvering) return maneuverReverse ? RoadTurn.Straight : BendAhead(6f, 20f);
@@ -241,7 +241,7 @@ public partial class RoadDriver
     /// <summary>dt초만큼 주행한다.</summary>
     public void Step(float dt)
     {
-        if (Finished || dt <= 0f) return;
+        if (Finished || dt <= 0f || PlayerControlled) return;
         if (Parked)
         {
             Speed = 0f;
@@ -276,7 +276,11 @@ public partial class RoadDriver
         float headingError = AngleBetween(refTangent, Forward);
         float curvature = refCurvature - lateralError / (look * look) - 2f * settings.trackingDamping * headingError / look;
 
+        // 차선 밖에서 차선으로 돌아오는 중: 차선에 올라서고 방향이 맞으면 끝난다
+        if (Rejoining && Mathf.Abs(lateralError) < 0.4f && Mathf.Abs(headingError) < 0.15f) Rejoining = false;
+
         float target = TargetSpeed(dt);
+        if (Rejoining) target = Mathf.Min(target, settings.detourSpeed);
         float rate = target < Speed ? settings.maxBraking : settings.acceleration;
         Speed = Mathf.MoveTowards(Speed, target, rate * dt);
 

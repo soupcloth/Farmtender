@@ -38,7 +38,8 @@ public class PlayerCarDriver : MonoBehaviour
     private SpriteRenderer playerSprite;
     private Collider2D[] playerColliders;
 
-    private CarAI drivenCar;
+    private IDrivableCar drivenCar;   // 타고 있는 차 (예전 방식 차와 새 방식 차 모두)
+    private Component drivenCarObject; // 같은 차의 컴포넌트 (차가 사라졌는지 확인하는 데 쓴다)
     private Rigidbody2D carRb;
     private BoxCollider2D carCol;
     private CameraController cam;
@@ -52,9 +53,9 @@ public class PlayerCarDriver : MonoBehaviour
     private float steerInput;
     private bool handbrakeInput;
 
-    private CarAI nearbyCar;
+    private Component nearbyCar;
     private bool promptShown;
-    private CarAI promptCar;                                               // 안내가 붙어 있는 차
+    private Component promptCar;                                               // 안내가 붙어 있는 차
     private static readonly Vector3 PromptOffset = new Vector3(0f, 1.6f, 0f); // 차 중심에서 안내까지의 높이
     private string shownPromptText;
     private float nextScanTime;
@@ -77,7 +78,7 @@ public class PlayerCarDriver : MonoBehaviour
     private void Update()
     {
         // 운전하던 차량이 사라졌으면 (맵 밖 제거 등) 먼저 플레이어를 복구한다
-        if (isDriving && drivenCar == null) { ForceExit(); return; }
+        if (isDriving && drivenCarObject == null) { ForceExit(); return; }
 
         // 입력을 받지 않는 동안에는 직전 가속/조향이 FixedUpdate에 계속 적용되지 않게 중립으로 돌린다
         bool inputBlocked = Time.timeScale == 0f
@@ -131,7 +132,7 @@ public class PlayerCarDriver : MonoBehaviour
     private void FixedUpdate()
     {
         if (!isDriving) return;
-        if (drivenCar == null) { ForceExit(); return; }
+        if (drivenCarObject == null) { ForceExit(); return; }
         if (Time.timeScale == 0f) return;
 
         float dt = Time.fixedDeltaTime;
@@ -188,8 +189,8 @@ public class PlayerCarDriver : MonoBehaviour
         carRb.MovePosition(newPos);
         carRb.MoveRotation(newAngle);
 
-        // 다른 AI 차량이 이 차의 진행 방향을 참고하므로 갱신
-        drivenCar.currentDirection = AngleToUp(newAngle);
+        // 다른 차들이 이 차의 방향과 속도를 참고하므로 알려 준다
+        drivenCar.OnPlayerDriving(AngleToUp(newAngle), speed);
 
         // 플레이어 오브젝트도 차를 따라다니게 해서 거리 기반 로직(거위 등)이 어긋나지 않게 한다
         transform.position = new Vector3(newPos.x, newPos.y, transform.position.z);
@@ -199,12 +200,16 @@ public class PlayerCarDriver : MonoBehaviour
     //  탑승 / 하차
     // ═══════════════════════════════════════════════════════════
 
-    private void EnterCar(CarAI car)
+    private void EnterCar(Component car)
     {
+        IDrivableCar drivable = car as IDrivableCar;
+        if (drivable == null) return;
+
         UpdatePrompt(false);
 
-        car.BeginPlayerControl();
-        drivenCar = car;
+        drivable.BeginPlayerControl();
+        drivenCar = drivable;
+        drivenCarObject = car;
         isDriving = true;
         ClearDriveInput();
         carRb = car.GetComponent<Rigidbody2D>();
@@ -248,10 +253,10 @@ public class PlayerCarDriver : MonoBehaviour
 
     private void ExitCar(Vector2 exitPos)
     {
-        if (drivenCar != null)
+        if (drivenCarObject != null)
         {
             if (carRb != null) carRb.linearVelocity = Vector2.zero;
-            drivenCar.EndPlayerControl(); // 원래 가던 도로 차선으로 복귀해 AI 주행 재개
+            drivenCar.EndPlayerControl(); // 도로 차선으로 복귀해 스스로 주행을 이어 간다 (갈 수 없는 곳이면 그 자리에 선다)
         }
 
         transform.position = new Vector3(exitPos.x, exitPos.y, transform.position.z);
@@ -264,6 +269,7 @@ public class PlayerCarDriver : MonoBehaviour
         }
 
         drivenCar = null;
+        drivenCarObject = null;
         carRb = null;
         carCol = null;
         speed = 0f;
@@ -323,14 +329,14 @@ public class PlayerCarDriver : MonoBehaviour
     //  보조
     // ═══════════════════════════════════════════════════════════
 
-    private CarAI FindNearestCar()
+    private Component FindNearestCar()
     {
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, enterRange);
-        CarAI best = null;
+        Component best = null;
         float bestDist = float.MaxValue;
         foreach (Collider2D h in hits)
         {
-            CarAI car = h.GetComponent<CarAI>();
+            Component car = h.GetComponent<IDrivableCar>() as Component;
             if (car == null) continue;
             float d = Vector2.Distance(transform.position, car.transform.position);
             if (d < bestDist) { bestDist = d; best = car; }
