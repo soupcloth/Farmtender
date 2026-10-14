@@ -742,12 +742,12 @@ public class PubVisit
                 if (lane.kind != RoadLaneKind.Road) continue;
                 Vector2 from = lane.points[0], to = lane.points[lane.points.Count - 1];
 
-                // 서쪽으로 가는 차선이 입구 바로 앞에서 시작한다 (교차로를 지나 입구 앞으로 나온다)
-                bool passesWestbound = k > 0 && to.x < from.x && Mathf.Abs(from.y - layout.westLaneY) < 0.3f
-                    && from.x > layout.enterX - 0.5f && from.x < layout.enterX + 2f;
-                // 동쪽으로 가는 차선이 입구 앞을 지나간다
+                // 서쪽으로 가는 차선이 입구 앞(꺾기 시작하는 자리)을 지나간다
+                bool passesWestbound = to.x < from.x && Mathf.Abs(from.y - layout.westLaneY) < 0.3f
+                    && from.x >= layout.enterX + TurnLead && to.x < layout.enterX;
+                // 동쪽으로 가는 차선이 입구 앞을 지나간다 (꺾기 전에 속도를 줄일 거리가 있어야 한다)
                 bool passesEastbound = to.x > from.x && Mathf.Abs(from.y - layout.eastLaneY) < 0.3f
-                    && from.x < layout.enterX - 16f && to.x > layout.enterX - TurnLead;
+                    && from.x < layout.enterX - TurnLead - 6f && to.x > layout.enterX - TurnLead;
                 if (passesWestbound || passesEastbound)
                 {
                     exitNode = exit;
