@@ -184,13 +184,13 @@ public static class PlayerAnimationSetupTool
         clip.frameRate = fps;
 
         // 프레임마다 1/fps 간격으로 SpriteRenderer.sprite 키를 찍는다.
-        // 마지막 프레임도 같은 시간만큼 보이도록 끝에 같은 스프라이트로 한 번 더 키를 찍는다.
-        ObjectReferenceKeyframe[] keys = new ObjectReferenceKeyframe[frames.Length + 1];
+        // 스프라이트 클립은 Unity가 마지막 키 뒤에 한 프레임 길이를 붙이므로 끝에 키를 더 찍지 않는다
+        // (더 찍으면 마지막 프레임만 두 배로 오래 보인다).
+        ObjectReferenceKeyframe[] keys = new ObjectReferenceKeyframe[frames.Length];
         for (int i = 0; i < frames.Length; i++)
         {
             keys[i] = new ObjectReferenceKeyframe { time = i / fps, value = frames[i] };
         }
-        keys[frames.Length] = new ObjectReferenceKeyframe { time = frames.Length / fps, value = frames[frames.Length - 1] };
 
         EditorCurveBinding binding = new EditorCurveBinding
         {
