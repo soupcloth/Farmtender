@@ -66,8 +66,6 @@ public static partial class TestSceneSetupTool
         CreateHUDCanvas();
         CreateCarSystem();
 
-        CreateEnterWaypointGroups();
-        InjectWaypointsToPubManager();
 
         // 생성한 씬을 git 추적 대상이 아닌 Generated 폴더에 저장하고 Build Settings에 등록한다.
         SaveGeneratedTestScene();
@@ -146,89 +144,6 @@ public static partial class TestSceneSetupTool
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 
-    // 예전에 SampleScene에 손으로 배치했던 펍 진입 웨이포인트 좌표(월드 좌표).
-    // 생성 씬은 매번 빈 씬에서 시작하므로 여기서 코드로 다시 만든다. 위치를 바꾸려면 이 표를 수정한다.
-    private static readonly (string group, (string name, Vector2 pos)[] points)[] EnterWaypointData =
-    {
-        ("EnterWaypoints_group_Left", new[]
-        {
-            ("WP_1_Start",  new Vector2(-3f,    1.79f)),
-            ("WP_2_Start",  new Vector2(-4.47f, 3.32f)),
-            ("WP_3_Corner", new Vector2(-4.96f, 5.57f)),
-            ("WP_4_Corner", new Vector2(-5f,    9.18f)),
-            ("WP_5_Aisle",  new Vector2(-5.02f, 14.61f)),
-        }),
-        ("EnterWaypoints_group_Right", new[]
-        {
-            ("WP_1_Start",  new Vector2(-7.04f, -0.24f)),
-            ("WP_2_Start",  new Vector2(-5.76f, 1.07f)),
-            ("WP_3_Corner", new Vector2(-5.08f, 3.4f)),
-            ("WP_4_Corner", new Vector2(-5.03f, 5.01f)),
-            ("WP_5_Aisle",  new Vector2(-5.02f, 14.6f)),
-        }),
-        ("EnterWaypoints_group_North", new[]
-        {
-            ("WP_1_Start",  new Vector2(-1.01f, 3.35f)),
-            ("WP_2_Start",  new Vector2(-2.49f, 1.85f)),
-            ("WP_3_Corner", new Vector2(-3.82f, 1.85f)),
-            ("WP_4_Corner", new Vector2(-4.94f, 4.67f)),
-            ("WP_5_Aisle",  new Vector2(-5.02f, 14.6f)),
-        }),
-    };
-
-    private static void CreateEnterWaypointGroups()
-    {
-        foreach (var (group, points) in EnterWaypointData)
-        {
-            if (GameObject.Find(group) != null) continue; // 이미 있으면(손으로 배치한 경우) 건드리지 않음
-
-            GameObject groupObj = new GameObject(group);
-            groupObj.transform.position = Vector3.zero;
-            foreach (var (name, pos) in points)
-            {
-                GameObject wp = new GameObject(name);
-                wp.transform.SetParent(groupObj.transform, false);
-                wp.transform.position = new Vector3(pos.x, pos.y, 0f);
-            }
-        }
-    }
-
-    private static void InjectWaypointsToPubManager()
-    {
-        PubParkingManager pubManager = Object.FindAnyObjectByType<PubParkingManager>();
-        if (pubManager == null) return;
-
-        Transform[] FindWaypoints(string groupName)
-        {
-            GameObject group = GameObject.Find(groupName);
-            if (group == null)
-            {
-                Debug.LogWarning($"[TestSceneSetupTool] 씬에서 '{groupName}' 그룹을 찾지 못해 웨이포인트를 주입할 수 없습니다.");
-                return null;
-            }
-
-            int childCount = group.transform.childCount;
-            Transform[] wps = new Transform[childCount];
-            for (int i = 0; i < childCount; i++)
-            {
-                wps[i] = group.transform.GetChild(i);
-            }
-            return wps;
-        }
-
-        Transform[] leftWaypoints = FindWaypoints("EnterWaypoints_group_Left");
-        Transform[] rightWaypoints = FindWaypoints("EnterWaypoints_group_Right");
-        Transform[] northWaypoints = FindWaypoints("EnterWaypoints_group_North");
-
-        if (northWaypoints == null)
-        {
-            Debug.LogError("[SetupTool] EnterWaypoints_group_North 폴더를 하이어라키에서 찾을 수 없습니다! 이름을 확인하세요.");
-        }
-
-        pubManager.SetEnterWaypoints(leftWaypoints, rightWaypoints, northWaypoints);
-        Debug.Log("PubParkingManager에 씬에 배치된 좌/우/북측 웨이포인트를 성공적으로 주입했습니다.");
-    }
-
     // ═══════════════════════════════════════════════════════════
     //  기존 오브젝트 클린업
     // ═══════════════════════════════════════════════════════════
@@ -300,12 +215,9 @@ public static partial class TestSceneSetupTool
                 // 십자(Cross) 모양 길: 두께 5칸 (-2, -1, 0, 1, 2)
                 bool isMainPath = (x >= -2 && x <= 2) || (y >= -2 && y <= 2);
                 
-                // 집터 주변 3칸 반경 도로 + 위쪽 주차장 공간
-                // 건물 실제 영역 (가로 12, 세로 9, 중심 -13, 9.5)
-                // 좌우: -19 ~ -7, 상하: 5 ~ 14 (위로 3칸 이동)
-                // 1) 건물 아래까지 흙길로 덮음.
-                // 2) 펍 위쪽 주차장 공간 넉넉히 확보 (Y 27까지 연장).
-                bool isPubArea = (x >= -23 && x <= -4 && y >= 2 && y <= 27);
+                // 펍 건물과 주차장 바닥 (흙길). 펍 건물 중심(PubExteriorX)을 기준으로 정한다
+                // 건물: 가로 12, 세로 9 (상하 5 ~ 14). 좌우로 주차장 통로까지, 위로는 주차장 끝(Y 27)까지 덮는다
+                bool isPubArea = (x >= PubExteriorX - 10f && x <= PubExteriorX + 9f && y >= 2 && y <= 27);
 
                 if (isMainPath || isPubArea)
                 {
@@ -1757,14 +1669,20 @@ public static partial class TestSceneSetupTool
         }
     }
 
+    // 메인 맵의 펍 건물 중심. 주차장 전체와 바닥 흙길이 이 위치를 따라 움직인다 (도로 지도의 주차장 출입 자리도 따라간다)
+    private const float PubExteriorX = -16f;
+    private const float PubExteriorY = 9.5f;
+    // 건물 중심에서 주차장 입구 통로(동쪽)까지의 거리. 출구 통로(서쪽)는 같은 거리만큼 왼쪽
+    private const float PubLotEnterOffsetX = 8.75f;
+
     private static void SetupPubArea(GameObject player)
     {
         // ==========================================
         // 1. 야외 술집 외형 (Pub_Exterior) 생성
         // ==========================================
         GameObject pubExterior = new GameObject("Pub_Exterior");
-        // 왼쪽 가장자리 고정(-19), 하단 가장자리 고정(2)을 위해 중심점 이동 (-13.0, 6.5)
-        pubExterior.transform.position = new Vector3(-13.0f, 9.5f, 0f);
+        // 펍 건물 중심. 주차장(통로, 칸, 주차선)과 바닥 흙길도 모두 이 위치를 기준으로 따라 움직인다
+        pubExterior.transform.position = new Vector3(PubExteriorX, PubExteriorY, 0f);
 
         // 술집 건물 비주얼 (임시 회색 네모)
         GameObject pubBuilding = new GameObject("Building_Visual");
@@ -1871,6 +1789,9 @@ public static partial class TestSceneSetupTool
 
         // 술통 배송 설비 (북쪽 벽의 벨트/승강기 문, 그 앞의 술통 선반 4칸). 코드는 TestSceneSetupTool.KegDelivery.cs
         BuildPubKegStation(pubInterior.transform);
+
+        // 북쪽(주차장 쪽) 출입구: 바깥 건물과 실내의 북쪽 벽, 왼쪽 위 모서리 쪽 같은 자리. 코드는 TestSceneSetupTool.PubNorthDoor.cs
+        BuildPubNorthDoors(pubExterior.transform, pubInterior.transform);
 
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
@@ -1988,12 +1909,12 @@ public static partial class TestSceneSetupTool
         // Entrance & Exit Nodes
         GameObject entranceNode = new GameObject("Entrance_Node");
         entranceNode.transform.SetParent(parkingMgrObj.transform);
-        entranceNode.transform.localPosition = new Vector3(8.75f, 0f, 0f); // 동쪽 입구 통로 (월드 x = -4.25)
+        entranceNode.transform.localPosition = new Vector3(PubLotEnterOffsetX, 0f, 0f); // 동쪽 입구 통로 (건물 중심에서 오른쪽으로)
         parkingMgr.entranceNode = entranceNode.transform;
 
         GameObject exitNode = new GameObject("Exit_Node");
         exitNode.transform.SetParent(parkingMgrObj.transform);
-        exitNode.transform.localPosition = new Vector3(-8.75f, 0f, 0f); // 서쪽 출구 통로 (월드 x = -21.75)
+        exitNode.transform.localPosition = new Vector3(-PubLotEnterOffsetX, 0f, 0f); // 서쪽 출구 통로 (건물 중심에서 왼쪽으로)
         parkingMgr.exitNode = exitNode.transform;
 
         BuildParkingLot(parkingMgrObj.transform, parkingMgr);
@@ -2001,7 +1922,7 @@ public static partial class TestSceneSetupTool
 
     // ═══════════════════════════════════════════════════════════
     //  주차장 (10칸) - 아래 줄 5 + 가운데 줄 5
-    //  좌표는 모두 월드 좌표. 칸 폭 3, 차는 칸 중앙에 주차.
+    //  y는 월드 좌표, x는 펍 건물 중심(PubExteriorX) 기준. 칸 폭 3, 차는 칸 중앙에 주차.
     //
     //          │   북측 레인 y=26.75  │
     //   y 25.3 │  ┌──┬──┬──┬──┬──┐  │
@@ -2017,8 +1938,9 @@ public static partial class TestSceneSetupTool
         const float MidBlockBottom = 18.1f, MidBlockTop = 25.3f, MidDivideY = 21.7f;
         const float LaneSouthY = 16.05f, LaneNorthY = 26.75f;
         const float RowBY = 19.9f, RowAY = 23.5f;
-        // 입/출구 통로 x: 주차 블록 바깥 선(-20.5 / -5.5)과 주차장 경계(-23 / -3)의 한가운데
-        const float EnterCorridorX = -4.25f;
+        // 입/출구 통로 x: 주차 블록 바깥 선(중심 ±7.5)과 주차장 경계(중심 ±10)의 한가운데
+        float centerX = PubExteriorX;
+        float enterCorridorX = centerX + PubLotEnterOffsetX;
 
         // 흰색 칸 구분선만 그린다 (바닥 색, 주차장 바깥 테두리는 그리지 않음)
         Transform lines = new GameObject("Parking_Lines").transform;
@@ -2027,26 +1949,26 @@ public static partial class TestSceneSetupTool
 
         for (int k = 0; k <= 5; k++) // 가운데 블록 세로 구분선 (A/B 줄 공통)
         {
-            CreateLotLine(lines, $"Mid_Divider_{k}", new Vector2(-20.5f + 3f * k, (MidBlockBottom + MidBlockTop) * 0.5f),
+            CreateLotLine(lines, $"Mid_Divider_{k}", new Vector2(centerX - 7.5f + 3f * k, (MidBlockBottom + MidBlockTop) * 0.5f),
                 new Vector2(1f, midHeight), false);
         }
-        CreateLotLine(lines, "Mid_Horizontal", new Vector2(-13f, MidDivideY), new Vector2(15f, 1f), true);
+        CreateLotLine(lines, "Mid_Horizontal", new Vector2(centerX, MidDivideY), new Vector2(15f, 1f), true);
 
         // 진입/진출 레인 중심선
         GameObject laneSouth = new GameObject("Lane_South");
         laneSouth.transform.SetParent(lotParent, true);
-        laneSouth.transform.position = new Vector3(EnterCorridorX, LaneSouthY, 0f);
+        laneSouth.transform.position = new Vector3(enterCorridorX, LaneSouthY, 0f);
         mgr.laneSouthNode = laneSouth.transform;
 
         GameObject laneNorth = new GameObject("Lane_North");
         laneNorth.transform.SetParent(lotParent, true);
-        laneNorth.transform.position = new Vector3(EnterCorridorX, LaneNorthY, 0f);
+        laneNorth.transform.position = new Vector3(enterCorridorX, LaneNorthY, 0f);
         mgr.laneNorthNode = laneNorth.transform;
 
         // 주차칸 10개. 입구(동쪽)에서 가까운 칸부터 번호를 매겨 먼저 채운다.
         int n = 1;
-        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, -7f - 3f * k, RowBY, 0f, ParkingLane.South);   // 아래 줄 B
-        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, -7f - 3f * k, RowAY, 180f, ParkingLane.North); // 가운데 줄 A
+        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, centerX + 6f - 3f * k, RowBY, 0f, ParkingLane.South);   // 아래 줄 B
+        for (int k = 0; k < 5; k++) AddParkingSlot(lotParent, mgr, ref n, centerX + 6f - 3f * k, RowAY, 180f, ParkingLane.North); // 가운데 줄 A
     }
 
     private static void AddParkingSlot(Transform parent, PubParkingManager mgr, ref int number, float x, float y, float zRot, ParkingLane lane)
@@ -2089,27 +2011,7 @@ public static partial class TestSceneSetupTool
     {
         GameObject carSystem = new GameObject("CarSystem");
 
-        // 1. 템플릿 자동차 생성 (비활성화)
-        GameObject carTemplate = new GameObject("Car_Prefab");
-        carTemplate.transform.SetParent(carSystem.transform);
-        carTemplate.SetActive(false);
-
-        SpriteRenderer sr = carTemplate.AddComponent<SpriteRenderer>();
-        sr.sprite = GetOrCreateSquareSprite();
-        sr.color = new Color(0.2f, 0.4f, 0.8f); // 파란색 차
-        carTemplate.transform.localScale = new Vector3(1.5f, 2.5f, 1f);
-        sr.sortingOrder = 5;
-
-        BoxCollider2D col = carTemplate.AddComponent<BoxCollider2D>();
-        col.size = new Vector2(1f, 1f);
-
-        Rigidbody2D rb = carTemplate.AddComponent<Rigidbody2D>();
-        rb.bodyType = RigidbodyType2D.Kinematic;
-
-        CarAI ai = carTemplate.AddComponent<CarAI>();
-        ai.normalSpeed = 6f;
-
-        // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
+        // 1. 정지선 (보이는 것만 만든다. 교차로에서의 순서는 도로 지도의 교통 관리가 맡는다)
         // --- NPC 태그 추가 ---
         SerializedObject tagManager = new SerializedObject(UnityEditor.AssetDatabase.LoadMainAssetAtPath("ProjectSettings/TagManager.asset"));
         SerializedProperty tagsProp = tagManager.FindProperty("tags");
@@ -2134,46 +2036,32 @@ public static partial class TestSceneSetupTool
         GameObject intersectionMain = new GameObject("Intersection_Main");
         intersectionMain.transform.SetParent(carSystem.transform);
         intersectionMain.transform.position = new Vector3(0.5f, 0.5f, 0f);
-        IntersectionManager im = intersectionMain.AddComponent<IntersectionManager>();
 
         // 교차로 통과 감지 구역 (스크립트 없이 10x10의 단순 영역으로 지정해도 되지만, 관리자에서 Bounds로 처리하므로 콜라이더 불필요)
         // 삭제 완료
 
         // Stop Line 및 시각적 표지판 생성 헬퍼 함수
-        void CreateStopLine(string lineName, Vector2 pos, Vector2 size, Vector2 signPos)
+        // 도로 위의 흰색 정지선 (표지판은 두지 않는다)
+        void CreateStopLine(string lineName, Vector2 pos, Vector2 size)
         {
-            // 1. 도로 위의 흰색 정지선 (White Stop Line)
             GameObject lineObj = new GameObject(lineName + "_Line");
             lineObj.transform.SetParent(intersectionMain.transform);
             lineObj.transform.position = pos;
             SpriteRenderer lineSr = lineObj.AddComponent<SpriteRenderer>();
             lineSr.sprite = GetOrCreateSquareSprite();
             lineSr.color = Color.white;
-            lineSr.sortingOrder = 1; // 도로(타일맵) 위, 차량/표지판 아래
+            lineSr.sortingOrder = 1; // 도로(타일맵) 위, 차량 아래
             lineObj.transform.localScale = new Vector3(size.x, size.y, 1f);
-
-            // 2. 도로 옆 시각적 STOP 표지판 (Red Stop Sign)
-            GameObject signObj = new GameObject(lineName + "_Sign");
-            signObj.transform.SetParent(intersectionMain.transform);
-            signObj.transform.position = signPos;
-            SpriteRenderer signSr = signObj.AddComponent<SpriteRenderer>();
-            signSr.sprite = GetOrCreateSquareSprite();
-            signSr.color = Color.red;
-            signSr.sortingOrder = 3;
-            signObj.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
         }
 
-        // 교차로 중심 (0.5, 0.5) 기준 거리 4.5f 위치에 정지선 배치 및 초기 STOP 표지판 생성
-        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.4f), new Vector2(3.25f, -4.0f));
-        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.4f), new Vector2(-2.25f, 5.0f));
-        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.4f, 2.5f), new Vector2(-4.0f, -2.25f));
-        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.4f, 2.5f), new Vector2(5.0f, 3.25f));
+        // 교차로 중심 (0.5, 0.5) 기준 거리 4.5f 위치에 정지선 배치
+        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.4f));
+        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.4f));
+        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.4f, 2.5f));
+        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.4f, 2.5f));
 
-        // 3. 맵의 4방향 끝(도로 위)에 스포너 배치 
-        CreateCarSpawner(carSystem.transform, "Spawner_Up", new Vector2(1.75f, -40f), Vector2.up, carTemplate);
-        CreateCarSpawner(carSystem.transform, "Spawner_Down", new Vector2(-0.75f, 40f), Vector2.down, carTemplate);
-        CreateCarSpawner(carSystem.transform, "Spawner_Right", new Vector2(-40f, -0.75f), Vector2.right, carTemplate);
-        CreateCarSpawner(carSystem.transform, "Spawner_Left", new Vector2(40f, 1.75f), Vector2.left, carTemplate);
+        // 2. 도로 지도(차가 따라갈 차선과 교차로 연결)와 차 생성기. 코드는 TestSceneSetupTool.Roads.cs
+        BuildRoadGraph(carSystem.transform);
         
         // --- 캐나다 구스 생성 (대장 + 아기 구스 1~2마리) ---
         GameObject geeseFlock = new GameObject("CanadaGeese_Flock");
@@ -2202,15 +2090,7 @@ public static partial class TestSceneSetupTool
         leaderRb.freezeRotation = true;
 
         CanadaGoose leaderGoose = leaderObj.AddComponent<CanadaGoose>();
-        leaderGoose.flockAnchor = spawnArea;
         leaderGoose.wanderRadius = 3f;
-        // 건물 사이를 피해 교차로 주변을 빙 도는 순찰 경로 지정
-        leaderGoose.waypoints = new Vector2[] {
-            new Vector2(-4f, 4f),
-            new Vector2(5f, 4f),
-            new Vector2(5f, -4f),
-            new Vector2(-4f, -4f)
-        };
         leaderObj.layer = LayerMask.NameToLayer("Interactable");
 
         // 2. 아기 구스 1~2마리 생성 (대장 따라다님)
@@ -2242,22 +2122,8 @@ public static partial class TestSceneSetupTool
             CanadaGoose goose = gooseObj.AddComponent<CanadaGoose>();
             goose.leader = leaderGoose;
             goose.wanderRadius = 3.0f; // 3칸 반경 내에서 꽤 자유롭게 돌아다님
-            goose.waypoints = leaderGoose.waypoints; // 쫄따구들도 동일한 순찰 경로 공유
             gooseObj.layer = LayerMask.NameToLayer("Interactable");
         }
-    }
-
-    private static void CreateCarSpawner(Transform parent, string name, Vector2 pos, Vector2 dir, GameObject prefab)
-    {
-        GameObject spawner = new GameObject(name);
-        spawner.transform.SetParent(parent);
-        spawner.transform.position = pos;
-
-        CarSpawner cs = spawner.AddComponent<CarSpawner>();
-        cs.carPrefab = prefab;
-        cs.spawnDirection = dir;
-        cs.minSpawnInterval = 8f; // 차량 생성 빈도 감소 (최소 대기시간 늘림)
-        cs.maxSpawnInterval = 15f; // 최대 대기시간 늘림
     }
 
     [MenuItem("Tools/Farmtender/Setup Main Menu Scene")]
