@@ -4,16 +4,19 @@
 
 ```
 Assets/Scripts/
-├── Camera/       Camera Follow Logics (CameraController)
-├── Core/         Interface (IHonkListener)
-├── Editor/       TestSceneSetupTool
-├── Farming/      Farming, Crop, Harvest logics (FarmingManager, CropNode, HarvestNode, TileIndicator)
-├── Interaction/  IInteractable logics
-├── Inventory/    Inventory Managers (InventoryManager, ItemData, SlotUI)
-├── Managers/     TimeManager, LocalizationManager
-├── Player/       PlayerController, PlayerInteraction
-├── Save/         SaveManager, GameData (JSON to save game files, persistentDataPath/SaveData.json)
-├── UI/           HUD, Inventory UI, Pause, MainMenu UI
-└── World/        CarAI, CarSpawner, IntersectionManager, PubParkingManager,
-                  CanadaGoose, TeleportPortal
+├── Brewing/      Brewing: kettle, ignition minigame, fermentation tanks, transfer, keg delivery to the bar
+├── Camera/       Camera follow (CameraController)
+├── Core/         Interfaces (IHonkListener, IDrivableCar)
+├── Editor/       TestSceneSetupTool (builds the test scene from code)
+├── Farming/      Farming, crops, tile indicator (FarmingManager, CropNode, TileIndicator)
+├── Interaction/  IInteractable, ISecondaryInteractable
+├── Inventory/    InventoryManager, ItemData, SlotUI
+├── Managers/     TimeManager, MoneyManager, LocalizationManager
+├── Player/       PlayerController, PlayerInteraction, PlayerCarDriver
+├── Save/         SaveManager, GameData (JSON at persistentDataPath/SaveData.json)
+├── UI/           HUD, inventory, pause, main menu, tablet (TabletUI, store app)
+└── World/        PubParkingManager, CanadaGoose, TeleportPortal
+    └── Roads/    Car AI on a road graph (RoadGraph, RoadDriver, RoadTraffic, PubVisit, RoadCar, RoadCarSpawner)
 ```
+
+See `AGENTS.md` for project rules and how the systems fit together.
