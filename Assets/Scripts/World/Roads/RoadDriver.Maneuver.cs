@@ -282,7 +282,8 @@ public partial class RoadDriver
             }
 
             RoadObstacle found;
-            int index = Sensor.FirstBlockedPose(this, probeCenters, probeYaws, settings.sideMargin + 0.1f, settings.personMargin, true, out found);
+            // 좁은 곳에서 꺾는 동안 모서리가 옆 차에 닿지 않도록, 도로에서의 여유(sideMargin)와 상관없이 넉넉히 둔다
+            int index = Sensor.FirstBlockedPose(this, probeCenters, probeYaws, Mathf.Max(settings.sideMargin, 0.25f), Mathf.Max(settings.personMargin, 0.3f), true, out found);
             obstacleFree = index < 0 ? float.PositiveInfinity : index * Spacing;
             if (index >= 0) obstacle = found;
         }

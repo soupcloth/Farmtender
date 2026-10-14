@@ -306,6 +306,7 @@ public class PubVisit
     private bool IsEntryBlocked()
     {
         int entering = 0, inCorridor = 0;
+        bool corridorStopped = false;
         foreach (PubVisit other in lotVisits)
         {
             if (other == this || other.State != Phase.Entering) continue;
@@ -313,9 +314,15 @@ public class PubVisit
             // 들어가는 통로의 아래쪽 구간(도로에서 첫 번째 주차장 통로까지)에 아직 있는 차만 센다.
             // 그 위로 올라간 차는 멈춰 서더라도 뒤에 자리가 남는다
             Vector2 position = other.driver.Position;
-            if (position.x > layout.enterX - 1.5f && position.y < layout.laneSouthY + 1.5f) inCorridor++;
+            if (position.x > layout.enterX - 1.5f && position.y < layout.laneSouthY + 1.5f)
+            {
+                inCorridor++;
+                if (Mathf.Abs(other.driver.Speed) < 0.5f) corridorStopped = true;
+            }
         }
-        return inCorridor >= MaxInCorridor || entering >= MaxEntering;
+        // 통로의 차들이 서 있으면 두 대만으로도 뒤가 도로까지 닿는다. 흘러가고 있으면 세 대까지 괜찮다
+        if (inCorridor >= MaxInCorridor || (inCorridor >= MaxInCorridor - 1 && corridorStopped)) return true;
+        return entering >= MaxEntering;
     }
 
     // 이 통로를 쓰고 있는 다른 차의 수 (칸으로 가는 차, 뒤로 빠져나오는 차, 나가려고 통로를 지나는 차)
@@ -481,7 +488,10 @@ public class PubVisit
     private void UpdateHold()
     {
         bool hold = false;
-        if (IsLotTraveler)
+        // 도로에서 막 꺾어 들어오는 차는 여기서 세우지 않는다: 차 뒤쪽이 도로를 벗어날 때까지는 계속 가야 한다
+        // (앞차와의 간격은 앞을 살피는 것으로 지켜진다)
+        bool stillOnRoad = State == Phase.Entering && driver.Position.y < layout.westLaneY + 3.2f;
+        if (IsLotTraveler && !stillOnRoad)
         {
             foreach (PubVisit other in lotVisits)
             {
@@ -642,7 +652,10 @@ public class PubVisit
                 {
                     if (toGo > -6f && toGo < 5f) return false; // 그 자리 근처에 있다
                     bool committed = graph.lanes[other.CurrentLane].kind == RoadLaneKind.Connector; // 교차로 안에 이미 들어섰다
-                    if (toGo >= 5f && toGo < approach && (other.Speed > 0.5f || committed)) return false;
+                    RoadLane otherLane = graph.lanes[other.CurrentLane];
+                    bool atStopLine = graph.nodes[otherLane.to].kind == RoadNodeKind.StopLine
+                        && otherLane.length - other.LaneDistance - other.FrontFromAxle < 1.5f; // 정지선 맨 앞에 섰거나 막 서려는 차: 곧 출발할 수 있다
+                    if (toGo >= 5f && toGo < approach && (other.Speed > 0.5f || committed || atStopLine)) return false;
                 }
             }
 

@@ -53,6 +53,12 @@ public class RoadTraffic
         LeaveIntersections(driver);
     }
 
+    /// <summary>교차로에 들어가겠다고 요청해 둔 것을 물린다 (아직 들어가지 않은 차가 당분간 들어갈 생각이 없을 때).</summary>
+    public void WithdrawRequest(RoadDriver driver)
+    {
+        foreach (List<Waiting> list in waiting.Values) list.RemoveAll(w => w.driver == driver);
+    }
+
     /// <summary>이 차가 기다리거나 차지하고 있던 교차로 자리를 모두 비운다 (차선을 벗어나거나 경로가 바뀔 때 부른다).</summary>
     public void LeaveIntersections(RoadDriver driver)
     {
@@ -161,7 +167,10 @@ public class RoadTraffic
 
             if (toGo > -6f && toGo < 5f) return false; // 그 자리 근처에 있다
             bool committed = graph.lanes[other.CurrentLane].kind == RoadLaneKind.Connector; // 교차로 안에 이미 들어섰다
-            if (toGo >= 5f && toGo < approach && (other.Speed > 0.5f || committed)) return false;
+            RoadLane otherLane = graph.lanes[other.CurrentLane];
+            bool atStopLine = graph.nodes[otherLane.to].kind == RoadNodeKind.StopLine
+                && otherLane.length - other.LaneDistance - other.FrontFromAxle < 1.5f; // 정지선 맨 앞에 섰거나 막 서려는 차: 곧 출발할 수 있다
+            if (toGo >= 5f && toGo < approach && (other.Speed > 0.5f || committed || atStopLine)) return false;
         }
         return true;
     }

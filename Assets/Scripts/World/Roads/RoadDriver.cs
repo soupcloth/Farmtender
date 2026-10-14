@@ -56,13 +56,13 @@ public partial class RoadDriver
 
         [Header("Obstacles")]
         [Tooltip("길을 막은 물체(서 있는 차, 건물 등) 앞에서 띄우는 거리. 옆으로 돌아 나갈 공간이 필요해서 앞차와의 간격보다 크다")]
-        public float obstacleGap = 4.5f;
+        public float obstacleGap = 4f;
         [Tooltip("사람 앞에서 띄우는 거리")]
-        public float personGap = 3f;
+        public float personGap = 2.4f;
         [Tooltip("물체 옆을 지날 때 차 옆으로 두는 여유")]
-        public float sideMargin = 0.15f;
+        public float sideMargin = 0.1f;
         [Tooltip("사람 옆을 지날 때 두는 여유")]
-        public float personMargin = 0.6f;
+        public float personMargin = 0.3f;
         [Tooltip("앞을 살피는 간격(초)")]
         public float probeInterval = 0.1f;
 
@@ -341,6 +341,13 @@ public partial class RoadDriver
                 WaitingAtStopLine = true;
                 stopTimer += dt;
                 if (stopTimer < settings.stopLineWait) return 0f;
+                // 정지선 앞의 다른 자리(예: 주차장으로 꺾을 자리)에서 서서 기다리는 중이면 교차로 차례를 요청하지 않는다
+                // (들어가지도 않으면서 차례를 받아 두면 다른 차들이 그 차를 기다리느라 못 간다)
+                if (HasApproachPoint && ApproachSpeed <= 0f)
+                {
+                    if (traffic != null) traffic.WithdrawRequest(this); // 먼저 요청해 둔 것이 있으면 물린다
+                    return 0f;
+                }
                 if (!MayEnterIntersection(dt)) return 0f; // 순서가 아니거나 건너편에 자리가 없다
                 releasedStopNode = lane.to;
                 stopTimer = 0f;

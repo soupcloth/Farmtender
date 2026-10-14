@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 플레이어가 타서 직접 몰 수 있는 차. 예전 방식 차(CarAI)와 새 방식 차(RoadCar)가 함께 구현한다.
+/// 플레이어가 타서 직접 몰 수 있는 차 (RoadCar가 구현한다).
 /// </summary>
 public interface IDrivableCar
 {

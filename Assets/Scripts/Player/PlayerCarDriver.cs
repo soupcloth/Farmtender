@@ -38,7 +38,7 @@ public class PlayerCarDriver : MonoBehaviour
     private SpriteRenderer playerSprite;
     private Collider2D[] playerColliders;
 
-    private IDrivableCar drivenCar;   // 타고 있는 차 (예전 방식 차와 새 방식 차 모두)
+    private IDrivableCar drivenCar;   // 타고 있는 차
     private Component drivenCarObject; // 같은 차의 컴포넌트 (차가 사라졌는지 확인하는 데 쓴다)
     private Rigidbody2D carRb;
     private BoxCollider2D carCol;

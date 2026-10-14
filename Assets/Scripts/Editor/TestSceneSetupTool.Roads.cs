@@ -42,14 +42,13 @@ public static partial class TestSceneSetupTool
         if (graph.Validate(out report)) Debug.Log("도로 지도를 만들었습니다. " + report);
         else Debug.LogError("도로 지도에 문제가 있습니다. " + report);
 
-        BuildRoadCarTester(parent, graphObj);
+        BuildRoadCarSpawner(parent, graphObj);
     }
 
     /// <summary>
-    /// 새 방식 차(RoadCar)의 원본과 시험 도구를 만든다. 플레이 중 F6으로 예전 차 생성을 끄고, F7로 새 차를 한 대씩 만든다.
-    /// 예전 방식 차(CarAI)와 구분되도록 초록색이다.
+    /// 차의 원본(꺼 둔 상태)과 차 생성기를 만든다. 생성기는 도로 지도의 진입 지점마다 차를 만들어 목적지로 보낸다.
     /// </summary>
-    private static void BuildRoadCarTester(Transform parent, GameObject graphObj)
+    private static void BuildRoadCarSpawner(Transform parent, GameObject graphObj)
     {
         GameObject template = new GameObject("RoadCar_Prefab");
         template.transform.SetParent(parent);
@@ -57,9 +56,9 @@ public static partial class TestSceneSetupTool
 
         SpriteRenderer sr = template.AddComponent<SpriteRenderer>();
         sr.sprite = GetOrCreateSquareSprite();
-        sr.color = new Color(0.25f, 0.75f, 0.35f); // 초록색 차
+        sr.color = new Color(0.2f, 0.4f, 0.8f); // 파란색 차
         sr.sortingOrder = 5;
-        template.transform.localScale = new Vector3(1.5f, 2.5f, 1f); // 예전 차와 같은 크기 (폭 1.5, 길이 2.5)
+        template.transform.localScale = new Vector3(1.5f, 2.5f, 1f); // 폭 1.5, 길이 2.5
 
         BoxCollider2D col = template.AddComponent<BoxCollider2D>();
         col.size = new Vector2(1f, 1f);
@@ -69,8 +68,8 @@ public static partial class TestSceneSetupTool
 
         template.AddComponent<RoadCar>();
 
-        RoadCarTester tester = graphObj.AddComponent<RoadCarTester>();
-        SerializedObject so = new SerializedObject(tester);
+        RoadCarSpawner spawner = graphObj.AddComponent<RoadCarSpawner>();
+        SerializedObject so = new SerializedObject(spawner);
         so.FindProperty("carPrefab").objectReferenceValue = template;
         so.ApplyModifiedProperties();
     }

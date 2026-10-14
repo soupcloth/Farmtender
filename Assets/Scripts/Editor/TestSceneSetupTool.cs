@@ -66,8 +66,6 @@ public static partial class TestSceneSetupTool
         CreateHUDCanvas();
         CreateCarSystem();
 
-        CreateEnterWaypointGroups();
-        InjectWaypointsToPubManager();
 
         // 생성한 씬을 git 추적 대상이 아닌 Generated 폴더에 저장하고 Build Settings에 등록한다.
         SaveGeneratedTestScene();
@@ -144,89 +142,6 @@ public static partial class TestSceneSetupTool
 
         scenes.Add(new EditorBuildSettingsScene(TestScenePath, true));
         EditorBuildSettings.scenes = scenes.ToArray();
-    }
-
-    // 예전에 SampleScene에 손으로 배치했던 펍 진입 웨이포인트 좌표(월드 좌표).
-    // 생성 씬은 매번 빈 씬에서 시작하므로 여기서 코드로 다시 만든다. 위치를 바꾸려면 이 표를 수정한다.
-    private static readonly (string group, (string name, Vector2 pos)[] points)[] EnterWaypointData =
-    {
-        ("EnterWaypoints_group_Left", new[]
-        {
-            ("WP_1_Start",  new Vector2(-3f,    1.79f)),
-            ("WP_2_Start",  new Vector2(-4.47f, 3.32f)),
-            ("WP_3_Corner", new Vector2(-4.96f, 5.57f)),
-            ("WP_4_Corner", new Vector2(-5f,    9.18f)),
-            ("WP_5_Aisle",  new Vector2(-5.02f, 14.61f)),
-        }),
-        ("EnterWaypoints_group_Right", new[]
-        {
-            ("WP_1_Start",  new Vector2(-7.04f, -0.24f)),
-            ("WP_2_Start",  new Vector2(-5.76f, 1.07f)),
-            ("WP_3_Corner", new Vector2(-5.08f, 3.4f)),
-            ("WP_4_Corner", new Vector2(-5.03f, 5.01f)),
-            ("WP_5_Aisle",  new Vector2(-5.02f, 14.6f)),
-        }),
-        ("EnterWaypoints_group_North", new[]
-        {
-            ("WP_1_Start",  new Vector2(-1.01f, 3.35f)),
-            ("WP_2_Start",  new Vector2(-2.49f, 1.85f)),
-            ("WP_3_Corner", new Vector2(-3.82f, 1.85f)),
-            ("WP_4_Corner", new Vector2(-4.94f, 4.67f)),
-            ("WP_5_Aisle",  new Vector2(-5.02f, 14.6f)),
-        }),
-    };
-
-    private static void CreateEnterWaypointGroups()
-    {
-        foreach (var (group, points) in EnterWaypointData)
-        {
-            if (GameObject.Find(group) != null) continue; // 이미 있으면(손으로 배치한 경우) 건드리지 않음
-
-            GameObject groupObj = new GameObject(group);
-            groupObj.transform.position = Vector3.zero;
-            foreach (var (name, pos) in points)
-            {
-                GameObject wp = new GameObject(name);
-                wp.transform.SetParent(groupObj.transform, false);
-                wp.transform.position = new Vector3(pos.x, pos.y, 0f);
-            }
-        }
-    }
-
-    private static void InjectWaypointsToPubManager()
-    {
-        PubParkingManager pubManager = Object.FindAnyObjectByType<PubParkingManager>();
-        if (pubManager == null) return;
-
-        Transform[] FindWaypoints(string groupName)
-        {
-            GameObject group = GameObject.Find(groupName);
-            if (group == null)
-            {
-                Debug.LogWarning($"[TestSceneSetupTool] 씬에서 '{groupName}' 그룹을 찾지 못해 웨이포인트를 주입할 수 없습니다.");
-                return null;
-            }
-
-            int childCount = group.transform.childCount;
-            Transform[] wps = new Transform[childCount];
-            for (int i = 0; i < childCount; i++)
-            {
-                wps[i] = group.transform.GetChild(i);
-            }
-            return wps;
-        }
-
-        Transform[] leftWaypoints = FindWaypoints("EnterWaypoints_group_Left");
-        Transform[] rightWaypoints = FindWaypoints("EnterWaypoints_group_Right");
-        Transform[] northWaypoints = FindWaypoints("EnterWaypoints_group_North");
-
-        if (northWaypoints == null)
-        {
-            Debug.LogError("[SetupTool] EnterWaypoints_group_North 폴더를 하이어라키에서 찾을 수 없습니다! 이름을 확인하세요.");
-        }
-
-        pubManager.SetEnterWaypoints(leftWaypoints, rightWaypoints, northWaypoints);
-        Debug.Log("PubParkingManager에 씬에 배치된 좌/우/북측 웨이포인트를 성공적으로 주입했습니다.");
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -2089,27 +2004,7 @@ public static partial class TestSceneSetupTool
     {
         GameObject carSystem = new GameObject("CarSystem");
 
-        // 1. 템플릿 자동차 생성 (비활성화)
-        GameObject carTemplate = new GameObject("Car_Prefab");
-        carTemplate.transform.SetParent(carSystem.transform);
-        carTemplate.SetActive(false);
-
-        SpriteRenderer sr = carTemplate.AddComponent<SpriteRenderer>();
-        sr.sprite = GetOrCreateSquareSprite();
-        sr.color = new Color(0.2f, 0.4f, 0.8f); // 파란색 차
-        carTemplate.transform.localScale = new Vector3(1.5f, 2.5f, 1f);
-        sr.sortingOrder = 5;
-
-        BoxCollider2D col = carTemplate.AddComponent<BoxCollider2D>();
-        col.size = new Vector2(1f, 1f);
-
-        Rigidbody2D rb = carTemplate.AddComponent<Rigidbody2D>();
-        rb.bodyType = RigidbodyType2D.Kinematic;
-
-        CarAI ai = carTemplate.AddComponent<CarAI>();
-        ai.normalSpeed = 6f;
-
-        // 2. 교차로 통제 시스템 (Intersection Manager) 및 Stop Line 생성
+        // 1. 정지선과 정지 표지판 (보이는 것만 만든다. 교차로에서의 순서는 도로 지도의 교통 관리가 맡는다)
         // --- NPC 태그 추가 ---
         SerializedObject tagManager = new SerializedObject(UnityEditor.AssetDatabase.LoadMainAssetAtPath("ProjectSettings/TagManager.asset"));
         SerializedProperty tagsProp = tagManager.FindProperty("tags");
@@ -2134,7 +2029,6 @@ public static partial class TestSceneSetupTool
         GameObject intersectionMain = new GameObject("Intersection_Main");
         intersectionMain.transform.SetParent(carSystem.transform);
         intersectionMain.transform.position = new Vector3(0.5f, 0.5f, 0f);
-        IntersectionManager im = intersectionMain.AddComponent<IntersectionManager>();
 
         // 교차로 통과 감지 구역 (스크립트 없이 10x10의 단순 영역으로 지정해도 되지만, 관리자에서 Bounds로 처리하므로 콜라이더 불필요)
         // 삭제 완료
@@ -2169,13 +2063,7 @@ public static partial class TestSceneSetupTool
         CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.4f, 2.5f), new Vector2(-4.0f, -2.25f));
         CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.4f, 2.5f), new Vector2(5.0f, 3.25f));
 
-        // 3. 맵의 4방향 끝(도로 위)에 스포너 배치 
-        CreateCarSpawner(carSystem.transform, "Spawner_Up", new Vector2(1.75f, -40f), Vector2.up, carTemplate);
-        CreateCarSpawner(carSystem.transform, "Spawner_Down", new Vector2(-0.75f, 40f), Vector2.down, carTemplate);
-        CreateCarSpawner(carSystem.transform, "Spawner_Right", new Vector2(-40f, -0.75f), Vector2.right, carTemplate);
-        CreateCarSpawner(carSystem.transform, "Spawner_Left", new Vector2(40f, 1.75f), Vector2.left, carTemplate);
-
-        // 도로 지도: 차가 따라갈 차선과 교차로 연결 (지금은 지도만 만들고, 차는 아직 예전 방식으로 달린다). 코드는 TestSceneSetupTool.Roads.cs
+        // 2. 도로 지도(차가 따라갈 차선과 교차로 연결)와 차 생성기. 코드는 TestSceneSetupTool.Roads.cs
         BuildRoadGraph(carSystem.transform);
         
         // --- 캐나다 구스 생성 (대장 + 아기 구스 1~2마리) ---
@@ -2248,19 +2136,6 @@ public static partial class TestSceneSetupTool
             goose.waypoints = leaderGoose.waypoints; // 쫄따구들도 동일한 순찰 경로 공유
             gooseObj.layer = LayerMask.NameToLayer("Interactable");
         }
-    }
-
-    private static void CreateCarSpawner(Transform parent, string name, Vector2 pos, Vector2 dir, GameObject prefab)
-    {
-        GameObject spawner = new GameObject(name);
-        spawner.transform.SetParent(parent);
-        spawner.transform.position = pos;
-
-        CarSpawner cs = spawner.AddComponent<CarSpawner>();
-        cs.carPrefab = prefab;
-        cs.spawnDirection = dir;
-        cs.minSpawnInterval = 8f; // 차량 생성 빈도 감소 (최소 대기시간 늘림)
-        cs.maxSpawnInterval = 15f; // 최대 대기시간 늘림
     }
 
     [MenuItem("Tools/Farmtender/Setup Main Menu Scene")]
