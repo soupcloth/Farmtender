@@ -7,7 +7,7 @@ using UnityEngine;
 /// 물리나 Transform을 쓰지 않는 순수 계산이라 게임 밖에서도 그대로 돌려 볼 수 있다 (RoadCar가 결과를 차에 적용한다).
 /// 차는 뒷바퀴 축을 기준으로 움직인다: 앞바퀴를 꺾은 만큼, 달린 거리에 비례해서 방향이 바뀐다 (서 있으면 돌지 않는다).
 /// </summary>
-public class RoadDriver
+public partial class RoadDriver
 {
     [Serializable]
     public class Settings
@@ -53,6 +53,40 @@ public class RoadDriver
         public float minGap = 1f;
         [Tooltip("깜빡이를 켜기 시작하는 거리 (회전할 교차로의 정지선까지)")]
         public float blinkerDistance = 10f;
+
+        [Header("Obstacles")]
+        [Tooltip("길을 막은 물체(서 있는 차, 건물 등) 앞에서 띄우는 거리. 옆으로 돌아 나갈 공간이 필요해서 앞차와의 간격보다 크다")]
+        public float obstacleGap = 4.5f;
+        [Tooltip("사람 앞에서 띄우는 거리")]
+        public float personGap = 3f;
+        [Tooltip("물체 옆을 지날 때 차 옆으로 두는 여유")]
+        public float sideMargin = 0.15f;
+        [Tooltip("사람 옆을 지날 때 두는 여유")]
+        public float personMargin = 0.6f;
+        [Tooltip("앞을 살피는 간격(초)")]
+        public float probeInterval = 0.1f;
+
+        [Header("Honk and Detour")]
+        [Tooltip("막혀서 선 뒤 이 시간(초)이 지나면 경적을 울린다")]
+        public float honkWait = 1.5f;
+        [Tooltip("경적을 다시 울리기까지의 시간(초)")]
+        public float honkCooldown = 4f;
+        [Tooltip("한 번 막혔을 때 경적을 울리는 최대 횟수 (그 뒤로는 조용히 기다린다)")]
+        public int maxHonks = 3;
+        [Tooltip("막혔을 때 옆으로 돌아간다 (끄면 비켜 줄 때까지 기다리기만 한다)")]
+        public bool allowDetour = true;
+        [Tooltip("경적을 울린 뒤 이 시간(초)을 더 기다려도 안 비키면 돌아간다")]
+        public float detourPatience = 3f;
+        [Tooltip("돌아가는 동안의 최고 속도")]
+        public float detourSpeed = 3.5f;
+        [Tooltip("돌아갈 길이 안 나올 때 뒤로 물러나는 최대 거리")]
+        public float reverseDistance = 4f;
+
+        [Header("Reroute")]
+        [Tooltip("가려는 쪽이 오래 막혀 있으면 다른 출구로 목적지를 바꾼다 (목적지가 정해진 차는 끈다)")]
+        public bool allowReroute = true;
+        [Tooltip("정지선에서 이 시간(초) 넘게 건너편이 막혀 있으면 목적지를 바꾼다")]
+        public float rerouteWait = 12f;
     }
 
     // ── 차의 상태 ──
@@ -134,6 +168,7 @@ public class RoadDriver
         releasedStopNode = -1;
         stopTimer = 0f;
         WaitingAtStopLine = false;
+        ResetObstacleState();
         Finished = route.Count == 0;
         if (Finished) return;
 
@@ -167,7 +202,10 @@ public class RoadDriver
             return;
         }
 
-        // 기준: 차선 위에서 뒷바퀴 축과 가장 가까운 자리의 위치, 방향, 굽은 정도
+        clock += dt;
+        UpdateDetourProgress();
+
+        // 기준: 차선(돌아가는 중이면 돌아가는 길) 위에서 뒷바퀴 축과 가장 가까운 자리의 위치, 방향, 굽은 정도
         Vector2 refPoint, refTangent;
         float refCurvature;
         ReferenceAt(0f, out refPoint, out refTangent, out refCurvature);
@@ -183,7 +221,7 @@ public class RoadDriver
         float rate = target < Speed ? settings.maxBraking : settings.acceleration;
         Speed = Mathf.MoveTowards(Speed, target, rate * dt);
 
-        Drive(curvature, dt);
+        Drive(Reversing ? 0f : curvature, dt); // 뒤로 물러날 때는 핸들을 풀고 곧게 간다
     }
 
     // 뒷바퀴 축이 경로 위 어디까지 왔는지 갱신한다. 차선 끝에 닿으면 다음 차선으로 넘어간다
@@ -194,7 +232,8 @@ public class RoadDriver
             RoadLane lane = graph.lanes[route[RouteIndex]];
             float distance, lateral;
             graph.Project(route[RouteIndex], RearAxle, out distance, out lateral);
-            LaneDistance = Mathf.Max(LaneDistance, distance); // 뒤로 돌아가지 않는다
+            // 평소에는 뒤로 돌아가지 않는다 (뒤로 물러나는 중에만 줄어든다)
+            LaneDistance = Speed < 0f ? distance : Mathf.Max(LaneDistance, distance);
 
             if (LaneDistance < lane.length - 0.02f) return;
             if (RouteIndex >= route.Count - 1)
@@ -239,7 +278,7 @@ public class RoadDriver
                 WaitingAtStopLine = true;
                 stopTimer += dt;
                 if (stopTimer < settings.stopLineWait) return 0f;
-                if (!MayEnterIntersection()) return 0f; // 순서가 아니거나 건너편에 자리가 없다
+                if (!MayEnterIntersection(dt)) return 0f; // 순서가 아니거나 건너편에 자리가 없다
                 releasedStopNode = lane.to;
                 stopTimer = 0f;
             }
@@ -257,11 +296,12 @@ public class RoadDriver
             limit = Mathf.Min(limit, room > 0f ? Mathf.Sqrt(leadSpeed * leadSpeed + 2f * braking * room) : 0f);
         }
 
+        limit = ApplyObstacles(limit, dt);
         return Hold ? 0f : limit;
     }
 
     // 정지선에 서 있는 지금, 교차로에 들어가도 되는지 교통 관리에 묻는다
-    private bool MayEnterIntersection()
+    private bool MayEnterIntersection(float dt)
     {
         if (traffic == null || RouteIndex + 1 >= route.Count) return true;
 
@@ -270,17 +310,26 @@ public class RoadDriver
         if (next.kind != RoadLaneKind.Connector) return true;
 
         int exitLane = RouteIndex + 2 < route.Count ? route[RouteIndex + 2] : -1;
-        return traffic.TryEnter(this, next.intersection, connector, RouteIndex + 1, exitLane);
+        bool exitBlocked;
+        if (traffic.TryEnter(this, next.intersection, connector, RouteIndex + 1, exitLane, out exitBlocked))
+        {
+            exitBlockedTime = 0f;
+            return true;
+        }
+
+        // 가려는 쪽이 오래 막혀 있으면 다른 출구로 목적지를 바꾼다
+        exitBlockedTime = exitBlocked ? exitBlockedTime + dt : 0f;
+        if (settings.allowReroute && exitBlockedTime >= settings.rerouteWait && TryRerouteFromStopLine()) exitBlockedTime = 0f;
+        return false;
     }
 
     // 뒷바퀴 축에서 경로를 따라 ahead만큼 앞선 자리의 위치, 방향, 굽은 정도(왼쪽으로 굽으면 +)
     private void ReferenceAt(float ahead, out Vector2 point, out Vector2 tangent, out float curvature)
     {
         const float Span = 0.65f; // 꺾인 선의 꼭짓점에서도 방향이 부드럽게 바뀌도록 앞뒤를 함께 본다
-        float s = LaneDistance + ahead;
-        Vector2 a = SampleRoute(s - Span);
-        point = SampleRoute(s);
-        Vector2 c = SampleRoute(s + Span);
+        Vector2 a = SampleReference(ahead - Span);
+        point = SampleReference(ahead);
+        Vector2 c = SampleReference(ahead + Span);
 
         Vector2 chord = c - a;
         tangent = chord.sqrMagnitude > 0.000001f ? chord / chord.magnitude : Forward;

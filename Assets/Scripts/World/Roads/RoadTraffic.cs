@@ -117,9 +117,11 @@ public class RoadTraffic
     /// 들어갈 수 있는 조건: 건너편에 내 차가 들어갈 자리가 있고, 교차로 안의 차들과 길이 겹치지 않고,
     /// 나보다 먼저 와서 기다리는 차들 중 길이 겹치는 차가 없어야 한다.
     /// connectorRouteIndex = 그 길이 내 경로에서 몇 번째인지, exitLane = 교차로를 지나 들어설 차선(없으면 -1).
+    /// exitBlocked = 못 들어가는 까닭이 건너편에 자리가 없어서인지.
     /// </summary>
-    public bool TryEnter(RoadDriver me, int intersection, int connector, int connectorRouteIndex, int exitLane)
+    public bool TryEnter(RoadDriver me, int intersection, int connector, int connectorRouteIndex, int exitLane, out bool exitBlocked)
     {
+        exitBlocked = false;
         List<Waiting> queue = GetList(waiting, intersection);
         List<Occupant> inside = GetList(occupants, intersection);
 
@@ -137,6 +139,7 @@ public class RoadTraffic
 
         // 건너편이 막혀 있으면 교차로 한가운데에 서게 되므로 들어가지 않는다
         mine.exitBlocked = !IsLaneStartClear(exitLane, exitSpaceNeeded, me);
+        exitBlocked = mine.exitBlocked;
         if (mine.exitBlocked) return false;
 
         foreach (Occupant occupant in inside)

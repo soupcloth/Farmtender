@@ -4,10 +4,11 @@ using UnityEngine;
 /// <summary>
 /// 도로 지도를 따라 목적지까지 스스로 달리는 차 (새 방식). 주행 계산은 RoadDriver가 하고, 여기서는 그 결과를 차에 적용한다.
 /// 같은 방식의 다른 차들과는 간격을 지키고 교차로에서 순서를 지킨다 (RoadTraffic).
-/// 사람이나 예전 방식 차 같은 다른 장애물은 아직 보지 않는다.
+/// 사람, 건물, 서 있는 차 같은 장애물은 물리 검사로 보고(IRoadSensor), 앞에서 서고 경적을 울린 뒤 옆으로 돌아간다.
+/// 도로 밖으로 돌아갈 때는 밑에 깔린 작물을 밟아 없앤다.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
-public class RoadCar : MonoBehaviour
+public class RoadCar : MonoBehaviour, IRoadSensor
 {
     public RoadDriver.Settings settings = new RoadDriver.Settings();
 
@@ -20,7 +21,21 @@ public class RoadCar : MonoBehaviour
     [Tooltip("씬 화면에 남은 경로와 지금 따라가는 기준점을 그린다")]
     [SerializeField] private bool drawRoute = true;
 
-    private GameObject blinkerLeft, blinkerRight;
+    [Header("Honk")]
+    [Tooltip("경적 소리가 닿는 거리 (이 안의 동물, 사람이 반응한다)")]
+    [SerializeField] private float honkRadius = 3.5f;
+    [Tooltip("경적을 울릴 때 차 앞에 표시가 떠 있는 시간(초)")]
+    [SerializeField] private float honkMarkSeconds = 0.5f;
+
+    [Header("Off Road")]
+    [Tooltip("도로 밖을 달릴 때 밑에 깔린 작물을 밟아 없앤다")]
+    [SerializeField] private bool trampleCrops = true;
+
+    private GameObject blinkerLeft, blinkerRight, honkMark;
+    private float honkMarkUntil;
+    private BoxCollider2D bodyCollider;
+    private static readonly Collider2D[] sensorHits = new Collider2D[24];
+    private static readonly Collider2D[] sensorTightHits = new Collider2D[24];
 
     private readonly RoadDriver driver = new RoadDriver();
     private readonly List<int> route = new List<int>();
@@ -46,6 +61,8 @@ public class RoadCar : MonoBehaviour
 
         graph = roadGraph;
         driver.Begin(graph, route, settings);
+        driver.Sensor = this;
+        driver.OnHonk = HandleHonk;
 
         // 출발 자리에 바로 놓는다 (보간 때문에 이전 자리에서 끌려오지 않게 Transform과 Rigidbody를 함께 맞춘다)
         if (rb == null) rb = GetComponent<Rigidbody2D>();
@@ -72,6 +89,17 @@ public class RoadCar : MonoBehaviour
         if (turn != RoadTurn.Straight && blinkerLeft == null) CreateBlinkers();
         if (blinkerLeft != null) blinkerLeft.SetActive(lit && turn == RoadTurn.Left);
         if (blinkerRight != null) blinkerRight.SetActive(lit && turn == RoadTurn.Right);
+
+        // 경적 표시: 울린 직후 잠깐 차 앞에 흰 막대가 뜬다
+        bool honking = Time.time < honkMarkUntil;
+        if (honking && honkMark == null)
+        {
+            honkMark = CreateBlinker("Honk_Mark", 0f, GetComponent<SpriteRenderer>());
+            honkMark.transform.localPosition = new Vector3(0f, 0.62f, 0f);
+            honkMark.transform.localScale = new Vector3(0.7f, 0.1f, 1f);
+            honkMark.GetComponent<SpriteRenderer>().color = Color.white;
+        }
+        if (honkMark != null) honkMark.SetActive(honking);
     }
 
     // 깜빡이 불 두 개(왼쪽, 오른쪽 앞 모서리)를 만든다. 차 그림과 같은 네모를 작게 줄여 쓴다
@@ -108,10 +136,105 @@ public class RoadCar : MonoBehaviour
         rb.MovePosition(driver.Position);
         rb.MoveRotation(driver.Yaw);
 
+        if (trampleCrops && driver.Detouring && !graph.IsOnRoad(driver.Position)) TrampleCropsUnder();
+
         if (driver.Finished)
         {
             driving = false;
             Destroy(gameObject); // 목적지(맵 밖으로 나가는 곳)에 도착
+        }
+    }
+
+    // ── 차의 눈 (IRoadSensor) ──
+
+    private Vector2 BodySize()
+    {
+        if (bodyCollider == null) bodyCollider = GetComponent<BoxCollider2D>();
+        if (bodyCollider == null) return new Vector2(1.5f, 2.5f);
+        Vector3 scale = bodyCollider.transform.lossyScale;
+        return new Vector2(bodyCollider.size.x * Mathf.Abs(scale.x), bodyCollider.size.y * Mathf.Abs(scale.y));
+    }
+
+    private static bool IsPerson(Collider2D col)
+    {
+        return col.CompareTag("Player") || col.CompareTag("NPC");
+    }
+
+    // 이 물체를 장애물로 볼지 (통과할 수 있는 것, 자기 자신, 차선을 정상적으로 달리는 새 방식 차는 제외)
+    private bool IsObstacle(Collider2D col, bool includeLaneCars)
+    {
+        if (col == null || col.isTrigger || col.transform.IsChildOf(transform)) return false;
+        if (includeLaneCars) return true;
+
+        RoadCar other = col.GetComponentInParent<RoadCar>();
+        return other == null || other.driver.ActsAsObstacle;
+    }
+
+    /// <summary>
+    /// 차를 centers[i] 자리에 차례로 놓아 볼 때 처음으로 무언가와 닿는 순서. 사람은 더 넓은 여유(personMargin)로 본다.
+    /// </summary>
+    public int FirstBlockedPose(RoadDriver me, List<Vector2> centers, List<float> yaws, float margin, float personMargin,
+        bool includeLaneCars, out RoadObstacle obstacle)
+    {
+        obstacle = default(RoadObstacle);
+        Vector2 body = BodySize();
+        Vector2 tight = body + Vector2.one * (2f * margin);
+        Vector2 wide = body + Vector2.one * (2f * Mathf.Max(margin, personMargin));
+
+        for (int i = 0; i < centers.Count; i++)
+        {
+            // 먼저 넓은 상자로 한 번만 본다. 대부분의 자리는 아무것도 없어서 여기서 끝난다
+            int count = Physics2D.OverlapBox(centers[i], wide, yaws[i], ContactFilter2D.noFilter, sensorHits);
+            bool solidNearby = false;
+            for (int k = 0; k < count; k++)
+            {
+                Collider2D hit = sensorHits[k];
+                if (!IsObstacle(hit, includeLaneCars)) continue;
+                if (IsPerson(hit))
+                {
+                    obstacle = new RoadObstacle { min = hit.bounds.min, max = hit.bounds.max, isPerson = true };
+                    return i;
+                }
+                solidNearby = true;
+            }
+            if (!solidNearby) continue;
+
+            // 사람이 아닌 물체는 좁은 상자에 닿을 때만 막힌 것으로 본다
+            int tightCount = Physics2D.OverlapBox(centers[i], tight, yaws[i], ContactFilter2D.noFilter, sensorTightHits);
+            for (int k = 0; k < tightCount; k++)
+            {
+                Collider2D hit = sensorTightHits[k];
+                if (!IsObstacle(hit, includeLaneCars) || IsPerson(hit)) continue;
+                obstacle = new RoadObstacle { min = hit.bounds.min, max = hit.bounds.max, isPerson = false };
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // ── 경적 ──
+
+    private void HandleHonk(RoadDriver honker)
+    {
+        honkMarkUntil = Time.time + honkMarkSeconds;
+
+        // 소리가 닿는 범위의 동물, 사람에게 알린다 (예: 길을 막은 거위가 비킨다)
+        int count = Physics2D.OverlapCircle(transform.position, honkRadius, ContactFilter2D.noFilter, sensorHits);
+        for (int i = 0; i < count; i++)
+        {
+            IHonkListener listener = sensorHits[i] != null ? sensorHits[i].GetComponent<IHonkListener>() : null;
+            if (listener != null) listener.OnHeardHonk(transform.position);
+        }
+    }
+
+    // 차 밑에 깔린 작물을 밟아 없앤다
+    private void TrampleCropsUnder()
+    {
+        int count = Physics2D.OverlapBox(driver.Position, BodySize() * 0.85f, driver.Yaw, ContactFilter2D.noFilter, sensorHits);
+        for (int i = 0; i < count; i++)
+        {
+            CropNode crop = sensorHits[i] != null ? sensorHits[i].GetComponent<CropNode>() : null;
+            if (crop != null) crop.Trample();
         }
     }
 
@@ -133,6 +256,21 @@ public class RoadCar : MonoBehaviour
         Gizmos.DrawSphere(driver.ReferencePoint, 0.15f);
         Gizmos.color = new Color(0.3f, 0.6f, 1f, 1f);
         Gizmos.DrawSphere(driver.RearAxle, 0.12f);
+
+        // 돌아가는 길: 주황 선
+        IReadOnlyList<Vector2> detour = driver.DetourPath;
+        if (driver.Detouring && detour.Count > 1)
+        {
+            Gizmos.color = new Color(1f, 0.5f, 0.1f, 1f);
+            for (int k = 1; k < detour.Count; k++) Gizmos.DrawLine(detour[k - 1], detour[k]);
+        }
+
+        // 길이 막혀 서 있는 중: 차 위에 빨간 고리
+        if (driver.BlockedByObstacle)
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireSphere(driver.Position, 1.8f);
+        }
 
         // 정지선에서 기다리는 중: 차 위에 노란 고리
         if (driver.WaitingAtStopLine)
