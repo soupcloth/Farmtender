@@ -13,7 +13,7 @@ public class ParkingSlot
     public bool isReserved; // 다른 차가 찜했는지 여부
 }
 
-public class PubParkingManager : MonoBehaviour
+public class PubParkingManager : MonoBehaviour, IParkingLot
 {
     public static PubParkingManager Instance { get; private set; }
 
@@ -298,6 +298,59 @@ public class PubParkingManager : MonoBehaviour
         {
             Destroy(gameObject);
         }
+    }
+
+    // ── 새 방식 차(RoadCar)용 창구 (IParkingLot). 예전 방식 차와 같은 칸 목록을 함께 쓴다 ──
+
+    bool IParkingLot.TryReserve(out int slot, out Vector2 position, out float yaw, out bool northLane)
+    {
+        position = Vector2.zero;
+        yaw = 0f;
+        northLane = false;
+
+        Transform spot;
+        if (!TryReserveSlot(out spot, out slot) || spot == null) return false;
+
+        position = spot.position;
+        yaw = spot.eulerAngles.z; // 주차했을 때 차가 향하는 각도 (0 = 위쪽)
+        northLane = slots[slot].lane == ParkingLane.North;
+        return true;
+    }
+
+    void IParkingLot.Occupy(int slot) { OccupySlot(slot); }
+    void IParkingLot.Release(int slot) { ReleaseSlot(slot); }
+
+    /// <summary>
+    /// 새 방식 차가 드나들 때 쓰는 주차장 배치. 도로 차선의 위치는 도로 지도에 적어 둔 드나드는 자리(PubExit)에서 읽는다.
+    /// 통로나 도로 차선을 찾지 못하면 false.
+    /// </summary>
+    public bool TryGetLayout(RoadGraph graph, out PubLotLayout layout)
+    {
+        layout = default(PubLotLayout);
+        if (graph == null || entranceNode == null || exitNode == null || laneSouthNode == null || laneNorthNode == null) return false;
+
+        layout.enterX = entranceNode.position.x;
+        layout.exitX = exitNode.position.x;
+        layout.laneSouthY = laneSouthNode.position.y;
+        layout.laneNorthY = laneNorthNode.position.y;
+        layout.exitStopY = ExitStopLineY;
+
+        bool west = false, east = false;
+        foreach (RoadAccess access in graph.accesses)
+        {
+            if (access.kind != RoadAccessKind.PubExit) continue;
+            if (graph.DirectionAt(access.lane, access.distance).x < 0f)
+            {
+                layout.westLaneY = access.position.y;
+                west = true;
+            }
+            else
+            {
+                layout.eastLaneY = access.position.y;
+                east = true;
+            }
+        }
+        return west && east;
     }
 
     public bool TryReserveSlot(out Transform targetSpot, out int slotIndex)

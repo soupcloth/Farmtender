@@ -82,6 +82,14 @@ public partial class RoadDriver
         [Tooltip("돌아갈 길이 안 나올 때 뒤로 물러나는 최대 거리")]
         public float reverseDistance = 4f;
 
+        [Header("Maneuvers (주차장 등 차선 밖에서 천천히 움직일 때)")]
+        [Tooltip("앞바퀴를 꺾을 수 있는 최대 각도. 좁은 주차장에서 돌 수 있도록 도로 주행 때보다 크다")]
+        public float maneuverSteeringAngle = 58f;
+        [Tooltip("핸들을 돌리는 빠르기 (도/초). 천천히 움직이는 동안은 도로에서보다 빨리 돌린다")]
+        public float maneuverSteeringRate = 260f;
+        [Tooltip("다른 차나 사람 앞에서 띄우는 거리")]
+        public float maneuverGap = 0.8f;
+
         [Header("Reroute")]
         [Tooltip("가려는 쪽이 오래 막혀 있으면 다른 출구로 목적지를 바꾼다 (목적지가 정해진 차는 끈다)")]
         public bool allowReroute = true;
@@ -130,6 +138,8 @@ public partial class RoadDriver
     private float stopTimer;
 
     public Vector2 Forward => ForwardOf(Yaw);
+    /// <summary>차 중심에서 뒷바퀴 축까지의 거리.</summary>
+    public float RearAxleOffset => settings.rearAxleOffset;
     public Vector2 RearAxle => Position - Forward * settings.rearAxleOffset;
 
     /// <summary>지금 차선의 번호 (지도 기준). 경로가 없으면 -1.</summary>
@@ -193,6 +203,16 @@ public partial class RoadDriver
     public void Step(float dt)
     {
         if (Finished || dt <= 0f) return;
+        if (Parked)
+        {
+            Speed = 0f;
+            return;
+        }
+        if (Maneuvering)
+        {
+            StepManeuver(dt); // 차선을 벗어나 정해진 길을 따라가는 중 (주차장 드나들기 등)
+            return;
+        }
 
         UpdateProgress();
         if (Finished)
@@ -296,6 +316,13 @@ public partial class RoadDriver
             limit = Mathf.Min(limit, room > 0f ? Mathf.Sqrt(leadSpeed * leadSpeed + 2f * braking * room) : 0f);
         }
 
+        // 속도를 맞춰 도착해야 하는 자리 (예: 주차장으로 꺾기 직전): 거기 닿을 때 정해진 속도가 되도록 미리 줄인다
+        if (HasApproachPoint)
+        {
+            float ahead = Vector2.Dot(ApproachPoint - RearAxle, Forward);
+            limit = Mathf.Min(limit, Mathf.Sqrt(ApproachSpeed * ApproachSpeed + 2f * braking * Mathf.Max(0f, ahead - 0.05f)));
+        }
+
         limit = ApplyObstacles(limit, dt);
         return Hold ? 0f : limit;
     }
@@ -364,8 +391,9 @@ public partial class RoadDriver
     {
         float wheelbase = Mathf.Max(0.1f, settings.wheelbase);
         float requested = Mathf.Atan(wheelbase * curvature) * Mathf.Rad2Deg;
-        requested = Mathf.Clamp(requested, -settings.maxSteeringAngle, settings.maxSteeringAngle);
-        SteeringAngle = Mathf.MoveTowards(SteeringAngle, requested, settings.steeringAngleRate * dt);
+        float steerLimit = Maneuvering ? settings.maneuverSteeringAngle : settings.maxSteeringAngle;
+        requested = Mathf.Clamp(requested, -steerLimit, steerLimit);
+        SteeringAngle = Mathf.MoveTowards(SteeringAngle, requested, (Maneuvering ? settings.maneuverSteeringRate : settings.steeringAngleRate) * dt);
         if (Mathf.Abs(Speed) < 0.000001f) return; // 서 있는 차는 돌지 않는다
 
         float distance = Speed * dt;

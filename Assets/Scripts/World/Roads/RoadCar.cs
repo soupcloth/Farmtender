@@ -42,6 +42,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor
     private RoadGraph graph;
     private Rigidbody2D rb;
     private bool driving;
+    private PubVisit pubVisit; // 펍에 들르는 차만 가진다
 
     public RoadDriver Driver => driver;
 
@@ -74,8 +75,19 @@ public class RoadCar : MonoBehaviour, IRoadSensor
         return true;
     }
 
+    /// <summary>
+    /// 가는 길에 펍에 들르게 한다 (Begin 다음에 부른다). 주차장 입구 앞을 지나는 경로여야 들어갈 수 있다.
+    /// </summary>
+    public void VisitPub(PubLotLayout layout, IParkingLot lot, System.Random rng)
+    {
+        if (!driving || lot == null) return;
+        settings.allowReroute = false; // 목적지가 정해져 있으므로, 막혀도 다른 출구로 바꾸지 않는다
+        pubVisit = new PubVisit(driver, graph, layout, lot, rng);
+    }
+
     private void OnDestroy()
     {
+        if (pubVisit != null) pubVisit.Cancel(); // 맡아 둔 주차칸을 돌려준다
         driver.Dispose(); // 교통 관리에서 빠진다 (목적지에 도착하지 않고 사라지는 경우에도)
     }
 
@@ -132,6 +144,16 @@ public class RoadCar : MonoBehaviour, IRoadSensor
     {
         if (!driving) return;
 
+        if (pubVisit != null)
+        {
+            pubVisit.Step(Time.fixedDeltaTime);
+            if (pubVisit.State == PubVisit.Phase.Done)
+            {
+                pubVisit = null; // 펍 방문이 끝났다: 이제 보통 차처럼 달린다
+                settings.allowReroute = true;
+            }
+        }
+
         driver.Step(Time.fixedDeltaTime);
         rb.MovePosition(driver.Position);
         rb.MoveRotation(driver.Yaw);
@@ -164,6 +186,10 @@ public class RoadCar : MonoBehaviour, IRoadSensor
     private bool IsObstacle(Collider2D col, bool includeLaneCars)
     {
         if (col == null || col.isTrigger || col.transform.IsChildOf(transform)) return false;
+
+        // 주차장 안 등 차선 밖에서 천천히 움직일 때는 움직일 수 있는 것(차, 사람)만 본다.
+        // 건물 같은 고정물은 따라가는 길이 이미 피해 가도록 만들어져 있고, 좁은 곳에서 고정물에 걸려 멈추면 안 된다
+        if (driver.IgnoreStaticObstacles && col.attachedRigidbody == null && !IsPerson(col)) return false;
         if (includeLaneCars) return true;
 
         RoadCar other = col.GetComponentInParent<RoadCar>();
@@ -256,6 +282,14 @@ public class RoadCar : MonoBehaviour, IRoadSensor
         Gizmos.DrawSphere(driver.ReferencePoint, 0.15f);
         Gizmos.color = new Color(0.3f, 0.6f, 1f, 1f);
         Gizmos.DrawSphere(driver.RearAxle, 0.12f);
+
+        // 차선 밖에서 따라가는 길 (주차장 드나들기): 보라 선
+        IReadOnlyList<Vector2> maneuver = driver.ManeuverPath;
+        if (driver.Maneuvering && maneuver.Count > 1)
+        {
+            Gizmos.color = new Color(0.85f, 0.4f, 1f, 1f);
+            for (int k = 1; k < maneuver.Count; k++) Gizmos.DrawLine(maneuver[k - 1], maneuver[k]);
+        }
 
         // 돌아가는 길: 주황 선
         IReadOnlyList<Vector2> detour = driver.DetourPath;

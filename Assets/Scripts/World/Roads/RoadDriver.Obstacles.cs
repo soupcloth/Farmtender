@@ -41,7 +41,7 @@ public partial class RoadDriver
     /// <summary>버려진 차 (플레이어가 세워 두고 내린 차 등). 다른 차들은 이 차를 장애물로 보고 돌아간다.</summary>
     public bool Abandoned;
     /// <summary>다른 차들이 이 차를 "차선 위의 앞차"가 아니라 "피해 갈 물체"로 봐야 하는지.</summary>
-    public bool ActsAsObstacle => Detouring || Reversing || Abandoned;
+    public bool ActsAsObstacle => Detouring || Reversing || Abandoned || Maneuvering || Parked;
     /// <summary>지금 돌아가는 길 (돌아가는 중이 아니면 비어 있다). 화면에 그려 확인하는 용도.</summary>
     public IReadOnlyList<Vector2> DetourPath => detourPath;
 

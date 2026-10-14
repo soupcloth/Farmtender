@@ -23,6 +23,14 @@ public class RoadCarTester : MonoBehaviour
     [Tooltip("진입 지점 앞 이 거리 안에 다른 차가 있으면 만들지 않고 잠시 뒤 다시 시도한다")]
     [SerializeField] private float spawnClearDistance = 6f;
 
+    [Header("Pub")]
+    [Tooltip("만든 차가 펍에 들르는 손님일 확률")]
+    [Range(0f, 1f)] [SerializeField] private float pubChance = 0.3f;
+    [Tooltip("펍 손님 차의 색 (보통 차와 구분된다)")]
+    [SerializeField] private Color pubCarColor = new Color(0.95f, 0.6f, 0.2f);
+
+    private readonly System.Random random = new System.Random();
+
     private RoadGraph graph;
     private bool autoSpawnOn;
     private readonly Dictionary<int, float> nextAutoSpawn = new Dictionary<int, float>();
@@ -103,13 +111,23 @@ public class RoadCarTester : MonoBehaviour
         if (graph == null || carPrefab == null || !IsEntryClear(entry)) return false;
         List<int> exits = graph.NodesOfKind(RoadNodeKind.Exit);
 
-        // 갈 수 있는 목적지 중에서 고른다 (들어온 도로 끝으로 되돌아가는 길은 없다)
-        List<int> reachable = new List<int>();
-        List<int> scratch = new List<int>();
-        foreach (int exit in exits)
-            if (RoadRoutePlanner.FindRoute(graph, entry, exit, scratch)) reachable.Add(exit);
-        if (reachable.Count == 0) return false;
-        int goal = reachable[Random.Range(0, reachable.Count)];
+        // 펍 손님: 주차장 입구 앞을 지나는 경로의 목적지를 고른다
+        PubParkingManager pub = PubParkingManager.Instance;
+        PubLotLayout layout = default(PubLotLayout);
+        int goal = -1;
+        bool visitsPub = pub != null && Random.value < pubChance && pub.TryGetLayout(graph, out layout)
+            && PubVisit.ChoosePubRoute(graph, layout, entry, random, out goal);
+
+        if (!visitsPub)
+        {
+            // 갈 수 있는 목적지 중에서 고른다 (들어온 도로 끝으로 되돌아가는 길은 없다)
+            List<int> reachable = new List<int>();
+            List<int> scratch = new List<int>();
+            foreach (int exit in exits)
+                if (RoadRoutePlanner.FindRoute(graph, entry, exit, scratch)) reachable.Add(exit);
+            if (reachable.Count == 0) return false;
+            goal = reachable[Random.Range(0, reachable.Count)];
+        }
 
         GameObject carObj = Instantiate(carPrefab, graph.nodes[entry].position, Quaternion.identity);
         carObj.name = "RoadCar_N" + entry + "_to_N" + goal;
@@ -121,7 +139,13 @@ public class RoadCarTester : MonoBehaviour
             Destroy(carObj);
             return false;
         }
-        lastSpawn = "N" + entry + " → N" + goal;
+        if (visitsPub)
+        {
+            car.VisitPub(layout, pub, random);
+            SpriteRenderer sr = carObj.GetComponent<SpriteRenderer>();
+            if (sr != null) sr.color = pubCarColor;
+        }
+        lastSpawn = "N" + entry + " → N" + goal + (visitsPub ? " (펍 손님)" : string.Empty);
         return true;
     }
 

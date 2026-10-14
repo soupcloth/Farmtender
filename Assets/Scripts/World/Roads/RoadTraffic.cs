@@ -50,6 +50,12 @@ public class RoadTraffic
     public void Unregister(RoadDriver driver)
     {
         drivers.Remove(driver);
+        LeaveIntersections(driver);
+    }
+
+    /// <summary>이 차가 기다리거나 차지하고 있던 교차로 자리를 모두 비운다 (차선을 벗어나거나 경로가 바뀔 때 부른다).</summary>
+    public void LeaveIntersections(RoadDriver driver)
+    {
         foreach (List<Waiting> list in waiting.Values) list.RemoveAll(w => w.driver == driver);
         foreach (List<Occupant> list in occupants.Values) list.RemoveAll(o => o.driver == driver);
     }
@@ -67,7 +73,7 @@ public class RoadTraffic
 
         foreach (RoadDriver other in drivers)
         {
-            if (other == me || other.Finished) continue;
+            if (other == me || other.Finished || other.OffGraph) continue;
 
             // 그 차가 있는 차선이 내 경로의 앞쪽에 있는지 (지금 차선부터 lookAhead 거리 안까지)
             float offset = 0f;
@@ -92,6 +98,21 @@ public class RoadTraffic
                     break;
                 }
                 offset += graph.lanes[route[i]].length;
+
+                // 이 차선의 끝(갈림목)에서 다른 길로 막 들어선 차: 꼬리가 아직 갈림목에 걸쳐 있으면 내 앞을 막고 있는 것이다
+                // (예: 교차로에 들어서자마자 멈춘 차의 뒤 범퍼가 정지선 위에 남아 있는 경우)
+                if (graph.lanes[other.CurrentLane].from == graph.lanes[route[i]].to
+                    && (i + 1 >= route.Count || route[i + 1] != other.CurrentLane)
+                    && other.LaneDistance < other.RearOverhang + 0.5f)
+                {
+                    float distance = offset + other.LaneDistance - other.RearOverhang - myFront;
+                    if (distance < gap)
+                    {
+                        gap = distance;
+                        leadSpeed = other.Speed;
+                    }
+                    break;
+                }
             }
         }
         return gap <= lookAhead;
@@ -105,7 +126,7 @@ public class RoadTraffic
         if (lane < 0) return true;
         foreach (RoadDriver other in drivers)
         {
-            if (other == ignore || other.Finished || other.CurrentLane != lane) continue;
+            if (other == ignore || other.Finished || other.OffGraph || other.CurrentLane != lane) continue;
             // 빠르게 지나가는 차는 곧 자리를 비우므로 막힌 것으로 보지 않는다 (evenIfMoving이면 그런 차도 막힌 것으로 본다)
             if (other.LaneDistance - other.RearOverhang < needed && (evenIfMoving || other.Speed < 1.5f)) return false;
         }
@@ -126,7 +147,7 @@ public class RoadTraffic
         List<Occupant> inside = GetList(occupants, intersection);
 
         // 교차로를 다 빠져나간 차는 내보낸다
-        inside.RemoveAll(o => o.driver.Finished || o.driver.RouteIndex > o.routeIndex + 1
+        inside.RemoveAll(o => o.driver.Finished || o.driver.OffGraph || o.driver.RouteIndex > o.routeIndex + 1
             || (o.driver.RouteIndex == o.routeIndex + 1 && o.driver.LaneDistance - o.driver.RearOverhang > 0.5f));
 
         Waiting mine = queue.Find(w => w.driver == me);

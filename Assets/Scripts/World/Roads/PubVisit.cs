@@ -1,0 +1,527 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>펍 주차장의 배치 (도로와 주차장 통로의 좌표).</summary>
+public struct PubLotLayout
+{
+    public float enterX;      // 들어가는 통로의 x (도로에서 북쪽으로 올라간다)
+    public float exitX;       // 나오는 통로의 x (북쪽에서 도로로 내려온다)
+    public float laneSouthY;  // 주차장 아래쪽 통로의 y
+    public float laneNorthY;  // 주차장 위쪽 통로의 y
+    public float exitStopY;   // 나오는 통로의 정지선 y
+    public float westLaneY;   // 도로의 서쪽으로 가는 차선 y
+    public float eastLaneY;   // 도로의 동쪽으로 가는 차선 y
+}
+
+/// <summary>주차칸을 맡아 두고, 채우고, 비우는 창구 (게임에서는 PubParkingManager).</summary>
+public interface IParkingLot
+{
+    /// <summary>빈 칸 하나를 맡아 둔다. position = 칸의 중심, yaw = 주차했을 때 차가 향하는 각도, northLane = 위쪽 통로에서 들어가는 칸인지.</summary>
+    bool TryReserve(out int slot, out Vector2 position, out float yaw, out bool northLane);
+    void Occupy(int slot);
+    void Release(int slot);
+}
+
+/// <summary>
+/// 차 한 대의 펍 방문: 도로에서 주차장으로 꺾어 들어가 → 주차 → 뒤로 빠져나와 → 출구 정지선 → 도로에 합류.
+/// 도로 주행은 RoadDriver가 하던 대로 하고, 여기서는 "언제 차선을 벗어날지"와 "주차장 안에서 따라갈 길"을 정해 준다.
+/// 길은 통로의 모서리 점들을 둥글게 다듬어 만든다. 반대 차선을 가로지르거나 도로에 합류할 때는 오는 차가 없을 때까지 기다린다.
+/// </summary>
+public class PubVisit
+{
+    public enum Phase { Approaching, Entering, Parked, BackingOut, Leaving, WaitingToMerge, Merging, Done }
+
+    public Phase State { get; private set; }
+
+    /// <summary>주차장 안에서의 속도.</summary>
+    public float lotSpeed = 2.4f;
+    /// <summary>뒤로 빠져나올 때의 속도.</summary>
+    public float reverseSpeed = 1.5f;
+    /// <summary>도로에 합류할 때의 속도.</summary>
+    public float mergeSpeed = 3f;
+    /// <summary>주차해 있는 시간(초)의 범위.</summary>
+    public float parkTimeMin = 10f, parkTimeMax = 20f;
+
+    private const float TurnLead = 1.7f;      // 통로 x의 이만큼 앞에서 꺾기 시작한다
+    private const float CornerRadius = 1.4f;  // 주차장 안 모퉁이의 둥글기
+    private const float MergeRadius = 2.6f;   // 도로에 합류할 때 도는 반경
+    private const int MaxArriving = 3;        // 한꺼번에 주차장으로 들어가는 중일 수 있는 차의 수
+    private const float BackOutRun = 2.2f;    // 뒤로 빠져나와 통로에 섰을 때, 칸에서 옆으로 떨어진 거리
+
+    private readonly RoadDriver driver;
+    private readonly RoadGraph graph;
+    private readonly PubLotLayout layout;
+    private readonly IParkingLot lot;
+    private readonly System.Random random;
+
+    private int slot = -1;
+    private Vector2 slotPosition;
+    private float slotYaw;
+    private float slotLaneY;
+    private float timer;
+    private bool mergeLeft;
+    private bool setApproach;
+    private bool setHold;
+
+    // 뒤로 빠져나오는 동안 이 차가 쓸어 지나가는 자리 (다른 차들은 이 자리에 들어오지 않고 앞에서 기다린다)
+    private Vector2 zoneMin, zoneMax;
+
+    // 같은 주차장을 드나드는 방문들 (서로의 움직임을 보고 양보한다)
+    private static readonly Dictionary<IParkingLot, List<PubVisit>> visitsByLot = new Dictionary<IParkingLot, List<PubVisit>>();
+    private readonly List<PubVisit> lotVisits;
+
+    public PubVisit(RoadDriver roadDriver, RoadGraph roadGraph, PubLotLayout lotLayout, IParkingLot parkingLot, System.Random rng)
+    {
+        driver = roadDriver;
+        graph = roadGraph;
+        layout = lotLayout;
+        lot = parkingLot;
+        random = rng;
+        State = Phase.Approaching;
+
+        if (!visitsByLot.TryGetValue(lot, out lotVisits))
+        {
+            lotVisits = new List<PubVisit>();
+            visitsByLot[lot] = lotVisits;
+        }
+        lotVisits.Add(this);
+    }
+
+    // 방문이 끝났다 (도로로 돌아갔거나, 그만뒀거나, 빈 칸이 없었다)
+    private void Finish()
+    {
+        State = Phase.Done;
+        lotVisits.Remove(this);
+        if (setHold) driver.Hold = false;
+        setHold = false;
+    }
+
+    /// <summary>방문을 그만둔다 (차가 사라질 때 부른다). 맡아 둔 칸을 돌려준다.</summary>
+    public void Cancel()
+    {
+        if (slot >= 0) lot.Release(slot);
+        slot = -1;
+        Finish();
+    }
+
+    /// <summary>매 물리 프레임, 운전자의 Step보다 먼저 부른다.</summary>
+    public void Step(float dt)
+    {
+        UpdateHold();
+        switch (State)
+        {
+            case Phase.Approaching:
+                Approach();
+                break;
+
+            case Phase.Entering:
+                if (!driver.ManeuverDone) break;
+                // 칸에 정확히 맞춘다 (따라온 길의 끝이 칸 중심이므로 아주 조금만 움직인다)
+                driver.Position = slotPosition;
+                driver.Yaw = slotYaw;
+                driver.Parked = true;
+                lot.Occupy(slot);
+                timer = parkTimeMin + (float)random.NextDouble() * (parkTimeMax - parkTimeMin);
+                State = Phase.Parked;
+                break;
+
+            case Phase.Parked:
+                timer -= dt;
+                if (timer <= 0f && CanBackOut()) BeginBackOut();
+                break;
+
+            case Phase.BackingOut:
+                if (!driver.ManeuverDone) break;
+                lot.Release(slot); // 칸이 실제로 비었다
+                slot = -1;
+                BeginLeave();
+                break;
+
+            case Phase.Leaving:
+                if (!driver.ManeuverDone) break;
+                driver.Parked = true; // 정지선에 서서 기다린다
+                mergeLeft = random.NextDouble() < 0.5;
+                timer = 0.5f;
+                State = Phase.WaitingToMerge;
+                break;
+
+            case Phase.WaitingToMerge:
+                timer -= dt;
+                if (timer > 0f) break;
+                if (IsMergeClear())
+                {
+                    BeginMerge();
+                }
+                else
+                {
+                    // 가려던 쪽이 막혀 있으면 반대쪽으로 나가 본다 (출구에서 오래 서 있으면 주차장 안이 밀린다)
+                    mergeLeft = !mergeLeft;
+                    timer = 2f;
+                }
+                break;
+
+            case Phase.Merging:
+                if (driver.ManeuverDone) JoinRoad();
+                break;
+        }
+    }
+
+    // 도로를 달리는 동안: 주차장 입구가 가까워지면 칸을 맡아 두고, 꺾을 자리에 맞춰 속도를 줄였다가 차선을 벗어난다
+    private void Approach()
+    {
+        if (driver.Finished)
+        {
+            Cancel();
+            return;
+        }
+        if (driver.OffGraph) return;
+
+        Vector2 rear = driver.RearAxle, forward = driver.Forward;
+        bool fromEast = forward.x < -0.7f && Mathf.Abs(rear.y - layout.westLaneY) < 1.2f
+            && rear.x > layout.enterX + 1f && rear.x < layout.enterX + 14f;      // 서쪽으로 가다가 오른쪽으로 꺾어 들어간다
+        bool fromWest = forward.x > 0.7f && Mathf.Abs(rear.y - layout.eastLaneY) < 1f
+            && rear.x < layout.enterX - 1f && rear.x > layout.enterX - 16f;      // 동쪽으로 가다가 반대 차선을 가로질러 들어간다
+
+        if (!fromEast && !fromWest)
+        {
+            if (setApproach) driver.HasApproachPoint = false;
+            setApproach = false;
+            return;
+        }
+
+        if (slot < 0)
+        {
+            // 들어가는 중인 차가 이미 많으면 들르지 않는다 (들어가는 통로가 꽉 차서 도로까지 줄이 밀리는 것을 막는다)
+            int arriving = 0;
+            foreach (PubVisit other in lotVisits)
+                if (other != this && other.slot >= 0 && (other.State == Phase.Approaching || other.State == Phase.Entering)) arriving++;
+
+            bool northLane = false;
+            if (arriving >= MaxArriving || !lot.TryReserve(out slot, out slotPosition, out slotYaw, out northLane))
+            {
+                // 빈 칸이 없다(또는 들어가는 줄이 길다): 그냥 지나간다
+                slot = -1;
+                driver.HasApproachPoint = false;
+                Finish();
+                return;
+            }
+            slotLaneY = northLane ? layout.laneNorthY : layout.laneSouthY;
+        }
+
+        Vector2 turnPoint = fromEast
+            ? new Vector2(layout.enterX + TurnLead, layout.westLaneY)
+            : new Vector2(layout.enterX - TurnLead, layout.eastLaneY);
+        bool clear = fromEast || IsZoneClear(true, layout.westLaneY, layout.enterX);
+
+        // 꺾을 자리에 천천히 닿도록 한다. 반대 차선에 오는 차가 있으면 그 자리에 서서 기다린다
+        driver.ApproachPoint = turnPoint;
+        driver.ApproachSpeed = clear ? 1.8f : 0f;
+        driver.HasApproachPoint = true;
+        setApproach = true;
+
+        if (clear && Vector2.Dot(turnPoint - rear, forward) <= 0.15f) BeginEnter(rear, forward);
+    }
+
+    private Vector2 SlotForward()
+    {
+        float r = slotYaw * Mathf.Deg2Rad;
+        return new Vector2(-Mathf.Sin(r), Mathf.Cos(r));
+    }
+
+    // 도로 → 들어가는 통로 → 주차장 통로 → 칸
+    private void BeginEnter(Vector2 rear, Vector2 forward)
+    {
+        // 지금 가던 방향 그대로 가다가 통로의 x에서 북쪽으로 꺾는다
+        float roadY = Mathf.Abs(forward.x) > 0.2f ? rear.y + forward.y * ((layout.enterX - rear.x) / forward.x) : rear.y;
+        List<Vector2> corners = new List<Vector2>
+        {
+            rear,
+            new Vector2(layout.enterX, roadY),
+            new Vector2(layout.enterX, slotLaneY),
+            new Vector2(slotPosition.x, slotLaneY),
+            slotPosition - SlotForward() * driver.RearAxleOffset, // 차 중심이 칸 중심에 오도록 (길은 뒷바퀴 축 기준)
+        };
+        driver.BeginManeuver(RoundCorners(corners, CornerRadius), false, lotSpeed, true);
+        State = Phase.Entering;
+    }
+
+    // 칸에서 뒤로 빠져나와 통로에 선다 (들어올 때의 마지막 굽은 길을 거꾸로 간다). 끝나면 차 앞이 출구 쪽을 향한다
+    private void BeginBackOut()
+    {
+        driver.Parked = false;
+        ComputeBackOutZone();
+        List<Vector2> corners = new List<Vector2>
+        {
+            driver.RearAxle,
+            new Vector2(slotPosition.x, slotLaneY),
+            new Vector2(slotPosition.x + BackOutRun, slotLaneY),
+        };
+        driver.BeginManeuver(RoundCorners(corners, CornerRadius), true, reverseSpeed, true);
+        State = Phase.BackingOut;
+    }
+
+    // 뒤로 빠져나올 때 쓸어 지나가는 자리: 내 칸에서 통로까지, 그리고 통로에서 꼬리가 도는 쪽으로 조금 더
+    private void ComputeBackOutZone()
+    {
+        zoneMin = new Vector2(slotPosition.x - 0.9f, Mathf.Min(slotLaneY - 1.2f, slotPosition.y - 1.4f));
+        zoneMax = new Vector2(slotPosition.x + BackOutRun + 0.7f, Mathf.Max(slotLaneY + 1.2f, slotPosition.y + 1.4f));
+    }
+
+    private bool InZone(Vector2 point, float pad)
+    {
+        return point.x > zoneMin.x - pad && point.x < zoneMax.x + pad && point.y > zoneMin.y - pad && point.y < zoneMax.y + pad;
+    }
+
+    private bool IsLotTraveler => State == Phase.Entering || State == Phase.Leaving;
+
+    /// <summary>
+    /// 지금 뒤로 빠져나와도 되는지: 내가 쓸어 지나갈 자리에 다른 차가 없고, 곧 들어올 차도 없고,
+    /// 옆 칸에서 동시에 빠져나오는 차도 없어야 한다. (서로 길을 막고 서는 일을 막는다)
+    /// </summary>
+    private bool CanBackOut()
+    {
+        ComputeBackOutZone();
+        foreach (PubVisit other in lotVisits)
+        {
+            if (other == this) continue;
+
+            if (other.State == Phase.BackingOut)
+            {
+                bool apart = other.zoneMin.x > zoneMax.x + 0.3f || other.zoneMax.x < zoneMin.x - 0.3f
+                    || other.zoneMin.y > zoneMax.y + 0.3f || other.zoneMax.y < zoneMin.y - 0.3f;
+                if (!apart) return false;
+            }
+            else if (other.IsLotTraveler)
+            {
+                if (InZone(other.driver.Position, 1.6f)) return false;
+                for (float ahead = 0f; ahead <= 7f; ahead += 0.5f)
+                    if (InZone(other.driver.ManeuverPointAhead(ahead), 1f)) return false;
+            }
+        }
+        return true;
+    }
+
+    // 주차장 안을 지나가는 동안: 앞에서 뒤로 빠져나오는 차가 있으면 그 차가 쓸어 지나갈 자리 앞에서 기다린다
+    private void UpdateHold()
+    {
+        bool hold = false;
+        if (IsLotTraveler)
+        {
+            foreach (PubVisit other in lotVisits)
+            {
+                if (other == this || other.State != Phase.BackingOut) continue;
+                if (other.InZone(driver.Position, 1.3f)) continue; // 이미 그 자리 안이면 서지 말고 빠져나간다
+
+                for (float ahead = 0f; ahead <= 3.6f && !hold; ahead += 0.4f)
+                    hold = other.InZone(driver.ManeuverPointAhead(ahead), 0.9f);
+                if (hold) break;
+            }
+        }
+
+        if (hold || setHold) driver.Hold = hold;
+        setHold = hold;
+    }
+
+    // 통로를 따라 나오는 통로로 가서, 정지선에 앞 범퍼를 맞춰 선다
+    private void BeginLeave()
+    {
+        List<Vector2> corners = new List<Vector2>
+        {
+            driver.RearAxle,
+            new Vector2(layout.exitX, slotLaneY),
+            new Vector2(layout.exitX, layout.exitStopY + driver.FrontFromAxle),
+        };
+        driver.BeginManeuver(RoundCorners(corners, CornerRadius), false, lotSpeed, true);
+        State = Phase.Leaving;
+    }
+
+    // 합류하려는 차선(왼쪽으로 나갈 때는 가로지르는 차선까지)에 오는 차가 없는지
+    private bool IsMergeClear()
+    {
+        if (!mergeLeft) return IsZoneClear(true, layout.westLaneY, layout.exitX - MergeRadius);
+        return IsZoneClear(true, layout.westLaneY, layout.exitX) && IsZoneClear(false, layout.eastLaneY, layout.exitX + MergeRadius);
+    }
+
+    private void BeginMerge()
+    {
+        driver.Parked = false;
+        float laneY = mergeLeft ? layout.eastLaneY : layout.westLaneY;
+        float side = mergeLeft ? 1f : -1f; // 왼쪽으로 돌면 동쪽(+x)으로, 오른쪽으로 돌면 서쪽(-x)으로 간다
+        List<Vector2> corners = new List<Vector2>
+        {
+            driver.RearAxle,
+            new Vector2(layout.exitX, laneY),
+            new Vector2(layout.exitX + side * 5f, laneY),
+        };
+        driver.BeginManeuver(RoundCorners(corners, MergeRadius), false, mergeSpeed, false);
+        State = Phase.Merging;
+    }
+
+    // 합류를 마쳤다: 지금 올라선 차선에서부터 도로 지도 주행으로 돌아가, 아무 출구로나 나간다
+    private void JoinRoad()
+    {
+        Finish();
+        List<int> route = new List<int>();
+        int lane;
+        float distance, lateral;
+        if (graph.TryFindNearestLane(driver.RearAxle, driver.Forward, 2.5f, out lane, out distance, out lateral))
+        {
+            route.Add(lane);
+            int end = graph.lanes[lane].to;
+            if (graph.nodes[end].kind != RoadNodeKind.Exit)
+            {
+                // 차선 끝이 교차로면 거기서 갈 수 있는 출구 중 하나를 고른다
+                List<int> exits = graph.NodesOfKind(RoadNodeKind.Exit);
+                List<int> rest = new List<int>();
+                int first = random.Next(Mathf.Max(1, exits.Count));
+                for (int i = 0; i < exits.Count; i++)
+                {
+                    if (!RoadRoutePlanner.FindRoute(graph, end, exits[(first + i) % exits.Count], rest)) continue;
+                    route.AddRange(rest);
+                    break;
+                }
+            }
+        }
+        driver.JoinLane(route, distance); // 차선을 못 찾았으면 경로가 비어서 그대로 끝난다
+    }
+
+    /// <summary>
+    /// 한 방향 차선(y = laneY)의 x 자리 근처에 차가 있거나, 그 자리로 다가오는 차가 있는지 확인한다. 없으면 true.
+    /// </summary>
+    private bool IsZoneClear(bool westbound, float laneY, float x)
+    {
+        // 그 자리를 지나는 차선과, 차선 위에서 그 자리의 위치
+        int crossLane;
+        float crossStation, lateral;
+        bool haveLane = graph.TryFindNearestLane(new Vector2(x, laneY), westbound ? new Vector2(-1f, 0f) : new Vector2(1f, 0f),
+            1f, out crossLane, out crossStation, out lateral);
+
+        foreach (RoadDriver other in graph.Traffic.Drivers)
+        {
+            if (other == driver || other.Finished || other.Parked) continue;
+
+            // 도로를 달리는 차: 가려는 경로가 그 자리를 지나는지로 판단한다
+            // (교차로 안에서 돌고 있는 차는 아직 그 차선 방향을 보고 있지 않아도, 곧 그 자리로 온다)
+            if (haveLane && !other.OffGraph)
+            {
+                IReadOnlyList<int> route = other.Route;
+                float toGo = -(other.LaneDistance + other.FrontFromAxle); // 앞 범퍼에서 그 자리까지 남은 거리
+                bool passes = false;
+                for (int i = other.RouteIndex; i < route.Count && i <= other.RouteIndex + 3; i++)
+                {
+                    if (route[i] == crossLane)
+                    {
+                        toGo += crossStation;
+                        passes = true;
+                        break;
+                    }
+                    toGo += graph.lanes[route[i]].length;
+                }
+                if (passes)
+                {
+                    if (toGo > -6f && toGo < 5f) return false; // 그 자리 근처에 있다
+                    bool committed = graph.lanes[other.CurrentLane].kind == RoadLaneKind.Connector; // 교차로 안에 이미 들어섰다
+                    if (toGo >= 5f && toGo < 14f && (other.Speed > 0.5f || committed)) return false;
+                }
+            }
+
+            // 위치로도 한 번 더 본다 (차선 밖에서 움직이는 차, 차선을 벗어나 돌아가는 차)
+            Vector2 position = other.Position;
+            if (Mathf.Abs(position.y - laneY) > 1.4f) continue;
+            float along = other.Forward.x;
+            if (westbound ? along > -0.3f : along < 0.3f) continue; // 그 차선 방향으로 가는 차만 본다
+
+            float before = westbound ? position.x - x : x - position.x; // +면 아직 그 자리에 오지 않았다
+            if (before > -5f && before < 5f) return false;                       // 그 자리 근처에 있다
+            if (before >= 5f && before < 14f && other.Speed > 0.5f) return false; // 다가오는 중이다
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 꺾이는 점들을 잇는 길의 모퉁이를 둥글게 다듬는다 (차가 돌 수 있도록). 반지름은 양옆 구간의 길이가 허락하는 만큼만 쓴다.
+    /// </summary>
+    public static List<Vector2> RoundCorners(List<Vector2> corners, float radius)
+    {
+        List<Vector2> path = new List<Vector2> { corners[0] };
+        int last = corners.Count - 1;
+        for (int i = 1; i < last; i++)
+        {
+            Vector2 into = corners[i] - corners[i - 1], outOf = corners[i + 1] - corners[i];
+            float lengthIn = into.magnitude, lengthOut = outOf.magnitude;
+            if (lengthIn < 0.001f || lengthOut < 0.001f) continue;
+            into /= lengthIn;
+            outOf /= lengthOut;
+
+            float angle = Mathf.Atan2(into.x * outOf.y - into.y * outOf.x, Vector2.Dot(into, outOf)); // 도는 각도 (왼쪽이 +)
+            float half = Mathf.Abs(angle) * 0.5f;
+            if (half < 0.02f || half > 1.5f)
+            {
+                path.Add(corners[i]);
+                continue;
+            }
+
+            // 모퉁이에서 물러나는 거리: 구간의 다른 쪽 끝도 모퉁이면 절반씩 나눠 쓴다
+            float tangent = radius * Mathf.Tan(half);
+            tangent = Mathf.Min(tangent, lengthIn * (i - 1 > 0 ? 0.5f : 1f) - 0.02f);
+            tangent = Mathf.Min(tangent, lengthOut * (i + 1 < last ? 0.5f : 1f) - 0.02f);
+            if (tangent < 0.05f)
+            {
+                path.Add(corners[i]);
+                continue;
+            }
+
+            float r = tangent / Mathf.Tan(half);
+            Vector2 start = corners[i] - into * tangent;
+            Vector2 normal = angle > 0f ? new Vector2(-into.y, into.x) : new Vector2(into.y, -into.x);
+            Vector2 center = start + normal * r;
+            Vector2 spoke = start - center;
+            int steps = Mathf.Max(4, Mathf.CeilToInt(Mathf.Abs(angle) * r / 0.25f));
+            for (int k = 0; k <= steps; k++)
+            {
+                float a = angle * k / steps;
+                float cos = Mathf.Cos(a), sin = Mathf.Sin(a);
+                path.Add(center + new Vector2(spoke.x * cos - spoke.y * sin, spoke.x * sin + spoke.y * cos));
+            }
+        }
+        path.Add(corners[last]);
+        return path;
+    }
+
+    /// <summary>
+    /// 이 진입 지점에서 출발해 펍 입구 앞을 지나가는 경로의 목적지를 고른다 (그래야 가는 길에 주차장으로 꺾을 수 있다). 없으면 false.
+    /// </summary>
+    public static bool ChoosePubRoute(RoadGraph graph, PubLotLayout layout, int entryNode, System.Random rng, out int exitNode)
+    {
+        exitNode = -1;
+        List<int> exits = graph.NodesOfKind(RoadNodeKind.Exit);
+        List<int> route = new List<int>();
+        int first = rng.Next(Mathf.Max(1, exits.Count));
+        for (int i = 0; i < exits.Count; i++)
+        {
+            int exit = exits[(first + i) % exits.Count];
+            if (!RoadRoutePlanner.FindRoute(graph, entryNode, exit, route)) continue;
+
+            for (int k = 0; k < route.Count; k++)
+            {
+                RoadLane lane = graph.lanes[route[k]];
+                if (lane.kind != RoadLaneKind.Road) continue;
+                Vector2 from = lane.points[0], to = lane.points[lane.points.Count - 1];
+
+                // 서쪽으로 가는 차선이 입구 바로 앞에서 시작한다 (교차로를 지나 입구 앞으로 나온다)
+                bool passesWestbound = k > 0 && to.x < from.x && Mathf.Abs(from.y - layout.westLaneY) < 0.3f
+                    && from.x > layout.enterX - 0.5f && from.x < layout.enterX + 2f;
+                // 동쪽으로 가는 차선이 입구 앞을 지나간다
+                bool passesEastbound = to.x > from.x && Mathf.Abs(from.y - layout.eastLaneY) < 0.3f
+                    && from.x < layout.enterX - 16f && to.x > layout.enterX - TurnLead;
+                if (passesWestbound || passesEastbound)
+                {
+                    exitNode = exit;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
