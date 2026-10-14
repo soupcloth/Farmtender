@@ -2011,7 +2011,7 @@ public static partial class TestSceneSetupTool
     {
         GameObject carSystem = new GameObject("CarSystem");
 
-        // 1. 정지선과 정지 표지판 (보이는 것만 만든다. 교차로에서의 순서는 도로 지도의 교통 관리가 맡는다)
+        // 1. 정지선 (보이는 것만 만든다. 교차로에서의 순서는 도로 지도의 교통 관리가 맡는다)
         // --- NPC 태그 추가 ---
         SerializedObject tagManager = new SerializedObject(UnityEditor.AssetDatabase.LoadMainAssetAtPath("ProjectSettings/TagManager.asset"));
         SerializedProperty tagsProp = tagManager.FindProperty("tags");
@@ -2041,34 +2041,24 @@ public static partial class TestSceneSetupTool
         // 삭제 완료
 
         // Stop Line 및 시각적 표지판 생성 헬퍼 함수
-        void CreateStopLine(string lineName, Vector2 pos, Vector2 size, Vector2 signPos)
+        // 도로 위의 흰색 정지선 (표지판은 두지 않는다)
+        void CreateStopLine(string lineName, Vector2 pos, Vector2 size)
         {
-            // 1. 도로 위의 흰색 정지선 (White Stop Line)
             GameObject lineObj = new GameObject(lineName + "_Line");
             lineObj.transform.SetParent(intersectionMain.transform);
             lineObj.transform.position = pos;
             SpriteRenderer lineSr = lineObj.AddComponent<SpriteRenderer>();
             lineSr.sprite = GetOrCreateSquareSprite();
             lineSr.color = Color.white;
-            lineSr.sortingOrder = 1; // 도로(타일맵) 위, 차량/표지판 아래
+            lineSr.sortingOrder = 1; // 도로(타일맵) 위, 차량 아래
             lineObj.transform.localScale = new Vector3(size.x, size.y, 1f);
-
-            // 2. 도로 옆 시각적 STOP 표지판 (Red Stop Sign)
-            GameObject signObj = new GameObject(lineName + "_Sign");
-            signObj.transform.SetParent(intersectionMain.transform);
-            signObj.transform.position = signPos;
-            SpriteRenderer signSr = signObj.AddComponent<SpriteRenderer>();
-            signSr.sprite = GetOrCreateSquareSprite();
-            signSr.color = Color.red;
-            signSr.sortingOrder = 3;
-            signObj.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
         }
 
-        // 교차로 중심 (0.5, 0.5) 기준 거리 4.5f 위치에 정지선 배치 및 초기 STOP 표지판 생성
-        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.4f), new Vector2(3.25f, -4.0f));
-        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.4f), new Vector2(-2.25f, 5.0f));
-        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.4f, 2.5f), new Vector2(-4.0f, -2.25f));
-        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.4f, 2.5f), new Vector2(5.0f, 3.25f));
+        // 교차로 중심 (0.5, 0.5) 기준 거리 4.5f 위치에 정지선 배치
+        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.4f));
+        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.4f));
+        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.4f, 2.5f));
+        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.4f, 2.5f));
 
         // 2. 도로 지도(차가 따라갈 차선과 교차로 연결)와 차 생성기. 코드는 TestSceneSetupTool.Roads.cs
         BuildRoadGraph(carSystem.transform);
