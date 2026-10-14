@@ -32,6 +32,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [SerializeField] private float rejoinDistance = 3.5f;
     [Tooltip("버려진 차가 화면 밖에 이 시간(초) 넘게 있으면 사라진다")]
     [SerializeField] private float abandonedDespawnSeconds = 20f;
+    [Tooltip("길이 없어 서 있는 차가 다시 길을 찾아보는 간격(초)")]
+    [SerializeField] private float returnRetrySeconds = 6f;
 
     [Header("Off Road")]
     [Tooltip("도로 밖을 달릴 때 밑에 깔린 작물을 밟아 없앤다")]
@@ -51,6 +53,9 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private PubVisit pubVisit; // 펍에 들르는 차만 가진다
     private bool playerDriven;
     private float abandonedOffscreenTime;
+    private int goalNode = -1;      // 원래 가려던 목적지 (플레이어가 몰고 다닌 뒤에도 기억한다)
+    private RoadReturn roadReturn;  // 도로에서 멀리 떨어진 곳에서 도로로 돌아가는 중일 때만 있다
+    private float nextReturnTry;
     private static readonly System.Random pubRandom = new System.Random();
     private Color normalColor = Color.white;
 
@@ -74,6 +79,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         if (roadGraph == null || !RoadRoutePlanner.FindRoute(roadGraph, entryNode, exitNode, route)) return false;
 
         graph = roadGraph;
+        goalNode = exitNode;
         driver.Begin(graph, route, settings);
         driver.Sensor = this;
         driver.OnHonk = HandleHonk;
@@ -159,8 +165,29 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
         if (driver.Abandoned)
         {
+            // 길이 없어서 서 있는 차: 가끔 다시 길을 찾아본다 (막고 있던 것이 치워졌을 수 있다)
+            if (Time.time >= nextReturnTry)
+            {
+                nextReturnTry = Time.time + returnRetrySeconds;
+                driver.SetPose(rb.position, rb.rotation, 0f);
+                if (TryReturnToRoad()) return;
+                driver.Abandon(); // 길 찾기를 시도하며 풀린 상태를 다시 세워 둔다
+            }
             UpdateAbandoned();
             return;
+        }
+
+        if (roadReturn != null)
+        {
+            roadReturn.Step(Time.fixedDeltaTime);
+            if (roadReturn.State == RoadReturn.Phase.Done) roadReturn = null;
+            else if (roadReturn.State == RoadReturn.Phase.Failed)
+            {
+                roadReturn = null;
+                driver.Abandon();
+                nextReturnTry = Time.time + returnRetrySeconds;
+                return;
+            }
         }
 
         if (pubVisit != null)
@@ -184,7 +211,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         rb.MovePosition(driver.Position);
         rb.MoveRotation(driver.Yaw);
 
-        if (trampleCrops && driver.Detouring && !graph.IsOnRoad(driver.Position)) TrampleCropsUnder();
+        if (trampleCrops && (driver.Detouring || driver.Maneuvering) && !graph.IsOnRoad(driver.Position)) TrampleCropsUnder();
 
         if (driver.Finished)
         {
@@ -204,6 +231,11 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             pubVisit = null;
             settings.allowReroute = true;
         }
+        if (roadReturn != null)
+        {
+            roadReturn.Cancel();
+            roadReturn = null;
+        }
         driver.BeginPlayerControl();
         playerDriven = true;
         abandonedOffscreenTime = 0f;
@@ -221,9 +253,10 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
     /// <summary>
     /// 플레이어가 내렸다. 내린 자리에 따라:
-    /// 도로 위(또는 바로 옆)이고 차가 차선 방향을 보고 있으면 차선으로 돌아가 아무 출구로나 간다.
     /// 주차장 안이면 통로를 따라 출구로 나가 도로에 합류한다.
-    /// 그 밖의 곳이면 그 자리에 버려진다 (다른 차들은 돌아서 가고, 화면 밖에 오래 있으면 사라진다).
+    /// 도로 위(또는 바로 옆)이고 차가 차선 방향을 보고 있으면 차선으로 올라서서 원래 가려던 목적지로 간다.
+    /// 도로에서 먼 곳이면 장애물을 피해 도로까지 가는 길을 찾아가서, 원래 목적지로 간다.
+    /// 길이 전혀 없을 때만 그 자리에 버려진다 (다른 차들은 돌아서 가고, 화면 밖에 오래 있으면 사라진다).
     /// </summary>
     public void EndPlayerControl()
     {
@@ -231,9 +264,20 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         if (!driving || graph == null) return;
 
         if (rb != null) driver.SetPose(rb.position, rb.rotation, 0f);
-        if (TryLeaveLot() || TryRejoinRoad()) return;
+        if (TryLeaveLot() || TryRejoinRoad() || TryReturnToRoad()) return;
 
         driver.Abandon();
+        nextReturnTry = Time.time + returnRetrySeconds;
+    }
+
+    // 도로에서 먼 곳: 장애물을 피해 도로까지 가는 길을 찾아 출발한다 (길이 없으면 false)
+    private bool TryReturnToRoad()
+    {
+        RoadReturn attempt = new RoadReturn(driver, graph, this, goalNode);
+        if (!attempt.Begin()) return false;
+
+        roadReturn = attempt;
+        return true;
     }
 
     // 가까운 차선(차가 보는 방향과 같은 쪽으로 가는 차선)으로 돌아가, 거기서 갈 수 있는 출구 중 하나로 간다
@@ -245,12 +289,15 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
         List<int> lanes = new List<int> { lane };
         int end = graph.lanes[lane].to;
-        if (graph.nodes[end].kind != RoadNodeKind.Exit)
+        if (end != goalNode && graph.nodes[end].kind != RoadNodeKind.Exit)
         {
             List<int> exits = graph.NodesOfKind(RoadNodeKind.Exit);
             List<int> rest = new List<int>();
             int first = Random.Range(0, Mathf.Max(1, exits.Count));
-            bool found = false;
+
+            // 원래 가려던 목적지로 갈 수 있으면 그리로, 없으면(되돌아가야 하는 방향이면) 아무 출구로나 간다
+            bool found = goalNode >= 0 && RoadRoutePlanner.FindRoute(graph, end, goalNode, rest);
+            if (found) lanes.AddRange(rest);
             for (int i = 0; i < exits.Count && !found; i++)
             {
                 found = RoadRoutePlanner.FindRoute(graph, end, exits[(first + i) % exits.Count], rest);
@@ -370,6 +417,25 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             }
         }
         return -1;
+    }
+
+    /// <summary>
+    /// 이 네모 안에 길을 낼 수 없는 것(건물, 벽, 서 있는 차)이 없는지. 도로 밖에서 길을 찾을 때 쓴다.
+    /// 사람, 작물, 달리는 차는 따지지 않는다 (가는 동안 앞을 살피며 피한다).
+    /// </summary>
+    public bool IsAreaFree(RoadDriver me, Vector2 center, float size)
+    {
+        int count = Physics2D.OverlapBox(center, new Vector2(size, size), 0f, ContactFilter2D.noFilter, sensorHits);
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D hit = sensorHits[i];
+            if (hit == null || hit.isTrigger || hit.transform.IsChildOf(transform) || IsPerson(hit)) continue;
+
+            RoadCar other = hit.GetComponentInParent<RoadCar>();
+            if (other != null && !other.driver.Abandoned && !other.driver.Parked) continue; // 달리는 차는 곧 지나간다
+            return false;
+        }
+        return true;
     }
 
     // ── 경적 ──

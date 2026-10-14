@@ -134,6 +134,39 @@ public class RoadTraffic
     }
 
     /// <summary>
+    /// 차선 위의 한 자리(station)에 끼어들거나 가로질러도 되는지: 그 자리 근처에 차가 없고, 다가오는 차도 없어야 한다.
+    /// approach = 다가오는 차를 살피는 거리 (그 자리를 지나는 데 오래 걸릴수록 멀리 봐야 한다).
+    /// </summary>
+    public bool IsStationClear(RoadDriver me, int lane, float station, float approach)
+    {
+        foreach (RoadDriver other in drivers)
+        {
+            if (other == me || other.Finished || other.OffGraph) continue;
+
+            // 그 차의 경로가 이 자리를 지나는지, 지난다면 앞 범퍼에서 얼마나 남았는지
+            IReadOnlyList<int> route = other.Route;
+            float toGo = -(other.LaneDistance + other.FrontFromAxle);
+            bool passes = false;
+            for (int i = other.RouteIndex; i < route.Count && i <= other.RouteIndex + 3; i++)
+            {
+                if (route[i] == lane)
+                {
+                    toGo += station;
+                    passes = true;
+                    break;
+                }
+                toGo += graph.lanes[route[i]].length;
+            }
+            if (!passes) continue;
+
+            if (toGo > -6f && toGo < 5f) return false; // 그 자리 근처에 있다
+            bool committed = graph.lanes[other.CurrentLane].kind == RoadLaneKind.Connector; // 교차로 안에 이미 들어섰다
+            if (toGo >= 5f && toGo < approach && (other.Speed > 0.5f || committed)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// 정지선에 선 차가 교차로에 들어가도 되는지 묻는다. 들어가도 되면 true (그때부터 빠져나갈 때까지 그 길을 차지한다).
     /// 들어갈 수 있는 조건: 건너편에 내 차가 들어갈 자리가 있고, 교차로 안의 차들과 길이 겹치지 않고,
     /// 나보다 먼저 와서 기다리는 차들 중 길이 겹치는 차가 없어야 한다.

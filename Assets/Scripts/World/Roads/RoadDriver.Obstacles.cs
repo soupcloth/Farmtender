@@ -21,6 +21,12 @@ public interface IRoadSensor
     /// </summary>
     int FirstBlockedPose(RoadDriver me, List<Vector2> centers, List<float> yaws, float margin, float personMargin,
         bool includeLaneCars, out RoadObstacle obstacle);
+
+    /// <summary>
+    /// center를 중심으로 한 변이 size인 네모 안에, 길을 낼 수 없는 것(건물, 벽, 서 있는 차)이 없는지.
+    /// 도로 밖에서 길을 찾을 때 쓴다. 사람과 달리는 차는 따지지 않는다 (그건 가는 동안 앞을 살피며 피한다).
+    /// </summary>
+    bool IsAreaFree(RoadDriver me, Vector2 center, float size);
 }
 
 // 장애물 대응: 길을 막은 물체나 사람 앞에서 서고, 경적을 울리고, 그래도 안 비키면 옆으로 돌아간다.

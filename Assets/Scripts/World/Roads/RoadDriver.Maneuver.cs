@@ -57,6 +57,7 @@ public partial class RoadDriver
 
         Maneuvering = maneuverPath.Count >= 2 && maneuverLength > 0.01f;
         ManeuverDone = !Maneuvering;
+        Abandoned = false; // 다시 움직이기 시작했다
         if (traffic != null) traffic.LeaveIntersections(this); // 차선을 벗어나므로 교차로 순서에서 빠진다
         Parked = false;
         Detouring = false;
@@ -154,6 +155,7 @@ public partial class RoadDriver
         stopTimer = 0f;
         Maneuvering = false;
         Parked = false;
+        Abandoned = false;
         maneuverPath.Clear();
         obstacleFree = float.PositiveInfinity;
         probeTimer = 0f;
