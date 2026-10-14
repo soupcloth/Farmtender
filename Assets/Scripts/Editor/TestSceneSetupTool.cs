@@ -2093,15 +2093,7 @@ public static partial class TestSceneSetupTool
         leaderRb.freezeRotation = true;
 
         CanadaGoose leaderGoose = leaderObj.AddComponent<CanadaGoose>();
-        leaderGoose.flockAnchor = spawnArea;
         leaderGoose.wanderRadius = 3f;
-        // 건물 사이를 피해 교차로 주변을 빙 도는 순찰 경로 지정
-        leaderGoose.waypoints = new Vector2[] {
-            new Vector2(-4f, 4f),
-            new Vector2(5f, 4f),
-            new Vector2(5f, -4f),
-            new Vector2(-4f, -4f)
-        };
         leaderObj.layer = LayerMask.NameToLayer("Interactable");
 
         // 2. 아기 구스 1~2마리 생성 (대장 따라다님)
@@ -2133,7 +2125,6 @@ public static partial class TestSceneSetupTool
             CanadaGoose goose = gooseObj.AddComponent<CanadaGoose>();
             goose.leader = leaderGoose;
             goose.wanderRadius = 3.0f; // 3칸 반경 내에서 꽤 자유롭게 돌아다님
-            goose.waypoints = leaderGoose.waypoints; // 쫄따구들도 동일한 순찰 경로 공유
             gooseObj.layer = LayerMask.NameToLayer("Interactable");
         }
     }
