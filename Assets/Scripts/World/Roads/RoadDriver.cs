@@ -145,12 +145,22 @@ public partial class RoadDriver
     /// <summary>지금 차선의 번호 (지도 기준). 경로가 없으면 -1.</summary>
     public int CurrentLane => RouteIndex < route.Count ? route[RouteIndex] : -1;
 
-    /// <summary>켜야 할 깜빡이: 회전 길을 도는 중이거나, 회전할 교차로의 정지선이 가까우면 그 방향. 아니면 Straight.</summary>
+    /// <summary>
+    /// 켜야 할 깜빡이 (Straight면 끈다).
+    /// 도로: 회전 길을 도는 중이거나 회전할 교차로의 정지선이 가까우면 그 방향. 장애물을 돌아갈 때는 빠지는 쪽, 돌아오는 쪽.
+    /// 차선 밖(주차장 등): 따라가는 길이 곧 꺾이는 방향. 뒤로 갈 때와 주차해 있을 때는 끈다.
+    /// SignalOverride가 정해져 있으면 그것이 먼저다 (예: 주차장으로 꺾기 전, 출구에서 합류를 기다릴 때).
+    /// </summary>
     public RoadTurn UpcomingTurn
     {
         get
         {
-            if (Finished || RouteIndex >= route.Count) return RoadTurn.Straight;
+            if (Finished) return RoadTurn.Straight;
+            if (HasSignalOverride) return SignalOverride;
+            if (Parked) return RoadTurn.Straight;
+            if (Maneuvering) return maneuverReverse ? RoadTurn.Straight : BendAhead(6f, 20f);
+            if (Detouring) return BendAhead(4f, 8f);
+            if (RouteIndex >= route.Count) return RoadTurn.Straight;
 
             RoadLane lane = graph.lanes[route[RouteIndex]];
             if (lane.kind == RoadLaneKind.Connector) return lane.turn;
@@ -161,6 +171,34 @@ public partial class RoadDriver
         }
     }
 
+    /// <summary>깜빡이를 직접 정한다 (HasSignalOverride가 true인 동안 UpcomingTurn은 이 값을 돌려준다).</summary>
+    public RoadTurn SignalOverride;
+    public bool HasSignalOverride;
+
+    // 지금 따라가는 길이 look 거리 안에서 처음으로 눈에 띄게 꺾이는 방향 (thresholdDegrees보다 많이 꺾일 때)
+    private RoadTurn BendAhead(float look, float thresholdDegrees)
+    {
+        Vector2 start = SignalSample(0f);
+        Vector2 heading = SignalSample(0.5f) - start;
+        if (heading.sqrMagnitude < 0.000001f) return RoadTurn.Straight;
+
+        for (float s = 0.5f; s <= look; s += 0.5f)
+        {
+            Vector2 later = SignalSample(s + 0.5f) - SignalSample(s);
+            if (later.sqrMagnitude < 0.000001f) continue;
+
+            float degrees = AngleBetween(heading, later) * Mathf.Rad2Deg;
+            if (degrees > thresholdDegrees) return RoadTurn.Left;
+            if (degrees < -thresholdDegrees) return RoadTurn.Right;
+        }
+        return RoadTurn.Straight;
+    }
+
+    private Vector2 SignalSample(float ahead)
+    {
+        return Maneuvering ? SampleManeuver(maneuverDistance + ahead) : SampleReference(ahead);
+    }
+
     /// <summary>경로의 첫 차선 시작점에, 차선 방향을 보고 선 상태로 시작한다.</summary>
     public void Begin(RoadGraph roadGraph, List<int> lanes, Settings driveSettings)
     {
@@ -169,6 +207,7 @@ public partial class RoadDriver
         settings = driveSettings;
         Id = nextId++;
         Hold = false;
+        HasSignalOverride = false;
         route.Clear();
         route.AddRange(lanes);
         RouteIndex = 0;

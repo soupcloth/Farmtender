@@ -19,6 +19,9 @@ public partial class RoadDriver
     /// <summary>지금 따라가는 차선 밖 길 (화면에 그려 확인하는 용도).</summary>
     public IReadOnlyList<Vector2> ManeuverPath => maneuverPath;
 
+    /// <summary>따라가는 길의 끝까지 남은 거리 (차선 밖 움직임 중이 아니면 0).</summary>
+    public float ManeuverRemaining => Maneuvering ? maneuverLength - maneuverDistance : 0f;
+
     /// <summary>따라가는 길 위에서 뒷바퀴 축보다 ahead만큼 앞선 자리 (차선 밖 움직임 중이 아니면 지금의 뒷바퀴 축 자리).</summary>
     public Vector2 ManeuverPointAhead(float ahead)
     {

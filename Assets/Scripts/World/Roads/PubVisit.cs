@@ -95,6 +95,14 @@ public class PubVisit
         lotVisits.Remove(this);
         if (setHold) driver.Hold = false;
         setHold = false;
+        driver.HasSignalOverride = false;
+    }
+
+    // 깜빡이를 직접 켠다 (꺾기 전에 미리 알리는 용도)
+    private void Signal(bool left)
+    {
+        driver.SignalOverride = left ? RoadTurn.Left : RoadTurn.Right;
+        driver.HasSignalOverride = true;
     }
 
     /// <summary>방문을 그만둔다 (차가 사라질 때 부른다). 맡아 둔 칸을 돌려준다.</summary>
@@ -139,9 +147,11 @@ public class PubVisit
                 break;
 
             case Phase.Leaving:
+                // 출구 정지선이 가까워지면 나갈 방향의 깜빡이를 켠다
+                if (driver.Maneuvering && driver.ManeuverRemaining < 7f) Signal(mergeLeft);
                 if (!driver.ManeuverDone) break;
                 driver.Parked = true; // 정지선에 서서 기다린다
-                mergeLeft = random.NextDouble() < 0.5;
+                Signal(mergeLeft);
                 timer = 0.5f;
                 State = Phase.WaitingToMerge;
                 break;
@@ -157,6 +167,7 @@ public class PubVisit
                 {
                     // 가려던 쪽이 막혀 있으면 반대쪽으로 나가 본다 (출구에서 오래 서 있으면 주차장 안이 밀린다)
                     mergeLeft = !mergeLeft;
+                    Signal(mergeLeft);
                     timer = 2f;
                 }
                 break;
@@ -185,7 +196,11 @@ public class PubVisit
 
         if (!fromEast && !fromWest)
         {
-            if (setApproach) driver.HasApproachPoint = false;
+            if (setApproach)
+            {
+                driver.HasApproachPoint = false;
+                driver.HasSignalOverride = false;
+            }
             setApproach = false;
             return;
         }
@@ -212,13 +227,17 @@ public class PubVisit
         Vector2 turnPoint = fromEast
             ? new Vector2(layout.enterX + TurnLead, layout.westLaneY)
             : new Vector2(layout.enterX - TurnLead, layout.eastLaneY);
-        bool clear = fromEast || IsZoneClear(true, layout.westLaneY, layout.enterX);
+        bool clear = fromEast || IsZoneClear(true, layout.westLaneY, layout.enterX, 16f);
 
         // 꺾을 자리에 천천히 닿도록 한다. 반대 차선에 오는 차가 있으면 그 자리에 서서 기다린다
         driver.ApproachPoint = turnPoint;
         driver.ApproachSpeed = clear ? 1.8f : 0f;
         driver.HasApproachPoint = true;
         setApproach = true;
+        // 꺾을 자리가 가까워지면 깜빡이를 켠다: 서쪽에서 온 차는 왼쪽, 동쪽에서 온 차는 오른쪽으로 꺾어 들어간다.
+        // 너무 일찍 켜면 그 전의 교차로에서 도는 것으로 보이므로 가까워진 뒤에만 켠다
+        if (Vector2.Dot(turnPoint - rear, forward) < 8f) Signal(fromWest);
+        else driver.HasSignalOverride = false;
 
         if (clear && Vector2.Dot(turnPoint - rear, forward) <= 0.15f) BeginEnter(rear, forward);
     }
@@ -243,6 +262,7 @@ public class PubVisit
             slotPosition - SlotForward() * driver.RearAxleOffset, // 차 중심이 칸 중심에 오도록 (길은 뒷바퀴 축 기준)
         };
         driver.BeginManeuver(RoundCorners(corners, CornerRadius), false, lotSpeed, true);
+        driver.HasSignalOverride = false; // 이제부터는 따라가는 길이 꺾이는 방향대로 켜진다
         State = Phase.Entering;
     }
 
@@ -258,6 +278,7 @@ public class PubVisit
             new Vector2(slotPosition.x + BackOutRun, slotLaneY),
         };
         driver.BeginManeuver(RoundCorners(corners, CornerRadius), true, reverseSpeed, true);
+        driver.HasSignalOverride = false;
         State = Phase.BackingOut;
     }
 
@@ -333,14 +354,16 @@ public class PubVisit
             new Vector2(layout.exitX, layout.exitStopY + driver.FrontFromAxle),
         };
         driver.BeginManeuver(RoundCorners(corners, CornerRadius), false, lotSpeed, true);
+        mergeLeft = random.NextDouble() < 0.5; // 도로에 나가서 갈 방향 (막혀 있으면 정지선에서 바꾼다)
         State = Phase.Leaving;
     }
 
     // 합류하려는 차선(왼쪽으로 나갈 때는 가로지르는 차선까지)에 오는 차가 없는지
     private bool IsMergeClear()
     {
-        if (!mergeLeft) return IsZoneClear(true, layout.westLaneY, layout.exitX - MergeRadius);
-        return IsZoneClear(true, layout.westLaneY, layout.exitX) && IsZoneClear(false, layout.eastLaneY, layout.exitX + MergeRadius);
+        // 서 있다가 출발해서 차선에 올라서기까지 몇 초가 걸리므로, 그동안 달려올 수 있는 거리만큼 멀리 살핀다
+        if (!mergeLeft) return IsZoneClear(true, layout.westLaneY, layout.exitX - MergeRadius, 22f);
+        return IsZoneClear(true, layout.westLaneY, layout.exitX, 22f) && IsZoneClear(false, layout.eastLaneY, layout.exitX + MergeRadius, 32f);
     }
 
     private void BeginMerge()
@@ -388,8 +411,9 @@ public class PubVisit
 
     /// <summary>
     /// 한 방향 차선(y = laneY)의 x 자리 근처에 차가 있거나, 그 자리로 다가오는 차가 있는지 확인한다. 없으면 true.
+    /// approach = 다가오는 차를 살피는 거리 (그 자리를 지나가는 데 오래 걸릴수록 멀리 봐야 한다).
     /// </summary>
-    private bool IsZoneClear(bool westbound, float laneY, float x)
+    private bool IsZoneClear(bool westbound, float laneY, float x, float approach)
     {
         // 그 자리를 지나는 차선과, 차선 위에서 그 자리의 위치
         int crossLane;
@@ -422,7 +446,7 @@ public class PubVisit
                 {
                     if (toGo > -6f && toGo < 5f) return false; // 그 자리 근처에 있다
                     bool committed = graph.lanes[other.CurrentLane].kind == RoadLaneKind.Connector; // 교차로 안에 이미 들어섰다
-                    if (toGo >= 5f && toGo < 14f && (other.Speed > 0.5f || committed)) return false;
+                    if (toGo >= 5f && toGo < approach && (other.Speed > 0.5f || committed)) return false;
                 }
             }
 
@@ -434,7 +458,7 @@ public class PubVisit
 
             float before = westbound ? position.x - x : x - position.x; // +면 아직 그 자리에 오지 않았다
             if (before > -5f && before < 5f) return false;                       // 그 자리 근처에 있다
-            if (before >= 5f && before < 14f && other.Speed > 0.5f) return false; // 다가오는 중이다
+            if (before >= 5f && before < approach && other.Speed > 0.5f) return false; // 다가오는 중이다
         }
         return true;
     }
