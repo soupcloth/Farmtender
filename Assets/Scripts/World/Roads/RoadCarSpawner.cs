@@ -41,6 +41,12 @@ public class RoadCarSpawner : MonoBehaviour
     private void Awake()
     {
         graph = GetComponent<RoadGraph>();
+
+        // 어떤 차 모델이 생성될 수 있는지 콘솔에 남긴다 (그림이 빠진 모델은 생성되지 않는다)
+        List<string> usable = new List<string>();
+        foreach (RoadCarModel m in carModels)
+            if (m != null) usable.Add(m.name + (m.HasSprites && m.spawnWeight > 0f ? "" : " (생성 안 됨: 그림 없음 또는 비율 0)"));
+        Debug.Log("[RoadCarSpawner] 차 모델 " + usable.Count + "개: " + string.Join(", ", usable));
     }
 
     private void Update()
