@@ -102,7 +102,6 @@ public static partial class TestSceneSetupTool
     // 방향별 차 그림: Assets/Sprites/Cars/car_00.png부터 번호 순서대로.
     // 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 돈다 (32장이면 11.25도 간격)
     private const string CarSpriteFolder = "Assets/Sprites/Cars";
-    private const int CarSpritePixelsPerUnit = 16; // 캐릭터와 같은 픽셀 밀도 (80x80 그림 = 5칸, 옆모습 차 길이 약 3.5칸)
 
     private static Sprite[] LoadCarDirectionSprites()
     {
@@ -119,32 +118,11 @@ public static partial class TestSceneSetupTool
             return null;
         }
 
+        // 가져오기 설정(픽셀 아트, 16 PPU, 반투명 가장자리 정리)은 CarSpriteImportProcessor가 맡는다.
+        // 여기서 다시 가져오지 않는다 (씬을 만들 때마다 32장을 다시 가져오면 느리다)
         Sprite[] sprites = new Sprite[paths.Count];
         for (int i = 0; i < paths.Count; i++)
         {
-            AssetDatabase.ImportAsset(paths[i], ImportAssetOptions.ForceUpdate);
-            TextureImporter importer = AssetImporter.GetAtPath(paths[i]) as TextureImporter;
-            if (importer != null)
-            {
-                // 픽셀 그대로 보이게 (보간하지 않고, 압축하지 않는다)
-                bool changed = importer.textureType != TextureImporterType.Sprite
-                    || importer.spriteImportMode != SpriteImportMode.Single
-                    || !Mathf.Approximately(importer.spritePixelsPerUnit, CarSpritePixelsPerUnit)
-                    || importer.filterMode != FilterMode.Point
-                    || importer.mipmapEnabled
-                    || importer.textureCompression != TextureImporterCompression.Uncompressed;
-                if (changed)
-                {
-                    importer.textureType = TextureImporterType.Sprite;
-                    importer.spriteImportMode = SpriteImportMode.Single;
-                    importer.spritePixelsPerUnit = CarSpritePixelsPerUnit;
-                    importer.filterMode = FilterMode.Point;
-                    importer.mipmapEnabled = false;
-                    importer.alphaIsTransparency = false; // 반투명 가장자리는 CarSpriteImportProcessor가 정리한다
-                    importer.textureCompression = TextureImporterCompression.Uncompressed;
-                    importer.SaveAndReimport();
-                }
-            }
             sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(paths[i]);
             if (sprites[i] == null)
             {
