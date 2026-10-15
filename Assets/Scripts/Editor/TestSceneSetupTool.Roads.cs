@@ -140,7 +140,7 @@ public static partial class TestSceneSetupTool
                     importer.spritePixelsPerUnit = CarSpritePixelsPerUnit;
                     importer.filterMode = FilterMode.Point;
                     importer.mipmapEnabled = false;
-                    importer.alphaIsTransparency = true;
+                    importer.alphaIsTransparency = false; // 반투명 가장자리는 CarSpriteImportProcessor가 정리한다
                     importer.textureCompression = TextureImporterCompression.Uncompressed;
                     importer.SaveAndReimport();
                 }
