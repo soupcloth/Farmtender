@@ -203,9 +203,9 @@ public static partial class TestSceneSetupTool
         UnityEngine.Rendering.Universal.Light2D light = glow.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
         light.color = new Color(1f, 0.65f, 0.15f);
-        light.intensity = 5f;
-        light.pointLightInnerRadius = 0.35f;
-        light.pointLightOuterRadius = 1.8f;
+        light.intensity = 10f;
+        light.pointLightInnerRadius = 0.5f;
+        light.pointLightOuterRadius = 2.2f;
         light.shadowsEnabled = false;
         glow.SetActive(false);
         return glow;
