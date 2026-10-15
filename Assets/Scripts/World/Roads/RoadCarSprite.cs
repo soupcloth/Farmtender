@@ -10,6 +10,8 @@ public class RoadCarSprite : MonoBehaviour
 {
     [Tooltip("방향별 차 그림. 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 같은 간격씩 돈다")]
     [SerializeField] private Sprite[] directionSprites;
+    [Tooltip("그림 위치를 이 값의 픽셀 격자에 맞춘다 (그림의 Pixels Per Unit과 같게). 0이면 맞추지 않는다")]
+    [SerializeField] private float pixelsPerUnit = 16f;
 
     private SpriteRenderer spriteRenderer;
 
@@ -31,6 +33,15 @@ public class RoadCarSprite : MonoBehaviour
         if (car == null) return;
 
         transform.rotation = Quaternion.identity; // 그림은 늘 똑바로 세워 둔다
+
+        // 픽셀이 반 칸씩 어긋나 번져 보이지 않게, 그림 위치를 픽셀 격자에 맞춘다 (차 자체의 위치는 그대로)
+        Vector3 position = car.position;
+        if (pixelsPerUnit > 0f)
+        {
+            position.x = Mathf.Round(position.x * pixelsPerUnit) / pixelsPerUnit;
+            position.y = Mathf.Round(position.y * pixelsPerUnit) / pixelsPerUnit;
+        }
+        transform.position = position;
         if (directionSprites == null || directionSprites.Length == 0) return;
 
         // 차의 앞은 transform.up이라 회전 0이 위(북쪽)를 본다. 오른쪽(동쪽) 기준 각도로 바꿔 가장 가까운 칸을 고른다

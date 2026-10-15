@@ -102,7 +102,7 @@ public static partial class TestSceneSetupTool
     // 방향별 차 그림: Assets/Sprites/Cars/car_00.png부터 번호 순서대로.
     // 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 돈다 (32장이면 11.25도 간격)
     private const string CarSpriteFolder = "Assets/Sprites/Cars";
-    private const int CarSpritePixelsPerUnit = 35; // 옆모습 차 길이(약 87픽셀)가 충돌 상자 길이 2.5칸과 맞는 값
+    private const int CarSpritePixelsPerUnit = 16; // 캐릭터와 같은 픽셀 밀도 (80x80 그림 = 5칸, 옆모습 차 길이 약 3.5칸)
 
     private static Sprite[] LoadCarDirectionSprites()
     {
@@ -126,11 +126,11 @@ public static partial class TestSceneSetupTool
             TextureImporter importer = AssetImporter.GetAtPath(paths[i]) as TextureImporter;
             if (importer != null)
             {
-                // 3D로 렌더한 그림이라 픽셀을 그대로 키우지 않고 부드럽게 보간한다
+                // 픽셀 그대로 보이게 (보간하지 않고, 압축하지 않는다)
                 bool changed = importer.textureType != TextureImporterType.Sprite
                     || importer.spriteImportMode != SpriteImportMode.Single
                     || !Mathf.Approximately(importer.spritePixelsPerUnit, CarSpritePixelsPerUnit)
-                    || importer.filterMode != FilterMode.Bilinear
+                    || importer.filterMode != FilterMode.Point
                     || importer.mipmapEnabled
                     || importer.textureCompression != TextureImporterCompression.Uncompressed;
                 if (changed)
@@ -138,7 +138,7 @@ public static partial class TestSceneSetupTool
                     importer.textureType = TextureImporterType.Sprite;
                     importer.spriteImportMode = SpriteImportMode.Single;
                     importer.spritePixelsPerUnit = CarSpritePixelsPerUnit;
-                    importer.filterMode = FilterMode.Bilinear;
+                    importer.filterMode = FilterMode.Point;
                     importer.mipmapEnabled = false;
                     importer.alphaIsTransparency = true;
                     importer.textureCompression = TextureImporterCompression.Uncompressed;
