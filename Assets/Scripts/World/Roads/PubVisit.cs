@@ -54,7 +54,10 @@ public class PubVisit
     private const float MergeRadius = 2.6f;   // 도로에 합류할 때 도는 반경
     private const float ReplanAfter = 4f;     // 칸으로 가는 길에 이만큼(초) 서 있으면 다른 통로 쪽의 칸을 찾아본다
     private const int MaxEntering = 5;        // 주차장 안에서 칸으로 가는 중일 수 있는 차의 수
-    private const int MaxInCorridor = 3;      // 들어가는 통로에 함께 있을 수 있는 차의 수 (이보다 많으면 뒤차가 도로에 걸친다)
+    // 들어가는 통로(도로에서 첫 주차장 통로까지)에 줄 설 수 있는 길이: 차 길이 + 간격 1칸씩 더한 값.
+    // 길이 2.5칸 차로는 흘러갈 때 세 대, 서 있을 때 두 대 (이보다 많으면 뒤차가 도로에 걸친다)
+    private const float CorridorRoomMoving = 11f;
+    private const float CorridorRoomStopped = 10f;
     private const float BackOutRun = 2.2f;    // 뒤로 빠져나와 통로에 섰을 때, 칸에서 옆으로 떨어진 거리 (길이 2.5칸 차 기준)
     // 차 크기에 따라 늘어나는 거리: 길이 2.5칸, 폭 1.5칸인 차를 기준으로 맞춘 값에 더한다
     private float ExtraLength => Mathf.Max(0f, driver.HalfLength * 2f - 2.5f);
@@ -310,7 +313,8 @@ public class PubVisit
     // 통로는 차 두세 대 길이라서, 앞차들이 통로 안에서 멈추면 뒤차는 도로를 벗어나지 못한다
     private bool IsEntryBlocked()
     {
-        int entering = 0, inCorridor = 0;
+        int entering = 0;
+        float queued = driver.HalfLength * 2f + 1f; // 나까지 줄을 선 길이
         bool corridorStopped = false;
         foreach (PubVisit other in lotVisits)
         {
@@ -321,12 +325,12 @@ public class PubVisit
             Vector2 position = other.driver.Position;
             if (position.x > layout.enterX - 1.5f && position.y < layout.laneSouthY + 1.5f)
             {
-                inCorridor++;
+                queued += other.driver.HalfLength * 2f + 1f;
                 if (Mathf.Abs(other.driver.Speed) < 0.5f) corridorStopped = true;
             }
         }
-        // 통로의 차들이 서 있으면 두 대만으로도 뒤가 도로까지 닿는다. 흘러가고 있으면 세 대까지 괜찮다
-        if (inCorridor >= MaxInCorridor || (inCorridor >= MaxInCorridor - 1 && corridorStopped)) return true;
+        // 통로의 차들이 서 있으면 짧은 줄로도 뒤가 도로까지 닿는다. 흘러가고 있으면 조금 더 들어가도 괜찮다
+        if (queued > (corridorStopped ? CorridorRoomStopped : CorridorRoomMoving)) return true;
         return entering >= MaxEntering;
     }
 
@@ -501,6 +505,7 @@ public class PubVisit
         bool stillOnRoad = State == Phase.Entering && driver.Position.y < layout.westLaneY + 3.2f;
         if (IsLotTraveler && !stillOnRoad)
         {
+            hold = YieldToExitCorridor() || YieldToNeighborTurningIn() || YieldToWestSlotEntry();
             foreach (PubVisit other in lotVisits)
             {
                 if (other == this || other.State != Phase.BackingOut) continue;
@@ -544,6 +549,78 @@ public class PubVisit
 
         if (hold || setHold) driver.Hold = hold;
         setHold = hold;
+    }
+
+    /// <summary>
+    /// 출구 통로 바로 옆 칸(서쪽 끝 칸)으로 들어가는 차는 꺾어 드는 동안 차 앞이 출구 통로 쪽으로 휜다.
+    /// 출구 통로를 따라 내려오는 차가 내 통로 근처에 있으면, 꺾기 전에 기다린다 (서로 길을 막고 서는 일을 막는다).
+    /// </summary>
+    private bool YieldToExitCorridor()
+    {
+        if (State != Phase.Entering || slot < 0) return false;
+        float reach = driver.HalfLength + driver.HalfWidth + 0.6f; // 꺾을 때 차 앞이 칸에서 옆으로 휘어 나가는 거리
+        if (slotPosition.x - layout.exitX > reach + 1.6f) return false;              // 출구 통로에서 먼 칸
+        if (Mathf.Abs(driver.RearAxle.y - slotLaneY) > 1.5f) return false;           // 아직 칸의 통로에 오지 않았다
+        if (TurningIn) return false;                                                 // 이미 칸으로 꺾고 있다 (멈추지 말고 들어간다)
+
+        foreach (PubVisit other in lotVisits)
+        {
+            if (other == this || other.State != Phase.Leaving) continue;
+            Vector2 p = other.driver.Position;
+            // 출구 통로 위에서 내 통로 위쪽(아직 내려오는 중)이나 내 통로 근처에 있는 차
+            if (Mathf.Abs(p.x - layout.exitX) < 1f && p.y > slotLaneY - 3f && p.y < slotLaneY + 8f) return true;
+        }
+        return false;
+    }
+
+    // 칸으로 꺾기 시작했는지: 칸 앞 모퉁이의 둥근 길(CornerRadius)에 들어섰다
+    private bool TurningIn => driver.RearAxle.x < slotPosition.x + CornerRadius + 0.2f;
+
+    /// <summary>
+    /// 출구 통로를 내려가는 차: 바로 옆(서쪽 끝) 칸으로 꺾어 들어가는 중인 차가 있으면, 그 차가 다 들어갈 때까지
+    /// 통로 위쪽에서 기다린다 (꺾는 차의 앞이 출구 통로 쪽으로 휜다).
+    /// </summary>
+    private bool YieldToWestSlotEntry()
+    {
+        if (State != Phase.Leaving || Mathf.Abs(driver.Position.x - layout.exitX) > 1f) return false;
+        foreach (PubVisit other in lotVisits)
+        {
+            if (other == this || other.State != Phase.Entering || other.slot < 0) continue;
+            float reach = other.driver.HalfLength + other.driver.HalfWidth + 0.6f;
+            if (other.slotPosition.x - layout.exitX > reach + 1.6f) continue;        // 출구 통로에서 먼 칸
+            // 이미 칸으로 꺾기 시작했고(서 있지 않은) 아직 다 들어가지 않은 차만 본다
+            Vector2 p = other.driver.Position;
+            float high = Mathf.Max(other.slotLaneY, other.slotPosition.y);
+            bool turning = other.TurningIn && !other.driver.Hold
+                && Mathf.Abs(other.driver.RearAxle.y - other.slotLaneY) < 2.5f && Mathf.Abs(p.y - other.slotPosition.y) > 0.6f;
+            if (!turning) continue;
+            // 내 앞 범퍼가 아직 그 차가 꺾는 자리보다 위에 있을 때만 기다린다 (이미 내려와 있으면 그대로 빠져나간다)
+            float myFront = driver.Position.y - driver.HalfLength;
+            if (myFront > high + 0.3f && myFront < high + 7f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 옆 칸으로 꺾어 들어가는 중인 차가 아직 통로와 칸 사이에 있으면, 내 칸으로 꺾기 전에 기다린다
+    /// (긴 차는 꺾을 때 앞이 옆 칸 쪽으로 휘어 옆 칸에 들어가는 차와 스친다).
+    /// </summary>
+    private bool YieldToNeighborTurningIn()
+    {
+        if (State != Phase.Entering || slot < 0) return false;
+        if (Mathf.Abs(driver.RearAxle.y - slotLaneY) > 1.5f) return false; // 아직 칸의 통로에 오지 않았다
+        if (TurningIn) return false;                                       // 이미 칸으로 꺾고 있다
+
+        float low = Mathf.Min(slotLaneY, slotPosition.y), high = Mathf.Max(slotLaneY, slotPosition.y);
+        foreach (PubVisit other in lotVisits)
+        {
+            if (other == this || other.State != Phase.Entering || other.slot < 0) continue;
+            Vector2 p = other.driver.Position;
+            if (Mathf.Abs(other.slotPosition.y - slotPosition.y) > 0.5f) continue;   // 다른 줄의 칸
+            if (Mathf.Abs(other.slotPosition.x - slotPosition.x) > 3.5f) continue;   // 바로 옆 칸이 아니다
+            if (Mathf.Abs(p.x - other.slotPosition.x) < 1.2f && p.y > low + 0.8f && p.y < high - 0.8f) return true;
+        }
+        return false;
     }
 
     // 통로를 따라 나오는 통로로 가서, 정지선에 앞 범퍼를 맞춰 선다
@@ -643,8 +720,8 @@ public class PubVisit
         {
             if (other == driver || other.Finished || other.Parked) continue;
 
-            // 이미 그 자리를 지나간 차와의 거리: 긴 차끼리는 합류한 뒤 앞차 뒤에 설 자리가 더 필요하다 (길이 2.5칸 차끼리 6칸)
-            float pastNeeded = 6f + ExtraLength * 1.5f + Mathf.Max(0f, other.HalfLength * 2f - 2.5f);
+            // 이미 그 자리를 지나간 차와의 거리: 긴 차는 합류한 뒤 앞차 뒤에 설 자리가 더 필요하다 (길이 2.5칸 차는 6칸)
+            float pastNeeded = 6f + ExtraLength * 1.5f;
 
             // 도로를 달리는 차: 가려는 경로가 그 자리를 지나는지로 판단한다
             // (교차로 안에서 돌고 있는 차는 아직 그 차선 방향을 보고 있지 않아도, 곧 그 자리로 온다)

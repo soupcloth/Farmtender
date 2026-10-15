@@ -216,8 +216,9 @@ public static partial class TestSceneSetupTool
                 bool isMainPath = (x >= -2 && x <= 2) || (y >= -2 && y <= 2);
                 
                 // 펍 건물과 주차장 바닥 (흙길). 펍 건물 중심(PubExteriorX)을 기준으로 정한다
-                // 건물: 가로 12, 세로 9 (상하 5 ~ 14). 좌우로 주차장 통로까지, 위로는 주차장 끝(Y 27)까지 덮는다
-                bool isPubArea = (x >= PubExteriorX - 10f && x <= PubExteriorX + 9f && y >= 2 && y <= 27);
+                // 건물: 가로 12, 세로 9 (상하 5 ~ 14). 좌우로 주차장 통로까지, 위로는 주차장 끝(Y 33)까지 덮는다
+                // (좌우 통로와 위쪽 통로가 각각 포장된 띠의 한가운데에 온다)
+                bool isPubArea = (x >= PubExteriorX - 10f && x <= PubExteriorX + 9f && y >= 2 && y <= 32);
 
                 if (isMainPath || isPubArea)
                 {
@@ -1673,8 +1674,7 @@ public static partial class TestSceneSetupTool
     private const float PubExteriorX = -16f;
     private const float PubExteriorY = 9.5f;
     // 건물 중심에서 주차장 입구 통로(동쪽)까지의 거리. 출구 통로(서쪽)는 같은 거리만큼 왼쪽
-    private const float PubLotEnterOffsetX = 8.75f; // 동쪽 입구 통로 (더 동쪽이면 교차로 정지선에 너무 가까워 펍에 들르는 길이 생기지 않는다)
-    private const float PubLotExitOffsetX = 9.75f;  // 서쪽 출구 통로: 긴 차(픽업)가 서쪽 끝 칸으로 꺾어 들 때 출구 통로의 차를 건드리지 않을 만큼
+    private const float PubLotEnterOffsetX = 8.75f; // 입구(동쪽)·출구(서쪽) 통로: 주차 블록과 포장 가장자리 사이의 한가운데
 
     private static void SetupPubArea(GameObject player)
     {
@@ -1915,7 +1915,7 @@ public static partial class TestSceneSetupTool
 
         GameObject exitNode = new GameObject("Exit_Node");
         exitNode.transform.SetParent(parkingMgrObj.transform);
-        exitNode.transform.localPosition = new Vector3(-PubLotExitOffsetX, 0f, 0f); // 서쪽 출구 통로 (건물 중심에서 왼쪽으로)
+        exitNode.transform.localPosition = new Vector3(-PubLotEnterOffsetX, 0f, 0f); // 서쪽 출구 통로 (건물 중심에서 왼쪽으로)
         parkingMgr.exitNode = exitNode.transform;
 
         BuildParkingLot(parkingMgrObj.transform, parkingMgr);
@@ -1925,7 +1925,7 @@ public static partial class TestSceneSetupTool
     //  주차장 (10칸) - 아래 줄 5 + 가운데 줄 5
     //  y는 월드 좌표, x는 펍 건물 중심(PubExteriorX) 기준. 칸 폭 3, 깊이 3.7 (길이 3.3인 픽업이 들어간다). 차는 칸 중앙에 주차.
     //
-    //          │   북측 레인 y=29.45  │
+    //          │   북측 레인 y=29.7   │  (칸 끝 26.45과 포장 끝 33의 한가운데)
     //   y 26.45│  ┌──┬──┬──┬──┬──┐  │
     //          │  │A1│A2│A3│A4│A5│  │  가운데 줄 (아래를 보며 주차, 북측 레인에서 진입)
     //   y 22.75│  ├──┼──┼──┼──┼──┤  │
@@ -1938,9 +1938,9 @@ public static partial class TestSceneSetupTool
     {
         // 칸과 통로 사이에 긴 차가 후진해서 빠져나와 돌 자리를 둔다 (통로 중심에서 칸 끝까지 3칸)
         const float MidBlockBottom = 19.05f, MidBlockTop = 26.45f, MidDivideY = 22.75f;
-        const float LaneSouthY = 16.05f, LaneNorthY = 29.45f;
+        const float LaneSouthY = 16.05f, LaneNorthY = 29.7f;
         const float RowBY = 20.9f, RowAY = 24.6f;
-        // 입/출구 통로 x: 주차 블록 바깥 선(중심 ±7.5)에서 입구는 1.25칸, 출구는 2.25칸 바깥
+        // 입/출구 통로 x: 주차 블록 바깥 선(중심 ±7.5)과 포장 가장자리(중심 -10 / +10)의 한가운데
         float centerX = PubExteriorX;
         float enterCorridorX = centerX + PubLotEnterOffsetX;
 
