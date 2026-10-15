@@ -1,0 +1,2575 @@
+{
+  "image_size": [
+    80,
+    80
+  ],
+  "frame_count": 64,
+  "outline_color": "#293544",
+  "outline_mode": "automatic",
+  "palette_quantization": false,
+  "png_rgb_preserved": true,
+  "coordinate_origin": "top_left (x right, y down)",
+  "note": "front_bumper_center is midpoint of indicator origins (approximate)",
+  "frames": [
+    {
+      "outline_color": "#293544",
+      "file": "car_00.png",
+      "angle_degrees": 0.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 61.963,
+        "y": 37.489,
+        "bottom_left_x": 61.963,
+        "bottom_left_y": 41.511,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 61.963,
+        "y": 48.595,
+        "bottom_left_x": 61.963,
+        "bottom_left_y": 30.405,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.0,
+        "y": 44.0,
+        "bottom_left_x": 40.0,
+        "bottom_left_y": 35.0,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 61.963,
+        "y": 43.042,
+        "bottom_left_x": 61.963,
+        "bottom_left_y": 35.958,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_01.png",
+      "angle_degrees": 5.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 61.099,
+        "y": 36.001,
+        "bottom_left_x": 61.099,
+        "bottom_left_y": 42.999,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 62.639,
+        "y": 47.053,
+        "bottom_left_x": 62.639,
+        "bottom_left_y": 31.947,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 39.996,
+        "y": 44.008,
+        "bottom_left_x": 39.996,
+        "bottom_left_y": 34.992,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 61.869,
+        "y": 41.527,
+        "bottom_left_x": 61.869,
+        "bottom_left_y": 37.473,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_02.png",
+      "angle_degrees": 11.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 60.033,
+        "y": 34.58,
+        "bottom_left_x": 60.033,
+        "bottom_left_y": 44.42,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 63.097,
+        "y": 45.472,
+        "bottom_left_x": 63.097,
+        "bottom_left_y": 33.528,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 39.994,
+        "y": 44.016,
+        "bottom_left_x": 39.994,
+        "bottom_left_y": 34.984,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 61.565,
+        "y": 40.026,
+        "bottom_left_x": 61.565,
+        "bottom_left_y": 38.974,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_03.png",
+      "angle_degrees": 16.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 58.775,
+        "y": 33.24,
+        "bottom_left_x": 58.775,
+        "bottom_left_y": 45.76,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 63.334,
+        "y": 43.867,
+        "bottom_left_x": 63.334,
+        "bottom_left_y": 35.133,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 39.993,
+        "y": 44.025,
+        "bottom_left_x": 39.993,
+        "bottom_left_y": 34.975,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 61.055,
+        "y": 38.554,
+        "bottom_left_x": 61.055,
+        "bottom_left_y": 40.446,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_04.png",
+      "angle_degrees": 22.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 57.338,
+        "y": 31.993,
+        "bottom_left_x": 57.338,
+        "bottom_left_y": 47.007,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 63.348,
+        "y": 42.253,
+        "bottom_left_x": 63.348,
+        "bottom_left_y": 36.747,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 39.993,
+        "y": 44.033,
+        "bottom_left_x": 39.993,
+        "bottom_left_y": 34.967,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 60.343,
+        "y": 37.123,
+        "bottom_left_x": 60.343,
+        "bottom_left_y": 41.877,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_05.png",
+      "angle_degrees": 28.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 55.734,
+        "y": 30.853,
+        "bottom_left_x": 55.734,
+        "bottom_left_y": 48.147,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 63.137,
+        "y": 40.646,
+        "bottom_left_x": 63.137,
+        "bottom_left_y": 38.354,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 39.994,
+        "y": 44.041,
+        "bottom_left_x": 39.994,
+        "bottom_left_y": 34.959,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 59.436,
+        "y": 35.749,
+        "bottom_left_x": 59.436,
+        "bottom_left_y": 43.251,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_06.png",
+      "angle_degrees": 33.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 53.98,
+        "y": 29.828,
+        "bottom_left_x": 53.98,
+        "bottom_left_y": 49.172,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 62.705,
+        "y": 39.062,
+        "bottom_left_x": 62.705,
+        "bottom_left_y": 39.938,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 39.996,
+        "y": 44.049,
+        "bottom_left_x": 39.996,
+        "bottom_left_y": 34.951,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 58.343,
+        "y": 34.445,
+        "bottom_left_x": 58.343,
+        "bottom_left_y": 44.555,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_07.png",
+      "angle_degrees": 39.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 52.092,
+        "y": 28.93,
+        "bottom_left_x": 52.092,
+        "bottom_left_y": 50.07,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 62.056,
+        "y": 37.515,
+        "bottom_left_x": 62.056,
+        "bottom_left_y": 41.485,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.0,
+        "y": 44.058,
+        "bottom_left_x": 40.0,
+        "bottom_left_y": 34.942,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 57.074,
+        "y": 33.223,
+        "bottom_left_x": 57.074,
+        "bottom_left_y": 45.777,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_08.png",
+      "angle_degrees": 45.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 50.089,
+        "y": 28.168,
+        "bottom_left_x": 50.089,
+        "bottom_left_y": 50.832,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 61.195,
+        "y": 36.02,
+        "bottom_left_x": 61.195,
+        "bottom_left_y": 42.98,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.004,
+        "y": 44.065,
+        "bottom_left_x": 40.004,
+        "bottom_left_y": 34.935,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 55.642,
+        "y": 32.094,
+        "bottom_left_x": 55.642,
+        "bottom_left_y": 46.906,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_09.png",
+      "angle_degrees": 50.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 47.991,
+        "y": 27.548,
+        "bottom_left_x": 47.991,
+        "bottom_left_y": 51.452,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 60.131,
+        "y": 34.593,
+        "bottom_left_x": 60.131,
+        "bottom_left_y": 44.407,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.01,
+        "y": 44.073,
+        "bottom_left_x": 40.01,
+        "bottom_left_y": 34.927,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 54.061,
+        "y": 31.07,
+        "bottom_left_x": 54.061,
+        "bottom_left_y": 47.93,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_10.png",
+      "angle_degrees": 56.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 45.816,
+        "y": 27.076,
+        "bottom_left_x": 45.816,
+        "bottom_left_y": 51.924,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 58.874,
+        "y": 33.246,
+        "bottom_left_x": 58.874,
+        "bottom_left_y": 45.754,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.016,
+        "y": 44.08,
+        "bottom_left_x": 40.016,
+        "bottom_left_y": 34.92,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 52.345,
+        "y": 30.161,
+        "bottom_left_x": 52.345,
+        "bottom_left_y": 48.839,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_11.png",
+      "angle_degrees": 61.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 43.586,
+        "y": 26.757,
+        "bottom_left_x": 43.586,
+        "bottom_left_y": 52.243,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 57.437,
+        "y": 31.992,
+        "bottom_left_x": 57.437,
+        "bottom_left_y": 47.008,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.024,
+        "y": 44.086,
+        "bottom_left_x": 40.024,
+        "bottom_left_y": 34.914,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 50.511,
+        "y": 29.375,
+        "bottom_left_x": 50.511,
+        "bottom_left_y": 49.625,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_12.png",
+      "angle_degrees": 67.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 41.323,
+        "y": 26.594,
+        "bottom_left_x": 41.323,
+        "bottom_left_y": 52.406,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 55.832,
+        "y": 30.844,
+        "bottom_left_x": 55.832,
+        "bottom_left_y": 48.156,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.032,
+        "y": 44.092,
+        "bottom_left_x": 40.032,
+        "bottom_left_y": 34.908,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 48.578,
+        "y": 28.719,
+        "bottom_left_x": 48.578,
+        "bottom_left_y": 50.281,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_13.png",
+      "angle_degrees": 73.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 39.048,
+        "y": 26.589,
+        "bottom_left_x": 39.048,
+        "bottom_left_y": 52.411,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 54.077,
+        "y": 29.813,
+        "bottom_left_x": 54.077,
+        "bottom_left_y": 49.187,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.041,
+        "y": 44.097,
+        "bottom_left_x": 40.041,
+        "bottom_left_y": 34.903,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 46.562,
+        "y": 28.201,
+        "bottom_left_x": 46.562,
+        "bottom_left_y": 50.799,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_14.png",
+      "angle_degrees": 78.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 36.783,
+        "y": 26.742,
+        "bottom_left_x": 36.783,
+        "bottom_left_y": 52.258,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 52.187,
+        "y": 28.909,
+        "bottom_left_x": 52.187,
+        "bottom_left_y": 50.091,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.051,
+        "y": 44.102,
+        "bottom_left_x": 40.051,
+        "bottom_left_y": 34.898,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 44.485,
+        "y": 27.825,
+        "bottom_left_x": 44.485,
+        "bottom_left_y": 51.175,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_15.png",
+      "angle_degrees": 84.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 34.551,
+        "y": 27.051,
+        "bottom_left_x": 34.551,
+        "bottom_left_y": 51.949,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 50.18,
+        "y": 28.14,
+        "bottom_left_x": 50.18,
+        "bottom_left_y": 50.86,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.061,
+        "y": 44.106,
+        "bottom_left_x": 40.061,
+        "bottom_left_y": 34.894,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 42.365,
+        "y": 27.595,
+        "bottom_left_x": 42.365,
+        "bottom_left_y": 51.405,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_16.png",
+      "angle_degrees": 90.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 32.372,
+        "y": 27.513,
+        "bottom_left_x": 32.372,
+        "bottom_left_y": 51.487,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 48.077,
+        "y": 27.513,
+        "bottom_left_x": 48.077,
+        "bottom_left_y": 51.487,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.072,
+        "y": 44.109,
+        "bottom_left_x": 40.072,
+        "bottom_left_y": 34.891,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 40.224,
+        "y": 27.513,
+        "bottom_left_x": 40.224,
+        "bottom_left_y": 51.487,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_17.png",
+      "angle_degrees": 95.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 30.267,
+        "y": 28.124,
+        "bottom_left_x": 30.267,
+        "bottom_left_y": 50.876,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 45.897,
+        "y": 27.036,
+        "bottom_left_x": 45.897,
+        "bottom_left_y": 51.964,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.084,
+        "y": 44.112,
+        "bottom_left_x": 40.084,
+        "bottom_left_y": 34.888,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 38.082,
+        "y": 27.58,
+        "bottom_left_x": 38.082,
+        "bottom_left_y": 51.42,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_18.png",
+      "angle_degrees": 101.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 28.258,
+        "y": 28.878,
+        "bottom_left_x": 28.258,
+        "bottom_left_y": 50.122,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 43.661,
+        "y": 26.712,
+        "bottom_left_x": 43.661,
+        "bottom_left_y": 52.288,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.095,
+        "y": 44.114,
+        "bottom_left_x": 40.095,
+        "bottom_left_y": 34.886,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 35.959,
+        "y": 27.795,
+        "bottom_left_x": 35.959,
+        "bottom_left_y": 51.205,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_19.png",
+      "angle_degrees": 106.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 26.362,
+        "y": 29.768,
+        "bottom_left_x": 26.362,
+        "bottom_left_y": 49.232,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 41.391,
+        "y": 26.544,
+        "bottom_left_x": 41.391,
+        "bottom_left_y": 52.456,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.107,
+        "y": 44.114,
+        "bottom_left_x": 40.107,
+        "bottom_left_y": 34.886,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 33.877,
+        "y": 28.156,
+        "bottom_left_x": 33.877,
+        "bottom_left_y": 50.844,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_20.png",
+      "angle_degrees": 112.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 24.599,
+        "y": 30.784,
+        "bottom_left_x": 24.599,
+        "bottom_left_y": 48.216,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 39.109,
+        "y": 26.534,
+        "bottom_left_x": 39.109,
+        "bottom_left_y": 52.466,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.119,
+        "y": 44.114,
+        "bottom_left_x": 40.119,
+        "bottom_left_y": 34.886,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 31.854,
+        "y": 28.659,
+        "bottom_left_x": 31.854,
+        "bottom_left_y": 50.341,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_21.png",
+      "angle_degrees": 118.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 22.986,
+        "y": 31.918,
+        "bottom_left_x": 22.986,
+        "bottom_left_y": 47.082,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 36.837,
+        "y": 26.683,
+        "bottom_left_x": 36.837,
+        "bottom_left_y": 52.317,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.131,
+        "y": 44.114,
+        "bottom_left_x": 40.131,
+        "bottom_left_y": 34.886,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 29.911,
+        "y": 29.301,
+        "bottom_left_x": 29.911,
+        "bottom_left_y": 49.699,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_22.png",
+      "angle_degrees": 123.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 21.537,
+        "y": 33.158,
+        "bottom_left_x": 21.537,
+        "bottom_left_y": 45.842,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 34.596,
+        "y": 26.989,
+        "bottom_left_x": 34.596,
+        "bottom_left_y": 52.011,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.142,
+        "y": 44.112,
+        "bottom_left_x": 40.142,
+        "bottom_left_y": 34.888,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 28.066,
+        "y": 30.074,
+        "bottom_left_x": 28.066,
+        "bottom_left_y": 48.926,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_23.png",
+      "angle_degrees": 129.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 20.268,
+        "y": 34.493,
+        "bottom_left_x": 20.268,
+        "bottom_left_y": 44.507,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 32.408,
+        "y": 27.448,
+        "bottom_left_x": 32.408,
+        "bottom_left_y": 51.552,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.154,
+        "y": 44.11,
+        "bottom_left_x": 40.154,
+        "bottom_left_y": 34.89,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 26.338,
+        "y": 30.971,
+        "bottom_left_x": 26.338,
+        "bottom_left_y": 48.029,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_24.png",
+      "angle_degrees": 135.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 19.189,
+        "y": 35.909,
+        "bottom_left_x": 19.189,
+        "bottom_left_y": 43.091,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 30.294,
+        "y": 28.057,
+        "bottom_left_x": 30.294,
+        "bottom_left_y": 50.943,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.165,
+        "y": 44.106,
+        "bottom_left_x": 40.165,
+        "bottom_left_y": 34.894,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 24.742,
+        "y": 31.983,
+        "bottom_left_x": 24.742,
+        "bottom_left_y": 47.017,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_25.png",
+      "angle_degrees": 140.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 18.312,
+        "y": 37.394,
+        "bottom_left_x": 18.312,
+        "bottom_left_y": 41.606,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 28.275,
+        "y": 28.809,
+        "bottom_left_x": 28.275,
+        "bottom_left_y": 50.191,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.175,
+        "y": 44.103,
+        "bottom_left_x": 40.175,
+        "bottom_left_y": 34.897,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 23.294,
+        "y": 33.101,
+        "bottom_left_x": 23.294,
+        "bottom_left_y": 45.899,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_26.png",
+      "angle_degrees": 146.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 17.645,
+        "y": 38.931,
+        "bottom_left_x": 17.645,
+        "bottom_left_y": 40.069,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 26.37,
+        "y": 29.698,
+        "bottom_left_x": 26.37,
+        "bottom_left_y": 49.302,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.185,
+        "y": 44.098,
+        "bottom_left_x": 40.185,
+        "bottom_left_y": 34.902,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 22.007,
+        "y": 34.315,
+        "bottom_left_x": 22.007,
+        "bottom_left_y": 44.685,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_27.png",
+      "angle_degrees": 151.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 17.194,
+        "y": 40.508,
+        "bottom_left_x": 17.194,
+        "bottom_left_y": 38.492,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 24.597,
+        "y": 30.714,
+        "bottom_left_x": 24.597,
+        "bottom_left_y": 48.286,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.194,
+        "y": 44.093,
+        "bottom_left_x": 40.194,
+        "bottom_left_y": 34.907,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 20.896,
+        "y": 35.611,
+        "bottom_left_x": 20.896,
+        "bottom_left_y": 43.389,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_28.png",
+      "angle_degrees": 157.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 16.964,
+        "y": 42.108,
+        "bottom_left_x": 16.964,
+        "bottom_left_y": 36.892,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 22.974,
+        "y": 31.849,
+        "bottom_left_x": 22.974,
+        "bottom_left_y": 47.151,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.202,
+        "y": 44.087,
+        "bottom_left_x": 40.202,
+        "bottom_left_y": 34.913,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 19.969,
+        "y": 36.979,
+        "bottom_left_x": 19.969,
+        "bottom_left_y": 42.021,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_29.png",
+      "angle_degrees": 163.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 16.957,
+        "y": 43.717,
+        "bottom_left_x": 16.957,
+        "bottom_left_y": 35.283,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 21.516,
+        "y": 33.09,
+        "bottom_left_x": 21.516,
+        "bottom_left_y": 45.91,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.21,
+        "y": 44.08,
+        "bottom_left_x": 40.21,
+        "bottom_left_y": 34.92,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 19.236,
+        "y": 38.404,
+        "bottom_left_x": 19.236,
+        "bottom_left_y": 40.596,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_30.png",
+      "angle_degrees": 168.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 17.173,
+        "y": 45.318,
+        "bottom_left_x": 17.173,
+        "bottom_left_y": 33.682,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 20.237,
+        "y": 34.427,
+        "bottom_left_x": 20.237,
+        "bottom_left_y": 44.573,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.217,
+        "y": 44.073,
+        "bottom_left_x": 40.217,
+        "bottom_left_y": 34.927,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 18.705,
+        "y": 39.872,
+        "bottom_left_x": 18.705,
+        "bottom_left_y": 39.128,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_31.png",
+      "angle_degrees": 174.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 17.61,
+        "y": 46.897,
+        "bottom_left_x": 17.61,
+        "bottom_left_y": 32.103,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 19.149,
+        "y": 35.845,
+        "bottom_left_x": 19.149,
+        "bottom_left_y": 43.155,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.222,
+        "y": 44.066,
+        "bottom_left_x": 40.222,
+        "bottom_left_y": 34.934,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 18.38,
+        "y": 41.371,
+        "bottom_left_x": 18.38,
+        "bottom_left_y": 37.629,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_32.png",
+      "angle_degrees": 180.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 18.263,
+        "y": 48.438,
+        "bottom_left_x": 18.263,
+        "bottom_left_y": 30.562,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 18.263,
+        "y": 37.333,
+        "bottom_left_x": 18.263,
+        "bottom_left_y": 41.667,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.227,
+        "y": 44.058,
+        "bottom_left_x": 40.227,
+        "bottom_left_y": 34.942,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 18.263,
+        "y": 42.885,
+        "bottom_left_x": 18.263,
+        "bottom_left_y": 36.115,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_33.png",
+      "angle_degrees": 185.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 19.127,
+        "y": 49.926,
+        "bottom_left_x": 19.127,
+        "bottom_left_y": 29.074,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 17.588,
+        "y": 38.874,
+        "bottom_left_x": 17.588,
+        "bottom_left_y": 40.126,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.23,
+        "y": 44.05,
+        "bottom_left_x": 40.23,
+        "bottom_left_y": 34.95,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 18.358,
+        "y": 44.4,
+        "bottom_left_x": 18.358,
+        "bottom_left_y": 34.6,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_34.png",
+      "angle_degrees": 191.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 20.194,
+        "y": 51.347,
+        "bottom_left_x": 20.194,
+        "bottom_left_y": 27.653,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 17.13,
+        "y": 40.455,
+        "bottom_left_x": 17.13,
+        "bottom_left_y": 38.545,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.233,
+        "y": 44.042,
+        "bottom_left_x": 40.233,
+        "bottom_left_y": 34.958,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 18.662,
+        "y": 45.901,
+        "bottom_left_x": 18.662,
+        "bottom_left_y": 33.099,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_35.png",
+      "angle_degrees": 196.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 21.452,
+        "y": 52.687,
+        "bottom_left_x": 21.452,
+        "bottom_left_y": 26.313,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 16.893,
+        "y": 42.06,
+        "bottom_left_x": 16.893,
+        "bottom_left_y": 36.94,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.234,
+        "y": 44.034,
+        "bottom_left_x": 40.234,
+        "bottom_left_y": 34.966,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 19.172,
+        "y": 47.373,
+        "bottom_left_x": 19.172,
+        "bottom_left_y": 31.627,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_36.png",
+      "angle_degrees": 202.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 22.889,
+        "y": 53.934,
+        "bottom_left_x": 22.889,
+        "bottom_left_y": 25.066,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 16.879,
+        "y": 43.674,
+        "bottom_left_x": 16.879,
+        "bottom_left_y": 35.326,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.234,
+        "y": 44.025,
+        "bottom_left_x": 40.234,
+        "bottom_left_y": 34.975,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 19.884,
+        "y": 48.804,
+        "bottom_left_x": 19.884,
+        "bottom_left_y": 30.196,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_37.png",
+      "angle_degrees": 208.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 24.493,
+        "y": 55.075,
+        "bottom_left_x": 24.493,
+        "bottom_left_y": 23.925,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 17.09,
+        "y": 45.281,
+        "bottom_left_x": 17.09,
+        "bottom_left_y": 33.719,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.233,
+        "y": 44.017,
+        "bottom_left_x": 40.233,
+        "bottom_left_y": 34.983,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 20.791,
+        "y": 50.178,
+        "bottom_left_x": 20.791,
+        "bottom_left_y": 28.822,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_38.png",
+      "angle_degrees": 213.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 26.247,
+        "y": 56.099,
+        "bottom_left_x": 26.247,
+        "bottom_left_y": 22.901,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 17.522,
+        "y": 46.865,
+        "bottom_left_x": 17.522,
+        "bottom_left_y": 32.135,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.231,
+        "y": 44.009,
+        "bottom_left_x": 40.231,
+        "bottom_left_y": 34.991,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 21.884,
+        "y": 51.482,
+        "bottom_left_x": 21.884,
+        "bottom_left_y": 27.518,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_39.png",
+      "angle_degrees": 219.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 28.134,
+        "y": 56.997,
+        "bottom_left_x": 28.134,
+        "bottom_left_y": 22.003,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 18.171,
+        "y": 48.412,
+        "bottom_left_x": 18.171,
+        "bottom_left_y": 30.588,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.227,
+        "y": 44.001,
+        "bottom_left_x": 40.227,
+        "bottom_left_y": 34.999,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 23.153,
+        "y": 52.704,
+        "bottom_left_x": 23.153,
+        "bottom_left_y": 26.296,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_40.png",
+      "angle_degrees": 225.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 30.137,
+        "y": 57.759,
+        "bottom_left_x": 30.137,
+        "bottom_left_y": 21.241,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 19.032,
+        "y": 49.907,
+        "bottom_left_x": 19.032,
+        "bottom_left_y": 29.093,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.223,
+        "y": 43.993,
+        "bottom_left_x": 40.223,
+        "bottom_left_y": 35.007,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 24.585,
+        "y": 53.833,
+        "bottom_left_x": 24.585,
+        "bottom_left_y": 25.167,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_41.png",
+      "angle_degrees": 230.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 32.236,
+        "y": 58.38,
+        "bottom_left_x": 32.236,
+        "bottom_left_y": 20.62,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 20.096,
+        "y": 51.334,
+        "bottom_left_x": 20.096,
+        "bottom_left_y": 27.666,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.217,
+        "y": 43.986,
+        "bottom_left_x": 40.217,
+        "bottom_left_y": 35.014,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 26.166,
+        "y": 54.857,
+        "bottom_left_x": 26.166,
+        "bottom_left_y": 24.143,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_42.png",
+      "angle_degrees": 236.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 34.411,
+        "y": 58.851,
+        "bottom_left_x": 34.411,
+        "bottom_left_y": 20.149,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 21.353,
+        "y": 52.682,
+        "bottom_left_x": 21.353,
+        "bottom_left_y": 26.318,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.211,
+        "y": 43.979,
+        "bottom_left_x": 40.211,
+        "bottom_left_y": 35.021,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 27.882,
+        "y": 55.766,
+        "bottom_left_x": 27.882,
+        "bottom_left_y": 23.234,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_43.png",
+      "angle_degrees": 241.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 36.641,
+        "y": 59.17,
+        "bottom_left_x": 36.641,
+        "bottom_left_y": 19.83,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 22.79,
+        "y": 53.935,
+        "bottom_left_x": 22.79,
+        "bottom_left_y": 25.065,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.203,
+        "y": 43.972,
+        "bottom_left_x": 40.203,
+        "bottom_left_y": 35.028,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 29.716,
+        "y": 56.553,
+        "bottom_left_x": 29.716,
+        "bottom_left_y": 22.447,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_44.png",
+      "angle_degrees": 247.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 38.904,
+        "y": 59.333,
+        "bottom_left_x": 38.904,
+        "bottom_left_y": 19.667,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 24.395,
+        "y": 55.083,
+        "bottom_left_x": 24.395,
+        "bottom_left_y": 23.917,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.195,
+        "y": 43.966,
+        "bottom_left_x": 40.195,
+        "bottom_left_y": 35.034,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 31.649,
+        "y": 57.208,
+        "bottom_left_x": 31.649,
+        "bottom_left_y": 21.792,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_45.png",
+      "angle_degrees": 253.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 41.179,
+        "y": 59.338,
+        "bottom_left_x": 41.179,
+        "bottom_left_y": 19.662,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 26.15,
+        "y": 56.114,
+        "bottom_left_x": 26.15,
+        "bottom_left_y": 22.886,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.186,
+        "y": 43.961,
+        "bottom_left_x": 40.186,
+        "bottom_left_y": 35.039,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 33.665,
+        "y": 57.726,
+        "bottom_left_x": 33.665,
+        "bottom_left_y": 21.274,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_46.png",
+      "angle_degrees": 258.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 43.444,
+        "y": 59.185,
+        "bottom_left_x": 43.444,
+        "bottom_left_y": 19.815,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 28.04,
+        "y": 57.018,
+        "bottom_left_x": 28.04,
+        "bottom_left_y": 21.982,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.176,
+        "y": 43.956,
+        "bottom_left_x": 40.176,
+        "bottom_left_y": 35.044,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 35.742,
+        "y": 58.102,
+        "bottom_left_x": 35.742,
+        "bottom_left_y": 20.898,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_47.png",
+      "angle_degrees": 264.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 45.676,
+        "y": 58.876,
+        "bottom_left_x": 45.676,
+        "bottom_left_y": 20.124,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 30.047,
+        "y": 57.787,
+        "bottom_left_x": 30.047,
+        "bottom_left_y": 21.213,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.166,
+        "y": 43.952,
+        "bottom_left_x": 40.166,
+        "bottom_left_y": 35.048,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 37.861,
+        "y": 58.332,
+        "bottom_left_x": 37.861,
+        "bottom_left_y": 20.668,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_48.png",
+      "angle_degrees": 270.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 47.855,
+        "y": 58.414,
+        "bottom_left_x": 47.855,
+        "bottom_left_y": 20.586,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 32.15,
+        "y": 58.414,
+        "bottom_left_x": 32.15,
+        "bottom_left_y": 20.586,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.155,
+        "y": 43.949,
+        "bottom_left_x": 40.155,
+        "bottom_left_y": 35.051,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 40.003,
+        "y": 58.414,
+        "bottom_left_x": 40.003,
+        "bottom_left_y": 20.586,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_49.png",
+      "angle_degrees": 275.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 49.96,
+        "y": 57.803,
+        "bottom_left_x": 49.96,
+        "bottom_left_y": 21.197,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 34.33,
+        "y": 58.891,
+        "bottom_left_x": 34.33,
+        "bottom_left_y": 20.109,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.143,
+        "y": 43.946,
+        "bottom_left_x": 40.143,
+        "bottom_left_y": 35.054,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 42.145,
+        "y": 58.347,
+        "bottom_left_x": 42.145,
+        "bottom_left_y": 20.653,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_50.png",
+      "angle_degrees": 281.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 51.969,
+        "y": 57.049,
+        "bottom_left_x": 51.969,
+        "bottom_left_y": 21.951,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 36.566,
+        "y": 59.215,
+        "bottom_left_x": 36.566,
+        "bottom_left_y": 19.785,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.132,
+        "y": 43.945,
+        "bottom_left_x": 40.132,
+        "bottom_left_y": 35.055,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 44.267,
+        "y": 58.132,
+        "bottom_left_x": 44.267,
+        "bottom_left_y": 20.868,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_51.png",
+      "angle_degrees": 286.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 53.865,
+        "y": 56.159,
+        "bottom_left_x": 53.865,
+        "bottom_left_y": 22.841,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 38.836,
+        "y": 59.383,
+        "bottom_left_x": 38.836,
+        "bottom_left_y": 19.617,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.12,
+        "y": 43.944,
+        "bottom_left_x": 40.12,
+        "bottom_left_y": 35.056,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 46.35,
+        "y": 57.771,
+        "bottom_left_x": 46.35,
+        "bottom_left_y": 21.229,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_52.png",
+      "angle_degrees": 292.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 55.627,
+        "y": 55.143,
+        "bottom_left_x": 55.627,
+        "bottom_left_y": 23.857,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 41.118,
+        "y": 59.393,
+        "bottom_left_x": 41.118,
+        "bottom_left_y": 19.607,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.108,
+        "y": 43.944,
+        "bottom_left_x": 40.108,
+        "bottom_left_y": 35.056,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 48.373,
+        "y": 57.268,
+        "bottom_left_x": 48.373,
+        "bottom_left_y": 21.732,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_53.png",
+      "angle_degrees": 298.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 57.241,
+        "y": 54.009,
+        "bottom_left_x": 57.241,
+        "bottom_left_y": 24.991,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 43.39,
+        "y": 59.244,
+        "bottom_left_x": 43.39,
+        "bottom_left_y": 19.756,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.096,
+        "y": 43.945,
+        "bottom_left_x": 40.096,
+        "bottom_left_y": 35.055,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 50.316,
+        "y": 56.626,
+        "bottom_left_x": 50.316,
+        "bottom_left_y": 22.374,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_54.png",
+      "angle_degrees": 303.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 58.69,
+        "y": 52.769,
+        "bottom_left_x": 58.69,
+        "bottom_left_y": 26.231,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 45.631,
+        "y": 58.938,
+        "bottom_left_x": 45.631,
+        "bottom_left_y": 20.062,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.085,
+        "y": 43.946,
+        "bottom_left_x": 40.085,
+        "bottom_left_y": 35.054,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 52.16,
+        "y": 55.854,
+        "bottom_left_x": 52.16,
+        "bottom_left_y": 23.146,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_55.png",
+      "angle_degrees": 309.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 59.959,
+        "y": 51.434,
+        "bottom_left_x": 59.959,
+        "bottom_left_y": 27.566,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 47.819,
+        "y": 58.479,
+        "bottom_left_x": 47.819,
+        "bottom_left_y": 20.521,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.073,
+        "y": 43.949,
+        "bottom_left_x": 40.073,
+        "bottom_left_y": 35.051,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 53.889,
+        "y": 54.956,
+        "bottom_left_x": 53.889,
+        "bottom_left_y": 24.044,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_56.png",
+      "angle_degrees": 315.0,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 61.038,
+        "y": 50.018,
+        "bottom_left_x": 61.038,
+        "bottom_left_y": 28.982,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 49.933,
+        "y": 57.87,
+        "bottom_left_x": 49.933,
+        "bottom_left_y": 21.13,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.062,
+        "y": 43.952,
+        "bottom_left_x": 40.062,
+        "bottom_left_y": 35.048,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 55.485,
+        "y": 53.944,
+        "bottom_left_x": 55.485,
+        "bottom_left_y": 25.056,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_57.png",
+      "angle_degrees": 320.625,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 61.915,
+        "y": 48.533,
+        "bottom_left_x": 61.915,
+        "bottom_left_y": 30.467,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 51.952,
+        "y": 57.118,
+        "bottom_left_x": 51.952,
+        "bottom_left_y": 21.882,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.052,
+        "y": 43.956,
+        "bottom_left_x": 40.052,
+        "bottom_left_y": 35.044,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 56.933,
+        "y": 52.826,
+        "bottom_left_x": 56.933,
+        "bottom_left_y": 26.174,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_58.png",
+      "angle_degrees": 326.25,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 62.582,
+        "y": 46.996,
+        "bottom_left_x": 62.582,
+        "bottom_left_y": 32.004,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 53.857,
+        "y": 56.229,
+        "bottom_left_x": 53.857,
+        "bottom_left_y": 22.771,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.042,
+        "y": 43.96,
+        "bottom_left_x": 40.042,
+        "bottom_left_y": 35.04,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 58.219,
+        "y": 51.612,
+        "bottom_left_x": 58.219,
+        "bottom_left_y": 27.388,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_59.png",
+      "angle_degrees": 331.875,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 63.033,
+        "y": 45.419,
+        "bottom_left_x": 63.033,
+        "bottom_left_y": 33.581,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 55.629,
+        "y": 55.213,
+        "bottom_left_x": 55.629,
+        "bottom_left_y": 23.787,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.033,
+        "y": 43.966,
+        "bottom_left_x": 40.033,
+        "bottom_left_y": 35.034,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 59.331,
+        "y": 50.316,
+        "bottom_left_x": 59.331,
+        "bottom_left_y": 28.684,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_60.png",
+      "angle_degrees": 337.5,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 63.263,
+        "y": 43.819,
+        "bottom_left_x": 63.263,
+        "bottom_left_y": 35.181,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 57.253,
+        "y": 54.078,
+        "bottom_left_x": 57.253,
+        "bottom_left_y": 24.922,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.024,
+        "y": 43.972,
+        "bottom_left_x": 40.024,
+        "bottom_left_y": 35.028,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 60.258,
+        "y": 48.949,
+        "bottom_left_x": 60.258,
+        "bottom_left_y": 30.051,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_61.png",
+      "angle_degrees": 343.125,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 63.27,
+        "y": 42.21,
+        "bottom_left_x": 63.27,
+        "bottom_left_y": 36.79,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 58.711,
+        "y": 52.837,
+        "bottom_left_x": 58.711,
+        "bottom_left_y": 26.163,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.017,
+        "y": 43.978,
+        "bottom_left_x": 40.017,
+        "bottom_left_y": 35.022,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 60.99,
+        "y": 47.524,
+        "bottom_left_x": 60.99,
+        "bottom_left_y": 31.476,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_62.png",
+      "angle_degrees": 348.75,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 63.054,
+        "y": 40.609,
+        "bottom_left_x": 63.054,
+        "bottom_left_y": 38.391,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 59.99,
+        "y": 51.501,
+        "bottom_left_x": 59.99,
+        "bottom_left_y": 27.499,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.01,
+        "y": 43.985,
+        "bottom_left_x": 40.01,
+        "bottom_left_y": 35.015,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 61.522,
+        "y": 46.055,
+        "bottom_left_x": 61.522,
+        "bottom_left_y": 32.945,
+        "visible": true
+      }
+    },
+    {
+      "outline_color": "#293544",
+      "file": "car_63.png",
+      "angle_degrees": 354.375,
+      "ground_center": {
+        "x": 40.113,
+        "y": 49.323,
+        "bottom_left_x": 40.113,
+        "bottom_left_y": 29.677,
+        "visible": true
+      },
+      "left_indicator": {
+        "x": 62.617,
+        "y": 39.03,
+        "bottom_left_x": 62.617,
+        "bottom_left_y": 39.97,
+        "visible": true
+      },
+      "right_indicator": {
+        "x": 61.078,
+        "y": 50.082,
+        "bottom_left_x": 61.078,
+        "bottom_left_y": 28.918,
+        "visible": true
+      },
+      "vehicle_body": {
+        "x": 40.005,
+        "y": 43.992,
+        "bottom_left_x": 40.005,
+        "bottom_left_y": 35.008,
+        "visible": true
+      },
+      "front_bumper_center": {
+        "x": 61.847,
+        "y": 44.556,
+        "bottom_left_x": 61.847,
+        "bottom_left_y": 34.444,
+        "visible": true
+      }
+    }
+  ]
+}
