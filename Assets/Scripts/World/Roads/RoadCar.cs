@@ -16,6 +16,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [Tooltip("깜빡이가 켜졌다 꺼지는 간격(초)")]
     [SerializeField] private float blinkInterval = 0.35f;
     [SerializeField] private Color blinkerColor = new Color(1f, 0.75f, 0.1f, 1f);
+    [Tooltip("깜빡이와 경적 표시에 쓰는 네모 그림 (비워 두면 차 그림을 줄여 쓴다)")]
+    [SerializeField] private Sprite lampSprite;
 
     [Header("Debug Drawing")]
     [Tooltip("씬 화면에 남은 경로와 지금 따라가는 기준점을 그린다")]
@@ -42,6 +44,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private GameObject blinkerLeft, blinkerRight, honkMark;
     private float honkMarkUntil;
     private BoxCollider2D bodyCollider;
+    private SpriteRenderer bodyRenderer; // 차 그림 (자식 오브젝트에 있을 수 있다)
     private static readonly Collider2D[] sensorHits = new Collider2D[24];
     private static readonly Collider2D[] sensorTightHits = new Collider2D[24];
 
@@ -64,8 +67,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
     private void Awake()
     {
-        SpriteRenderer body = GetComponent<SpriteRenderer>();
-        if (body != null) normalColor = body.color; // 원래 색 (손님 차는 만들어진 뒤에 다른 색으로 칠해진다)
+        bodyRenderer = GetComponentInChildren<SpriteRenderer>(true);
+        if (bodyRenderer != null) normalColor = bodyRenderer.color; // 원래 색 (손님 차는 만들어진 뒤에 다른 색으로 칠해진다)
 
         rb = GetComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
@@ -126,9 +129,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         bool honking = Time.time < honkMarkUntil;
         if (honking && honkMark == null)
         {
-            honkMark = CreateBlinker("Honk_Mark", 0f, GetComponent<SpriteRenderer>());
-            honkMark.transform.localPosition = new Vector3(0f, 0.62f, 0f);
-            honkMark.transform.localScale = new Vector3(0.7f, 0.1f, 1f);
+            honkMark = CreateBlinker("Honk_Mark", 0f, bodyRenderer);
+            PlaceOnBody(honkMark.transform, 0f, 0.62f, 0.7f, 0.1f);
             honkMark.GetComponent<SpriteRenderer>().color = Color.white;
         }
         if (honkMark != null) honkMark.SetActive(honking);
@@ -137,27 +139,37 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     // 깜빡이 불 두 개(왼쪽, 오른쪽 앞 모서리)를 만든다. 차 그림과 같은 네모를 작게 줄여 쓴다
     private void CreateBlinkers()
     {
-        SpriteRenderer body = GetComponent<SpriteRenderer>();
-        blinkerLeft = CreateBlinker("Blinker_Left", -0.36f, body);
-        blinkerRight = CreateBlinker("Blinker_Right", 0.36f, body);
+        blinkerLeft = CreateBlinker("Blinker_Left", -0.36f, bodyRenderer);
+        blinkerRight = CreateBlinker("Blinker_Right", 0.36f, bodyRenderer);
     }
 
     private GameObject CreateBlinker(string blinkerName, float localX, SpriteRenderer body)
     {
         GameObject obj = new GameObject(blinkerName);
         obj.transform.SetParent(transform, false);
-        obj.transform.localPosition = new Vector3(localX, 0.42f, 0f); // 차 크기를 1로 본 좌표 (앞쪽 모서리)
-        obj.transform.localScale = new Vector3(0.24f, 0.14f, 1f);
+        PlaceOnBody(obj.transform, localX, 0.42f, 0.24f, 0.14f); // 차 크기를 1로 본 좌표 (앞쪽 모서리)
         SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        if (lampSprite != null) sr.sprite = lampSprite;
         if (body != null)
         {
-            sr.sprite = body.sprite;
+            if (sr.sprite == null) sr.sprite = body.sprite;
             sr.sortingLayerID = body.sortingLayerID;
             sr.sortingOrder = body.sortingOrder + 1;
         }
         sr.color = blinkerColor;
         obj.SetActive(false);
         return obj;
+    }
+
+    // 차 크기(충돌 상자)를 1로 본 위치와 크기로 놓는다. 차 오브젝트의 배율이 1이든 차 크기만큼이든 같은 자리에 온다
+    private void PlaceOnBody(Transform t, float x, float y, float width, float height)
+    {
+        Vector2 body = BodySize();
+        Vector3 scale = transform.lossyScale;
+        float sx = Mathf.Abs(scale.x) > 0.0001f ? Mathf.Abs(scale.x) : 1f;
+        float sy = Mathf.Abs(scale.y) > 0.0001f ? Mathf.Abs(scale.y) : 1f;
+        t.localPosition = new Vector3(x * body.x / sx, y * body.y / sy, 0f);
+        t.localScale = new Vector3(width * body.x / sx, height * body.y / sy, 1f);
     }
 
     private void FixedUpdate()
@@ -200,8 +212,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
                 if (pubVisit.SkippedReason != null)
                 {
                     Debug.Log("[RoadCar] " + name + ": 펍에 들르지 않고 지나갑니다 (" + pubVisit.SkippedReason + ")");
-                    SpriteRenderer body = GetComponent<SpriteRenderer>();
-                    if (body != null) body.color = normalColor;
+                    if (bodyRenderer != null) bodyRenderer.color = normalColor;
                 }
                 pubVisit = null; // 펍 방문이 끝났다: 이제 보통 차처럼 달린다
                 settings.allowReroute = true;
@@ -245,8 +256,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         abandonedOffscreenTime = 0f;
 
         // 손님 차였으면 보통 차 색으로 되돌린다
-        SpriteRenderer body = GetComponent<SpriteRenderer>();
-        if (body != null) body.color = normalColor;
+        if (bodyRenderer != null) bodyRenderer.color = normalColor;
     }
 
     /// <summary>플레이어가 모는 동안: 다른 차들이 이 차를 볼 수 있도록 위치와 속도를 적어 둔다.</summary>

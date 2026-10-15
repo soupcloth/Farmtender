@@ -117,7 +117,7 @@ public class RoadCarSpawner : MonoBehaviour
         if (visitsPub)
         {
             car.VisitPub(layout, pub, random);
-            SpriteRenderer sr = carObj.GetComponent<SpriteRenderer>();
+            SpriteRenderer sr = carObj.GetComponentInChildren<SpriteRenderer>();
             if (tintPubCars && sr != null) sr.color = pubCarColor;
         }
     }

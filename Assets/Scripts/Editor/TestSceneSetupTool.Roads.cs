@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -54,23 +55,103 @@ public static partial class TestSceneSetupTool
         template.transform.SetParent(parent);
         template.SetActive(false);
 
-        SpriteRenderer sr = template.AddComponent<SpriteRenderer>();
-        sr.sprite = GetOrCreateSquareSprite();
-        sr.color = new Color(0.2f, 0.4f, 0.8f); // 파란색 차
-        sr.sortingOrder = 5;
-        template.transform.localScale = new Vector3(1.5f, 2.5f, 1f); // 폭 1.5, 길이 2.5
-
+        // 차 오브젝트는 배율 1로 두고 충돌 상자만 차 크기(폭 1.5, 길이 2.5)로 만든다.
+        // 그림은 자식(Body)에 따로 둔다: 차는 회전하지만 방향별 그림은 돌리지 않고 골라 바꾼다 (RoadCarSprite)
         BoxCollider2D col = template.AddComponent<BoxCollider2D>();
-        col.size = new Vector2(1f, 1f);
+        col.size = new Vector2(1.5f, 2.5f);
+
+        GameObject bodyObj = new GameObject("Body");
+        bodyObj.transform.SetParent(template.transform, false);
+        SpriteRenderer sr = bodyObj.AddComponent<SpriteRenderer>();
+        sr.sortingOrder = 5;
+
+        Sprite[] carSprites = LoadCarDirectionSprites();
+        if (carSprites != null)
+        {
+            sr.sprite = carSprites[carSprites.Length / 4]; // 위(북쪽)를 보는 그림
+            sr.color = Color.white;
+            RoadCarSprite carSprite = bodyObj.AddComponent<RoadCarSprite>();
+            SerializedObject spriteSo = new SerializedObject(carSprite);
+            SerializedProperty list = spriteSo.FindProperty("directionSprites");
+            list.arraySize = carSprites.Length;
+            for (int i = 0; i < carSprites.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = carSprites[i];
+            spriteSo.ApplyModifiedProperties();
+        }
+        else
+        {
+            // 차 그림이 없으면 예전처럼 파란 네모 (차와 함께 돈다)
+            sr.sprite = GetOrCreateSquareSprite();
+            sr.color = new Color(0.2f, 0.4f, 0.8f);
+            bodyObj.transform.localScale = new Vector3(1.5f, 2.5f, 1f);
+        }
 
         Rigidbody2D rb = template.AddComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
 
-        template.AddComponent<RoadCar>();
+        RoadCar roadCar = template.AddComponent<RoadCar>();
+        SerializedObject carSo = new SerializedObject(roadCar);
+        carSo.FindProperty("lampSprite").objectReferenceValue = GetOrCreateSquareSprite();
+        carSo.ApplyModifiedProperties();
 
         RoadCarSpawner spawner = graphObj.AddComponent<RoadCarSpawner>();
         SerializedObject so = new SerializedObject(spawner);
         so.FindProperty("carPrefab").objectReferenceValue = template;
         so.ApplyModifiedProperties();
+    }
+
+    // 방향별 차 그림: Assets/Sprites/Cars/car_00.png부터 번호 순서대로.
+    // 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 돈다 (32장이면 11.25도 간격)
+    private const string CarSpriteFolder = "Assets/Sprites/Cars";
+    private const int CarSpritePixelsPerUnit = 35; // 옆모습 차 길이(약 87픽셀)가 충돌 상자 길이 2.5칸과 맞는 값
+
+    private static Sprite[] LoadCarDirectionSprites()
+    {
+        List<string> paths = new List<string>();
+        for (int i = 0; ; i++)
+        {
+            string path = $"{CarSpriteFolder}/car_{i:00}.png";
+            if (!System.IO.File.Exists(path)) break;
+            paths.Add(path);
+        }
+        if (paths.Count < 4)
+        {
+            Debug.LogWarning($"[TestSceneSetupTool] 방향별 차 그림이 없어 네모 차를 씁니다: {CarSpriteFolder}/car_00.png ...");
+            return null;
+        }
+
+        Sprite[] sprites = new Sprite[paths.Count];
+        for (int i = 0; i < paths.Count; i++)
+        {
+            AssetDatabase.ImportAsset(paths[i], ImportAssetOptions.ForceUpdate);
+            TextureImporter importer = AssetImporter.GetAtPath(paths[i]) as TextureImporter;
+            if (importer != null)
+            {
+                // 3D로 렌더한 그림이라 픽셀을 그대로 키우지 않고 부드럽게 보간한다
+                bool changed = importer.textureType != TextureImporterType.Sprite
+                    || importer.spriteImportMode != SpriteImportMode.Single
+                    || !Mathf.Approximately(importer.spritePixelsPerUnit, CarSpritePixelsPerUnit)
+                    || importer.filterMode != FilterMode.Bilinear
+                    || importer.mipmapEnabled
+                    || importer.textureCompression != TextureImporterCompression.Uncompressed;
+                if (changed)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.spritePixelsPerUnit = CarSpritePixelsPerUnit;
+                    importer.filterMode = FilterMode.Bilinear;
+                    importer.mipmapEnabled = false;
+                    importer.alphaIsTransparency = true;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.SaveAndReimport();
+                }
+            }
+            sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(paths[i]);
+            if (sprites[i] == null)
+            {
+                Debug.LogWarning($"[TestSceneSetupTool] 차 그림을 불러오지 못했습니다: {paths[i]}");
+                return null;
+            }
+        }
+        return sprites;
     }
 }
