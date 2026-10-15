@@ -31,6 +31,8 @@ public partial class RoadDriver
         public float rearAxleOffset = 0.8f;
         [Tooltip("차 중심에서 앞 범퍼까지의 거리 (정지선에 범퍼를 맞춰 선다)")]
         public float frontBumperOffset = 1.25f;
+        [Tooltip("차 폭 (주차장 안에서 서로 비켜 갈 거리를 정할 때 쓴다. 충돌 상자 폭과 같게)")]
+        public float bodyWidth = 1.5f;
         [Tooltip("앞바퀴를 꺾을 수 있는 최대 각도")]
         public float maxSteeringAngle = 38f;
         [Tooltip("핸들을 돌리는 빠르기 (도/초)")]
@@ -117,6 +119,10 @@ public partial class RoadDriver
     public float FrontFromAxle => settings.rearAxleOffset + settings.frontBumperOffset;
     /// <summary>뒷바퀴 축에서 뒤 범퍼까지의 거리 (차 중심에서 앞뒤 범퍼까지의 거리는 같다고 본다).</summary>
     public float RearOverhang => settings.frontBumperOffset - settings.rearAxleOffset;
+    /// <summary>차 길이의 절반 (중심에서 앞 범퍼까지).</summary>
+    public float HalfLength => settings.frontBumperOffset;
+    /// <summary>차 폭의 절반.</summary>
+    public float HalfWidth => settings.bodyWidth * 0.5f;
 
     private static int nextId;
     private RoadTraffic traffic;

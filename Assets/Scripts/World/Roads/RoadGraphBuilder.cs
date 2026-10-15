@@ -12,7 +12,7 @@ public class RoadGraphBuilder
     /// <summary>도로 중심선에서 차선 중앙까지의 거리.</summary>
     public float laneOffset = 1.25f;
     /// <summary>교차로 중심에서 정지선까지의 거리.</summary>
-    public float stopDistance = 4.5f;
+    public float stopDistance = 5.5f;
     /// <summary>회전 길의 원호를 몇 토막으로 나눌지.</summary>
     public int arcSegments = 12;
 

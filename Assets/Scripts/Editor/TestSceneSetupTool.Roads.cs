@@ -170,7 +170,58 @@ public static partial class TestSceneSetupTool
             groundCenterY = ground.y,
         };
         FillCarFramePoints(model, positions, folder);
+        MeasureCarBody(model, positions, paths);
+        Debug.Log($"[TestSceneSetupTool] 차 모델 {model.name}: 길이 {model.bodyLength:0.00}칸, 폭 {model.bodyWidth:0.00}칸");
         return model;
+    }
+
+    /// <summary>
+    /// 차 모델의 크기(칸)를 잰다. 길이: 오른쪽을 보는 그림(0번)에서 바닥 중심부터 앞 범퍼까지의 거리 x 2 (json),
+    /// json이 없으면 그 그림의 가로 폭. 폭: 위를 보는 그림에서 보이는 가로 폭에서 양쪽 테두리 1픽셀씩 빼고,
+    /// 옆으로 튀어나온 바퀴·거울 몫으로 0.1칸을 더 뺀다 (차체 폭).
+    /// </summary>
+    private static void MeasureCarBody(RoadCarModel model, CarSpriteImportProcessor.CarPositions positions, List<string> paths)
+    {
+        const float ppu = 16f;
+        const int outline = 1;
+        int north = paths.Count / 4;
+
+        float halfLength = 0f;
+        if (positions != null)
+        {
+            Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(positions);
+            foreach (CarSpriteImportProcessor.CarFrame frame in positions.frames)
+            {
+                if (frame.front_bumper_center == null || System.IO.Path.GetFileName(frame.file ?? "") != System.IO.Path.GetFileName(paths[0])) continue;
+                halfLength = Mathf.Abs(frame.front_bumper_center.bottom_left_x - ground.x);
+            }
+        }
+        if (halfLength <= 0f) halfLength = (OpaqueWidth(paths[0]) - 2 * outline) * 0.5f;
+        float width = OpaqueWidth(paths[north]) - 2 * outline;
+
+        // 0.05칸 단위로 맞춘다
+        model.bodyLength = Mathf.Round(halfLength * 2f / ppu * 20f) / 20f;
+        model.bodyWidth = Mathf.Round((width / ppu - 0.1f) * 20f) / 20f;
+    }
+
+    // PNG에서 보이는(반쯤 넘게 불투명한) 픽셀이 차지하는 가로 폭 (픽셀)
+    private static int OpaqueWidth(string path)
+    {
+        Texture2D tex = new Texture2D(2, 2);
+        try
+        {
+            if (!tex.LoadImage(System.IO.File.ReadAllBytes(path))) return 0;
+            Color32[] pixels = tex.GetPixels32();
+            int min = tex.width, max = -1;
+            for (int y = 0; y < tex.height; y++)
+                for (int x = 0; x < tex.width; x++)
+                    if (pixels[y * tex.width + x].a >= 128) { min = Mathf.Min(min, x); max = Mathf.Max(max, x); }
+            return max >= min ? max - min + 1 : 0;
+        }
+        finally
+        {
+            Object.DestroyImmediate(tex);
+        }
     }
 
     /// <summary>

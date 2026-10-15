@@ -55,7 +55,12 @@ public class PubVisit
     private const float ReplanAfter = 4f;     // 칸으로 가는 길에 이만큼(초) 서 있으면 다른 통로 쪽의 칸을 찾아본다
     private const int MaxEntering = 5;        // 주차장 안에서 칸으로 가는 중일 수 있는 차의 수
     private const int MaxInCorridor = 3;      // 들어가는 통로에 함께 있을 수 있는 차의 수 (이보다 많으면 뒤차가 도로에 걸친다)
-    private const float BackOutRun = 2.2f;    // 뒤로 빠져나와 통로에 섰을 때, 칸에서 옆으로 떨어진 거리
+    private const float BackOutRun = 2.2f;    // 뒤로 빠져나와 통로에 섰을 때, 칸에서 옆으로 떨어진 거리 (길이 2.5칸 차 기준)
+    // 차 크기에 따라 늘어나는 거리: 길이 2.5칸, 폭 1.5칸인 차를 기준으로 맞춘 값에 더한다
+    private float ExtraLength => Mathf.Max(0f, driver.HalfLength * 2f - 2.5f);
+    private float BackOutDistance => BackOutRun + ExtraLength * 0.6f;
+    // 긴 차는 크게 돌아야 앞부분이 건너편 차선으로 튀어나가지 않는다
+    private float MergeTurnRadius => MergeRadius + ExtraLength * 2.2f;
 
     private readonly RoadDriver driver;
     private readonly RoadGraph graph;
@@ -436,7 +441,7 @@ public class PubVisit
         {
             driver.RearAxle,
             new Vector2(slotPosition.x, slotLaneY),
-            new Vector2(slotPosition.x + BackOutRun, slotLaneY),
+            new Vector2(slotPosition.x + BackOutDistance, slotLaneY),
         };
         driver.BeginManeuver(RoundCorners(corners, CornerRadius), true, reverseSpeed, true);
         driver.HasSignalOverride = false;
@@ -446,8 +451,11 @@ public class PubVisit
     // 뒤로 빠져나올 때 쓸어 지나가는 자리: 내 칸에서 통로까지, 그리고 통로에서 꼬리가 도는 쪽으로 조금 더
     private void ComputeBackOutZone()
     {
-        zoneMin = new Vector2(slotPosition.x - 0.9f, Mathf.Min(slotLaneY - 1.2f, slotPosition.y - 1.4f));
-        zoneMax = new Vector2(slotPosition.x + BackOutRun + 0.7f, Mathf.Max(slotLaneY + 1.2f, slotPosition.y + 1.4f));
+        // 길이 2.5, 폭 1.5인 차 기준: 칸 옆 0.9, 칸 앞뒤 1.4, 통로 위아래 1.2, 꼬리 쪽 0.7
+        float side = driver.HalfWidth + 0.15f, end = driver.HalfLength + 0.15f, lane = driver.HalfWidth + 0.45f;
+        float tail = driver.RearOverhang + 0.25f;
+        zoneMin = new Vector2(slotPosition.x - side, Mathf.Min(slotLaneY - lane, slotPosition.y - end));
+        zoneMax = new Vector2(slotPosition.x + BackOutDistance + tail, Mathf.Max(slotLaneY + lane, slotPosition.y + end));
     }
 
     private bool InZone(Vector2 point, float pad)
@@ -476,8 +484,8 @@ public class PubVisit
             }
             else if (other.IsLotTraveler)
             {
-                if (InZone(other.driver.Position, 1.6f)) return false;
-                for (float ahead = 0f; ahead <= 7f; ahead += 0.5f)
+                if (InZone(other.driver.Position, other.driver.HalfLength + 0.35f)) return false;
+                for (float ahead = 0f; ahead <= 7f + other.ExtraLength; ahead += 0.5f)
                     if (InZone(other.driver.ManeuverPointAhead(ahead), 1f)) return false;
             }
         }
@@ -498,8 +506,8 @@ public class PubVisit
                 if (other == this || other.State != Phase.BackingOut) continue;
                 if (other.InZone(driver.Position, 1.3f)) continue; // 이미 그 자리 안이면 서지 말고 빠져나간다
 
-                for (float ahead = 0f; ahead <= 3.6f && !hold; ahead += 0.4f)
-                    hold = other.InZone(driver.ManeuverPointAhead(ahead), 0.9f);
+                for (float ahead = 0f; ahead <= 3.6f + ExtraLength && !hold; ahead += 0.4f)
+                    hold = other.InZone(driver.ManeuverPointAhead(ahead), driver.HalfWidth + 0.15f);
                 if (hold) break;
             }
 
@@ -516,7 +524,8 @@ public class PubVisit
                 if (Vector2.Dot(driver.Forward, other.driver.Forward) > 0.9f && Vector2.Dot(toOther, driver.Forward) > 0f
                     && Mathf.Abs(driver.Forward.x * toOther.y - driver.Forward.y * toOther.x) < 1f) continue;
 
-                float best = 1.9f * 1.9f;
+                float near = driver.HalfWidth + other.driver.HalfWidth + 0.4f; // 폭 1.5인 차끼리는 1.9
+                float best = near * near;
                 int mine = -1, theirs = -1;
                 for (int i = 1; i < ClaimCount; i++)
                 {
@@ -568,14 +577,17 @@ public class PubVisit
     private bool IsMergeClear()
     {
         // 서 있다가 출발해서 차선에 올라서기까지 몇 초가 걸리므로, 그동안 달려올 수 있는 거리만큼 멀리 살핀다
-        if (!mergeLeft) return IsZoneClear(true, layout.westLaneY, layout.exitX - MergeRadius, 22f);
-        return IsZoneClear(true, layout.westLaneY, layout.exitX, 22f) && IsZoneClear(false, layout.eastLaneY, layout.exitX + MergeRadius, 32f);
+        if (!mergeLeft) return IsZoneClear(true, layout.westLaneY, layout.exitX - MergeTurnRadius, 22f);
+        return IsZoneClear(true, layout.westLaneY, layout.exitX, 22f) && IsZoneClear(false, layout.eastLaneY, layout.exitX + MergeTurnRadius, 32f);
     }
 
     private void BeginMerge()
     {
         driver.Parked = false;
         float laneY = mergeLeft ? layout.eastLaneY : layout.westLaneY;
+        // 오른쪽(서쪽)으로 도는 긴 차는 도는 동안 앞 모서리가 건너편 차선(동쪽으로 가는 줄)으로 처진다.
+        // 차선 중앙보다 조금 위(바깥쪽)를 겨냥해 돌고, 차선에 올라선 뒤 중앙으로 맞춘다
+        if (!mergeLeft) laneY += ExtraLength * 0.5f;
         float side = mergeLeft ? 1f : -1f; // 왼쪽으로 돌면 동쪽(+x)으로, 오른쪽으로 돌면 서쪽(-x)으로 간다
         List<Vector2> corners = new List<Vector2>
         {
@@ -583,7 +595,7 @@ public class PubVisit
             new Vector2(layout.exitX, laneY),
             new Vector2(layout.exitX + side * 5f, laneY),
         };
-        driver.BeginManeuver(RoundCorners(corners, MergeRadius), false, mergeSpeed, false);
+        driver.BeginManeuver(RoundCorners(corners, MergeTurnRadius), false, mergeSpeed, false);
         State = Phase.Merging;
     }
 
@@ -631,6 +643,9 @@ public class PubVisit
         {
             if (other == driver || other.Finished || other.Parked) continue;
 
+            // 이미 그 자리를 지나간 차와의 거리: 긴 차끼리는 합류한 뒤 앞차 뒤에 설 자리가 더 필요하다 (길이 2.5칸 차끼리 6칸)
+            float pastNeeded = 6f + ExtraLength * 1.5f + Mathf.Max(0f, other.HalfLength * 2f - 2.5f);
+
             // 도로를 달리는 차: 가려는 경로가 그 자리를 지나는지로 판단한다
             // (교차로 안에서 돌고 있는 차는 아직 그 차선 방향을 보고 있지 않아도, 곧 그 자리로 온다)
             if (haveLane && !other.OffGraph)
@@ -650,7 +665,7 @@ public class PubVisit
                 }
                 if (passes)
                 {
-                    if (toGo > -6f && toGo < 5f) return false; // 그 자리 근처에 있다
+                    if (toGo > -pastNeeded && toGo < 5f) return false; // 그 자리 근처에 있다
                     bool committed = graph.lanes[other.CurrentLane].kind == RoadLaneKind.Connector; // 교차로 안에 이미 들어섰다
                     RoadLane otherLane = graph.lanes[other.CurrentLane];
                     bool atStopLine = graph.nodes[otherLane.to].kind == RoadNodeKind.StopLine
@@ -666,7 +681,7 @@ public class PubVisit
             if (westbound ? along > -0.3f : along < 0.3f) continue; // 그 차선 방향으로 가는 차만 본다
 
             float before = westbound ? position.x - x : x - position.x; // +면 아직 그 자리에 오지 않았다
-            if (before > -5f && before < 5f) return false;                       // 그 자리 근처에 있다
+            if (before > -(pastNeeded - 1f) && before < 5f) return false;        // 그 자리 근처에 있다
             if (before >= 5f && before < approach && other.Speed > 0.5f) return false; // 다가오는 중이다
         }
         return true;

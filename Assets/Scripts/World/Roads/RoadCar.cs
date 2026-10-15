@@ -78,6 +78,29 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
     public RoadDriver Driver => driver;
 
+    /// <summary>
+    /// 차 크기(칸)를 바꾼다: 충돌 상자, 앞 범퍼·뒷바퀴 위치, 바퀴 간격. 출발(Begin) 전에 부른다.
+    /// 범퍼와 바퀴는 길이 2.5칸 차의 비율(뒷바퀴 축은 중심에서 길이의 0.32 뒤, 바퀴 간격은 길이의 0.64)을 그대로 따른다.
+    /// </summary>
+    public void SetBodySize(float length, float width)
+    {
+        if (length <= 0f || width <= 0f) return;
+
+        if (bodyCollider == null) bodyCollider = GetComponent<BoxCollider2D>();
+        if (bodyCollider != null)
+        {
+            Vector3 scale = bodyCollider.transform.lossyScale;
+            float sx = Mathf.Abs(scale.x) > 0.0001f ? Mathf.Abs(scale.x) : 1f;
+            float sy = Mathf.Abs(scale.y) > 0.0001f ? Mathf.Abs(scale.y) : 1f;
+            bodyCollider.size = new Vector2(width / sx, length / sy);
+        }
+
+        settings.frontBumperOffset = length * 0.5f;
+        settings.rearAxleOffset = length * 0.32f;
+        settings.wheelbase = length * 0.64f;
+        settings.bodyWidth = width;
+    }
+
     private void Awake()
     {
         bodyRenderer = GetComponentInChildren<SpriteRenderer>(true);

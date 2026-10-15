@@ -31,7 +31,7 @@ public class RoadTraffic
     private int arrivalCounter;
 
     /// <summary>두 길의 중심선이 이 거리보다 가까우면 서로 부딪히는 길로 본다 (차 폭 + 여유).</summary>
-    public float conflictDistance = 1.9f;
+    public float conflictDistance = 2.4f;
     /// <summary>교차로 건너편 차선의 시작 부분에 이만큼 빈자리가 있어야 들어간다 (차 길이 + 간격).</summary>
     public float exitSpaceNeeded = 4f;
 

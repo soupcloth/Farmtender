@@ -16,6 +16,10 @@ public class RoadCarModel
     public Sprite[] directionSprites;
     [Tooltip("그림 아래 끝에서 차 바닥 중심까지의 높이 (픽셀)")]
     public float groundCenterY = 30f;
+    [Tooltip("차 길이 (칸, 앞 범퍼에서 뒤 범퍼까지). 충돌 상자와 운전 계산(범퍼·바퀴 위치)에 쓴다. 0이면 원본 크기 그대로")]
+    public float bodyLength;
+    [Tooltip("차 폭 (칸). 충돌 상자에 쓴다. 0이면 원본 크기 그대로")]
+    public float bodyWidth;
 
     // 그림마다의 자리 (car_positions.json). 차 바닥 중심에서 본 픽셀 (x 오른쪽, y 위).
     // 그림 장 수와 같지 않으면 RoadCarSprite가 모양 계산으로 자리를 정한다

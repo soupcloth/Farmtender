@@ -1673,7 +1673,7 @@ public static partial class TestSceneSetupTool
     private const float PubExteriorX = -16f;
     private const float PubExteriorY = 9.5f;
     // 건물 중심에서 주차장 입구 통로(동쪽)까지의 거리. 출구 통로(서쪽)는 같은 거리만큼 왼쪽
-    private const float PubLotEnterOffsetX = 8.75f;
+    private const float PubLotEnterOffsetX = 9.75f; // 긴 차(픽업)가 끝 칸으로 꺾어 들 때 반대쪽 통로를 건드리지 않을 만큼
 
     private static void SetupPubArea(GameObject player)
     {
@@ -1922,23 +1922,24 @@ public static partial class TestSceneSetupTool
 
     // ═══════════════════════════════════════════════════════════
     //  주차장 (10칸) - 아래 줄 5 + 가운데 줄 5
-    //  y는 월드 좌표, x는 펍 건물 중심(PubExteriorX) 기준. 칸 폭 3, 차는 칸 중앙에 주차.
+    //  y는 월드 좌표, x는 펍 건물 중심(PubExteriorX) 기준. 칸 폭 3, 깊이 3.7 (길이 3.3인 픽업이 들어간다). 차는 칸 중앙에 주차.
     //
-    //          │   북측 레인 y=26.75  │
-    //   y 25.3 │  ┌──┬──┬──┬──┬──┐  │
+    //          │   북측 레인 y=29.45  │
+    //   y 26.45│  ┌──┬──┬──┬──┬──┐  │
     //          │  │A1│A2│A3│A4│A5│  │  가운데 줄 (아래를 보며 주차, 북측 레인에서 진입)
-    //   y 21.7 │  ├──┼──┼──┼──┼──┤  │
+    //   y 22.75│  ├──┼──┼──┼──┼──┤  │
     //          │  │B1│B2│B3│B4│B5│  │  아래 줄 (위를 보며 주차, 남측 레인에서 진입)
-    //   y 18.1 │  └──┴──┴──┴──┴──┘  │
+    //   y 19.05│  └──┴──┴──┴──┴──┘  │
     //          │   남측 레인 y=16.05  │
     //   y 14   │      [ 펍 건물 ]     │
     // ═══════════════════════════════════════════════════════════
     private static void BuildParkingLot(Transform lotParent, PubParkingManager mgr)
     {
-        const float MidBlockBottom = 18.1f, MidBlockTop = 25.3f, MidDivideY = 21.7f;
-        const float LaneSouthY = 16.05f, LaneNorthY = 26.75f;
-        const float RowBY = 19.9f, RowAY = 23.5f;
-        // 입/출구 통로 x: 주차 블록 바깥 선(중심 ±7.5)과 주차장 경계(중심 ±10)의 한가운데
+        // 칸과 통로 사이에 긴 차가 후진해서 빠져나와 돌 자리를 둔다 (통로 중심에서 칸 끝까지 3칸)
+        const float MidBlockBottom = 19.05f, MidBlockTop = 26.45f, MidDivideY = 22.75f;
+        const float LaneSouthY = 16.05f, LaneNorthY = 29.45f;
+        const float RowBY = 20.9f, RowAY = 24.6f;
+        // 입/출구 통로 x: 주차 블록 바깥 선(중심 ±7.5)에서 2.25칸 바깥
         float centerX = PubExteriorX;
         float enterCorridorX = centerX + PubLotEnterOffsetX;
 
@@ -2054,18 +2055,19 @@ public static partial class TestSceneSetupTool
             lineObj.transform.localScale = new Vector3(size.x, size.y, 1f);
         }
 
-        // 교차로 중심 (0.5, 0.5) 기준 거리 4.5f 위치에 정지선 배치
-        CreateStopLine("StopLine_Up", new Vector2(1.75f, -4.0f), new Vector2(2.5f, 0.4f));
-        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 5.0f), new Vector2(2.5f, 0.4f));
-        CreateStopLine("StopLine_Right", new Vector2(-4.0f, -0.75f), new Vector2(0.4f, 2.5f));
-        CreateStopLine("StopLine_Left", new Vector2(5.0f, 1.75f), new Vector2(0.4f, 2.5f));
+        // 교차로 중심 (0.5, 0.5)에서 도로 지도의 정지선 거리(RoadGraphBuilder.stopDistance)만큼 떨어진 곳에 정지선 배치
+        float stop = new RoadGraphBuilder().stopDistance;
+        CreateStopLine("StopLine_Up", new Vector2(1.75f, 0.5f - stop), new Vector2(2.5f, 0.4f));
+        CreateStopLine("StopLine_Down", new Vector2(-0.75f, 0.5f + stop), new Vector2(2.5f, 0.4f));
+        CreateStopLine("StopLine_Right", new Vector2(0.5f - stop, -0.75f), new Vector2(0.4f, 2.5f));
+        CreateStopLine("StopLine_Left", new Vector2(0.5f + stop, 1.75f), new Vector2(0.4f, 2.5f));
 
         // 2. 도로 지도(차가 따라갈 차선과 교차로 연결)와 차 생성기. 코드는 TestSceneSetupTool.Roads.cs
         BuildRoadGraph(carSystem.transform);
         
         // --- 캐나다 구스 생성 (대장 + 아기 구스 1~2마리) ---
         GameObject geeseFlock = new GameObject("CanadaGeese_Flock");
-        Vector2 spawnArea = new Vector2(-5f, 5f); // 교차로 좌측 상단 풀밭 지역
+        Vector2 spawnArea = new Vector2(-3.7f, 6.5f); // 교차로 좌측 상단 풀밭 (세로 도로와 펍 주차장 입구 통로 사이)
 
         // 1. 대장 생성
         GameObject leaderObj = new GameObject("CanadaGoose_Leader");

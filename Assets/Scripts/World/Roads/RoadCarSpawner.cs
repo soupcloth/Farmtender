@@ -122,6 +122,7 @@ public class RoadCarSpawner : MonoBehaviour
         carObj.name = "RoadCar_" + (model != null ? model.name + "_" : "") + "N" + entry + "_to_N" + goal;
 
         RoadCar car = carObj.GetComponent<RoadCar>();
+        if (car != null && model != null) car.SetBodySize(model.bodyLength, model.bodyWidth); // 모델마다 차 크기가 다르다
         if (car == null || !car.Begin(graph, entry, goal))
         {
             Destroy(carObj);
