@@ -96,7 +96,7 @@ public static partial class TestSceneSetupTool
         // 깜빡이는 조명을 받지 않는 재질로 늘 밝게, 켜질 때는 작은 주황 빛이 차체와 땅을 물들인다
         carSo.FindProperty("lampMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(
             "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat");
-        carSo.FindProperty("blinkerColor").colorValue = new Color(1f, 0.7f, 0.1f, 1f);
+        carSo.FindProperty("blinkerColor").colorValue = new Color(1f, 0.9f, 0.45f, 1f); // 아주 밝은 노란빛 (빛 번짐이 주황을 더한다)
         carSo.FindProperty("blinkerGlow").objectReferenceValue = CreateBlinkerGlow(template.transform);
         carSo.ApplyModifiedProperties();
 
@@ -202,10 +202,10 @@ public static partial class TestSceneSetupTool
         glow.transform.SetParent(parent, false);
         UnityEngine.Rendering.Universal.Light2D light = glow.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-        light.color = new Color(1f, 0.6f, 0.1f);
-        light.intensity = 1.6f;
-        light.pointLightInnerRadius = 0.1f;
-        light.pointLightOuterRadius = 1.3f;
+        light.color = new Color(1f, 0.65f, 0.15f);
+        light.intensity = 5f;
+        light.pointLightInnerRadius = 0.35f;
+        light.pointLightOuterRadius = 1.8f;
         light.shadowsEnabled = false;
         glow.SetActive(false);
         return glow;
