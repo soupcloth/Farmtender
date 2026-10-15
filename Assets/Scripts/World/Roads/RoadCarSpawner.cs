@@ -11,6 +11,8 @@ public class RoadCarSpawner : MonoBehaviour
 {
     [Tooltip("차의 원본 (꺼 둔 상태로 씬에 있다)")]
     [SerializeField] private GameObject carPrefab;
+    [Tooltip("차 모델 목록 (그림 폴더마다 하나). 차를 만들 때마다 비율(spawnWeight)에 따라 하나를 무작위로 고른다")]
+    [SerializeField] private List<RoadCarModel> carModels = new List<RoadCarModel>();
 
     [Header("Spawning")]
     [Tooltip("진입 지점마다 이 간격(초) 사이에서 무작위로 한 번씩 차를 만들 기회가 온다")]
@@ -104,8 +106,14 @@ public class RoadCarSpawner : MonoBehaviour
         }
 
         GameObject carObj = Instantiate(carPrefab, graph.nodes[entry].position, Quaternion.identity);
-        carObj.name = "RoadCar_N" + entry + "_to_N" + goal;
         carObj.SetActive(true);
+        RoadCarModel model = PickModel();
+        if (model != null)
+        {
+            RoadCarSprite carSprite = carObj.GetComponentInChildren<RoadCarSprite>(true);
+            if (carSprite != null) carSprite.SetModel(model);
+        }
+        carObj.name = "RoadCar_" + (model != null ? model.name + "_" : "") + "N" + entry + "_to_N" + goal;
 
         RoadCar car = carObj.GetComponent<RoadCar>();
         if (car == null || !car.Begin(graph, entry, goal))
@@ -120,5 +128,31 @@ public class RoadCarSpawner : MonoBehaviour
             SpriteRenderer sr = carObj.GetComponentInChildren<SpriteRenderer>();
             if (tintPubCars && sr != null) sr.color = pubCarColor;
         }
+    }
+
+    /// <summary>차 모델 목록을 바꾼다 (씬을 만들 때 그림 폴더에서 읽은 모델을 넣는다)</summary>
+    public void SetCarModels(IEnumerable<RoadCarModel> models)
+    {
+        carModels = new List<RoadCarModel>(models);
+    }
+
+    // 비율(spawnWeight)에 따라 차 모델 하나를 무작위로 고른다. 목록이 비었으면 null (원본의 그림을 그대로 쓴다)
+    private RoadCarModel PickModel()
+    {
+        float total = 0f;
+        foreach (RoadCarModel m in carModels)
+            if (m != null && m.HasSprites && m.spawnWeight > 0f) total += m.spawnWeight;
+        if (total <= 0f) return null;
+
+        float pick = Random.Range(0f, total);
+        RoadCarModel last = null;
+        foreach (RoadCarModel m in carModels)
+        {
+            if (m == null || !m.HasSprites || m.spawnWeight <= 0f) continue;
+            last = m;
+            pick -= m.spawnWeight;
+            if (pick <= 0f) return m;
+        }
+        return last;
     }
 }

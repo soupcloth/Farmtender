@@ -66,18 +66,16 @@ public static partial class TestSceneSetupTool
         sr.sortingOrder = 5;
         sr.spriteSortPoint = SpriteSortPoint.Pivot; // 앞뒤 정렬은 차 바닥 중심(피벗)으로 (플레이어 발밑과 같은 방식)
 
-        Sprite[] carSprites = LoadCarDirectionSprites();
-        if (carSprites != null)
+        // 차 모델: Assets/Sprites/Cars 아래 폴더마다 하나. 원본에는 첫 모델을 넣어 두고, 생성기가 차마다 무작위로 바꾼다
+        List<RoadCarModel> carModels = LoadCarModels();
+        if (carModels.Count > 0)
         {
-            sr.sprite = carSprites[carSprites.Length / 4]; // 위(북쪽)를 보는 그림
+            RoadCarModel first = carModels[0];
+            sr.sprite = first.directionSprites[first.directionSprites.Length / 4]; // 위(북쪽)를 보는 그림
             sr.color = Color.white;
             RoadCarSprite carSprite = bodyObj.AddComponent<RoadCarSprite>();
-            SerializedObject spriteSo = new SerializedObject(carSprite);
-            SerializedProperty list = spriteSo.FindProperty("directionSprites");
-            list.arraySize = carSprites.Length;
-            for (int i = 0; i < carSprites.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = carSprites[i];
-            FillCarFramePoints(spriteSo, carSprites.Length);
-            spriteSo.ApplyModifiedProperties();
+            carSprite.SetModel(first);
+            EditorUtility.SetDirty(carSprite);
         }
         else
         {
@@ -104,35 +102,55 @@ public static partial class TestSceneSetupTool
         SerializedObject so = new SerializedObject(spawner);
         so.FindProperty("carPrefab").objectReferenceValue = template;
         so.ApplyModifiedProperties();
+        spawner.SetCarModels(carModels);
+        EditorUtility.SetDirty(spawner);
     }
 
-    // 방향별 차 그림: Assets/Sprites/Cars/car_00.png부터 번호 순서대로.
+    // 차 모델 폴더: Assets/Sprites/Cars/모델이름/ 안에 방향별 그림 car_00.png부터 번호 순서대로와 car_positions.json.
     // 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 돈다 (장 수는 파일 개수대로: 64장이면 5.625도 간격)
     private const string CarSpriteFolder = "Assets/Sprites/Cars";
 
-    private static Sprite[] LoadCarDirectionSprites()
+    private static List<RoadCarModel> LoadCarModels()
+    {
+        List<RoadCarModel> models = new List<RoadCarModel>();
+        if (System.IO.Directory.Exists(CarSpriteFolder))
+        {
+            string[] folders = System.IO.Directory.GetDirectories(CarSpriteFolder);
+            System.Array.Sort(folders, System.StringComparer.Ordinal);
+            foreach (string dir in folders)
+            {
+                RoadCarModel model = LoadCarModel(dir.Replace("\\", "/"));
+                if (model != null) models.Add(model);
+            }
+        }
+
+        if (models.Count == 0)
+            Debug.LogWarning($"[TestSceneSetupTool] 차 모델 폴더({CarSpriteFolder}/모델이름/car_00.png ...)가 없어 네모 차를 씁니다.");
+        else
+            Debug.Log("[TestSceneSetupTool] 차 모델 " + models.Count + "개: " + string.Join(", ", models.ConvertAll(m => m.name)));
+        return models;
+    }
+
+    // 폴더 하나를 차 모델로 읽는다. 그림이 4장보다 적거나 불러올 수 없으면 null
+    private static RoadCarModel LoadCarModel(string folder)
     {
         List<string> paths = new List<string>();
         for (int i = 0; ; i++)
         {
-            string path = $"{CarSpriteFolder}/car_{i:00}.png";
+            string path = $"{folder}/car_{i:00}.png";
             if (!System.IO.File.Exists(path)) break;
             paths.Add(path);
         }
-        if (paths.Count < 4)
-        {
-            Debug.LogWarning($"[TestSceneSetupTool] 방향별 차 그림이 없어 네모 차를 씁니다: {CarSpriteFolder}/car_00.png ...");
-            return null;
-        }
+        if (paths.Count < 4) return null;
 
-        // 가져오기 설정(픽셀 아트, 16 PPU, 반투명 가장자리 정리)은 CarSpriteImportProcessor가 맡는다.
-        // 여기서 다시 가져오지 않는다 (씬을 만들 때마다 수십 장을 다시 가져오면 느리다)
-        Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(CarSpriteImportProcessor.LoadPositions());
+        // 가져오기 설정(픽셀 아트, 16 PPU, 반투명 가장자리 정리, 피벗)은 CarSpriteImportProcessor가 맡는다.
+        // 여기서는 피벗이 예전 값으로 남은 그림만 다시 가져온다 (씬을 만들 때마다 수십 장을 다시 가져오면 느리다)
+        CarSpriteImportProcessor.CarPositions positions = CarSpriteImportProcessor.LoadPositions(folder);
+        Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(positions);
         Sprite[] sprites = new Sprite[paths.Count];
         for (int i = 0; i < paths.Count; i++)
         {
             sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(paths[i]);
-            // 가져오기 설정이 바뀌기 전에 가져온 그림(피벗이 다름)만 다시 가져온다
             if (sprites[i] == null || Vector2.Distance(sprites[i].pivot, ground) > 0.01f)
             {
                 AssetDatabase.ImportAsset(paths[i], ImportAssetOptions.ForceUpdate);
@@ -140,59 +158,64 @@ public static partial class TestSceneSetupTool
             }
             if (sprites[i] == null)
             {
-                Debug.LogWarning($"[TestSceneSetupTool] 차 그림을 불러오지 못했습니다: {paths[i]}");
+                Debug.LogWarning($"[TestSceneSetupTool] 차 그림을 불러오지 못해 이 모델을 뺍니다: {paths[i]}");
                 return null;
             }
         }
-        return sprites;
+
+        RoadCarModel model = new RoadCarModel
+        {
+            name = System.IO.Path.GetFileName(folder),
+            directionSprites = sprites,
+            groundCenterY = ground.y,
+        };
+        FillCarFramePoints(model, positions, folder);
+        return model;
     }
 
     /// <summary>
-    /// 렌더할 때 함께 내보낸 car_positions.json에서 그림마다 깜빡이·앞 범퍼 자리를 읽어 RoadCarSprite에 넣는다.
-    /// 자리는 차 바닥 중심(피벗)에서 본 픽셀로 바꿔 넣는다. 파일이 없거나 장 수가 다르면 비워 두고, 그때는 모양 계산을 쓴다.
+    /// 렌더할 때 함께 내보낸 car_positions.json에서 그림마다 깜빡이·앞 범퍼 자리를 읽어 모델에 넣는다.
+    /// 자리는 차 바닥 중심(피벗)에서 본 픽셀로 바꿔 넣는다. 파일이 없거나 빠진 그림이 있으면 비워 두고, 그때는 모양 계산을 쓴다.
     /// </summary>
-    private static void FillCarFramePoints(SerializedObject spriteSo, int spriteCount)
+    private static void FillCarFramePoints(RoadCarModel model, CarSpriteImportProcessor.CarPositions positions, string folder)
     {
-        CarSpriteImportProcessor.CarPositions positions = CarSpriteImportProcessor.LoadPositions();
-        Vector2[] left = new Vector2[spriteCount], right = new Vector2[spriteCount], bumper = new Vector2[spriteCount];
-        bool ok = positions != null;
-        if (ok)
+        int count = model.directionSprites.Length;
+        model.leftIndicatorPoints = new Vector2[0];
+        model.rightIndicatorPoints = new Vector2[0];
+        model.frontBumperPoints = new Vector2[0];
+        if (positions == null) return;
+
+        Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(positions);
+        Vector2[] left = new Vector2[count], right = new Vector2[count], bumper = new Vector2[count];
+        bool[] filled = new bool[count];
+        foreach (CarSpriteImportProcessor.CarFrame frame in positions.frames)
         {
-            Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(positions);
-            spriteSo.FindProperty("groundCenterY").floatValue = ground.y;
+            // 파일 이름(car_NN.png)의 번호로 그림을 찾는다
+            int index;
+            string number = System.IO.Path.GetFileNameWithoutExtension(frame.file ?? "").Replace("car_", "");
+            if (!int.TryParse(number, out index) || index < 0 || index >= count) continue;
+            if (frame.left_indicator == null || frame.right_indicator == null || frame.front_bumper_center == null) continue;
 
-            bool[] filled = new bool[spriteCount];
-            foreach (CarSpriteImportProcessor.CarFrame frame in positions.frames)
-            {
-                // 파일 이름(car_NN.png)의 번호로 그림을 찾는다
-                int index;
-                string number = System.IO.Path.GetFileNameWithoutExtension(frame.file ?? "").Replace("car_", "");
-                if (!int.TryParse(number, out index) || index < 0 || index >= spriteCount) continue;
-                if (frame.left_indicator == null || frame.right_indicator == null || frame.front_bumper_center == null) continue;
-
-                left[index] = ToPoint(frame.left_indicator, ground);
-                right[index] = ToPoint(frame.right_indicator, ground);
-                bumper[index] = ToPoint(frame.front_bumper_center, ground);
-                filled[index] = true;
-            }
-            foreach (bool f in filled) ok &= f;
-            if (!ok) Debug.LogWarning($"[TestSceneSetupTool] {CarSpriteImportProcessor.PositionsPath}에 빠진 그림이 있어 깜빡이 자리를 계산으로 정합니다.");
+            left[index] = ToPoint(frame.left_indicator, ground);
+            right[index] = ToPoint(frame.right_indicator, ground);
+            bumper[index] = ToPoint(frame.front_bumper_center, ground);
+            filled[index] = true;
         }
 
-        SetVectorArray(spriteSo.FindProperty("leftIndicatorPoints"), ok ? left : new Vector2[0]);
-        SetVectorArray(spriteSo.FindProperty("rightIndicatorPoints"), ok ? right : new Vector2[0]);
-        SetVectorArray(spriteSo.FindProperty("frontBumperPoints"), ok ? bumper : new Vector2[0]);
+        foreach (bool f in filled)
+        {
+            if (f) continue;
+            Debug.LogWarning($"[TestSceneSetupTool] {folder}/{CarSpriteImportProcessor.PositionsFileName}에 빠진 그림이 있어 깜빡이 자리를 계산으로 정합니다.");
+            return;
+        }
+        model.leftIndicatorPoints = left;
+        model.rightIndicatorPoints = right;
+        model.frontBumperPoints = bumper;
     }
 
     private static Vector2 ToPoint(CarSpriteImportProcessor.CarPoint point, Vector2 ground)
     {
         return new Vector2(point.bottom_left_x - ground.x, point.bottom_left_y - ground.y);
-    }
-
-    private static void SetVectorArray(SerializedProperty property, Vector2[] values)
-    {
-        property.arraySize = values.Length;
-        for (int i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).vector2Value = values[i];
     }
 
     // 깜빡이 빛의 원본 (꺼 둔 상태로 차 원본 안에 둔다. 차가 깜빡이를 만들 때 복사해 붙인다)

@@ -10,12 +10,12 @@ using UnityEngine;
 [RequireComponent(typeof(SpriteRenderer))]
 public class RoadCarSprite : MonoBehaviour
 {
-    [Tooltip("방향별 차 그림. 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 같은 간격씩 돈다")]
-    [SerializeField] private Sprite[] directionSprites;
+    [Tooltip("보여 줄 차 모델 (방향별 그림과 깜빡이 자리). 차 생성기가 만들 때 모델을 골라 SetModel로 바꾼다")]
+    [SerializeField] private RoadCarModel model = new RoadCarModel();
     [Tooltip("그림 위치를 이 값의 픽셀 격자에 맞춘다 (그림의 Pixels Per Unit과 같게). 0이면 맞추지 않는다")]
     [SerializeField] private float pixelsPerUnit = 16f;
 
-    // 그림 속 차의 모양 (픽셀). 차 바닥 한가운데가 차의 위치(충돌 상자 중심)에 오도록 그림을 놓는다.
+    // 그림 속 차의 모양 (픽셀). 모델에 그림마다의 깜빡이 자리가 없을 때만 쓴다. 차 바닥 한가운데가 차의 위치(충돌 상자 중심)에 오도록 그림을 놓는다.
     // 그림의 피벗이 어디에 있든(가져오기 설정이 아직 안 바뀌었어도) 바닥 중심을 기준으로 맞춘다.
     // 지금 값은 80x80 그림 64장의 외곽을 재어 맞춘 것이다: 위에서 내려다본 차는 길이 약 53 x 폭 약 26픽셀,
     // 카메라는 약 28도 내려다보고, 차 높이는 화면에서 약 18픽셀로 보인다.
@@ -28,18 +28,6 @@ public class RoadCarSprite : MonoBehaviour
     [SerializeField] private float groundScaleY = 0.473f;
     [Tooltip("차 지붕까지의 높이가 화면에서 보이는 길이 (픽셀)")]
     [SerializeField] private float bodyHeight = 18.4f;
-    [Tooltip("그림 아래 끝에서 차 바닥 중심까지의 높이 (픽셀). 80x80 그림은 가운데(40)보다 약 10픽셀 아래")]
-    [SerializeField] private float groundCenterY = 30f;
-
-    // 렌더할 때 함께 내보낸 프레임별 자리 (car_positions.json, 씬을 만들 때 채운다).
-    // 차 바닥 중심에서 본 픽셀 (x 오른쪽, y 위). 그림 장 수와 같으면 위의 모양 계산 대신 이 값을 쓴다
-    [Header("Per-Frame Points (pixels from ground centre)")]
-    [Tooltip("그림마다 왼쪽 깜빡이 자리")]
-    [SerializeField] private Vector2[] leftIndicatorPoints;
-    [Tooltip("그림마다 오른쪽 깜빡이 자리")]
-    [SerializeField] private Vector2[] rightIndicatorPoints;
-    [Tooltip("그림마다 앞 범퍼 가운데 자리")]
-    [SerializeField] private Vector2[] frontBumperPoints;
 
     /// <summary>램프를 붙일 그림 속 자리. 프레임별 자리가 없으면 forward/left/height 비율로 계산한다</summary>
     public enum Anchor { None, LeftIndicator, RightIndicator, FrontBumper }
@@ -77,6 +65,17 @@ public class RoadCarSprite : MonoBehaviour
     /// forward는 앞(+0.5가 앞 범퍼), left는 왼쪽(+0.5가 왼쪽 옆면), height는 바닥 0 ~ 지붕 1.
     /// alwaysVisible이 아니면 차체에 가려지는 쪽에 있을 때 숨긴다.
     /// </summary>
+    /// <summary>보여 줄 차 모델을 바꾼다 (차를 만든 직후에 부른다)</summary>
+    public void SetModel(RoadCarModel newModel)
+    {
+        if (newModel == null || !newModel.HasSprites) return;
+        model = newModel;
+        if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
+        Apply();
+    }
+
+    public string ModelName => model != null ? model.name : null;
+
     public void AttachLamp(SpriteRenderer lamp, float forward, float left, float height, bool alwaysVisible)
     {
         AttachLamp(lamp, Anchor.None, forward, left, height, alwaysVisible, Vector2.zero);
@@ -98,11 +97,12 @@ public class RoadCarSprite : MonoBehaviour
 
     private Vector2[] PointsFor(Anchor anchor)
     {
+        if (model == null) return null;
         switch (anchor)
         {
-            case Anchor.LeftIndicator: return leftIndicatorPoints;
-            case Anchor.RightIndicator: return rightIndicatorPoints;
-            case Anchor.FrontBumper: return frontBumperPoints;
+            case Anchor.LeftIndicator: return model.leftIndicatorPoints;
+            case Anchor.RightIndicator: return model.rightIndicatorPoints;
+            case Anchor.FrontBumper: return model.frontBumperPoints;
             default: return null;
         }
     }
@@ -116,16 +116,16 @@ public class RoadCarSprite : MonoBehaviour
 
         // 차의 앞은 transform.up이라 회전 0이 위(북쪽)를 본다. 오른쪽(동쪽) 기준 각도로 바꿔 가장 가까운 칸을 고른다
         float heading = car.eulerAngles.z + 90f;
-        if (directionSprites != null && directionSprites.Length > 0)
+        if (model != null && model.HasSprites)
         {
-            int count = directionSprites.Length;
+            int count = model.directionSprites.Length;
             float step = 360f / count;
             int index = Mathf.RoundToInt(heading / step);
             index = ((index % count) + count) % count;
             shownHeading = index * step; // 램프는 그림과 같은 방향 기준으로 놓는다
             shownIndex = index;
 
-            Sprite sprite = directionSprites[index];
+            Sprite sprite = model.directionSprites[index];
             if (sprite != null && spriteRenderer.sprite != sprite) spriteRenderer.sprite = sprite;
         }
         else
@@ -138,9 +138,9 @@ public class RoadCarSprite : MonoBehaviour
         float ppu = pixelsPerUnit > 0f ? pixelsPerUnit : 16f;
         Sprite shown = spriteRenderer.sprite;
         Vector2 groundPixels = Vector2.zero;
-        if (shown != null && directionSprites != null && directionSprites.Length > 0)
+        if (shown != null && model != null && model.HasSprites)
         {
-            Vector2 ground = new Vector2(shown.rect.width * 0.5f, groundCenterY);
+            Vector2 ground = new Vector2(shown.rect.width * 0.5f, model.groundCenterY);
             groundPixels = new Vector2(Mathf.Round(ground.x - shown.pivot.x), Mathf.Round(ground.y - shown.pivot.y));
         }
         groundOffset = groundPixels / ppu;
@@ -174,7 +174,7 @@ public class RoadCarSprite : MonoBehaviour
 
             float x, y;
             Vector2[] points = PointsFor(lamp.anchor);
-            if (points != null && shownIndex >= 0 && directionSprites != null && points.Length == directionSprites.Length)
+            if (points != null && shownIndex >= 0 && model != null && model.HasSprites && points.Length == model.directionSprites.Length)
             {
                 // 렌더할 때 기록한 자리
                 x = points[shownIndex].x;
