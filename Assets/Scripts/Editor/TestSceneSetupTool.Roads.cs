@@ -64,6 +64,7 @@ public static partial class TestSceneSetupTool
         bodyObj.transform.SetParent(template.transform, false);
         SpriteRenderer sr = bodyObj.AddComponent<SpriteRenderer>();
         sr.sortingOrder = 5;
+        sr.spriteSortPoint = SpriteSortPoint.Pivot; // 앞뒤 정렬은 차 바닥 중심(피벗)으로 (플레이어 발밑과 같은 방식)
 
         Sprite[] carSprites = LoadCarDirectionSprites();
         if (carSprites != null)

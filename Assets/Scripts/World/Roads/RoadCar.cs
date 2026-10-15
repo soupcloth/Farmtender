@@ -18,6 +18,12 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [SerializeField] private Color blinkerColor = new Color(1f, 0.75f, 0.1f, 1f);
     [Tooltip("깜빡이와 경적 표시에 쓰는 네모 그림 (비워 두면 차 그림을 줄여 쓴다)")]
     [SerializeField] private Sprite lampSprite;
+    [Tooltip("방향별 그림을 쓰는 차: 깜빡이 높이 (차 바닥 0 ~ 지붕 1)")]
+    [SerializeField] private float blinkerHeight = 0.45f;
+    [Tooltip("방향별 그림을 쓰는 차: 깜빡이를 옆면에서 안쪽으로 들이는 정도 (0.5가 옆면, 0이 가운데)")]
+    [SerializeField] private float blinkerSide = 0.4f;
+    [Tooltip("방향별 그림을 쓰는 차: 깜빡이 크기 (픽셀)")]
+    [SerializeField] private int blinkerPixels = 2;
 
     [Header("Debug Drawing")]
     [Tooltip("씬 화면에 남은 경로와 지금 따라가는 기준점을 그린다")]
@@ -45,6 +51,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private float honkMarkUntil;
     private BoxCollider2D bodyCollider;
     private SpriteRenderer bodyRenderer; // 차 그림 (자식 오브젝트에 있을 수 있다)
+    private RoadCarSprite carSprite;     // 방향별 그림을 쓰는 차만 있다 (깜빡이를 그림 속 모서리에 붙인다)
     private static readonly Collider2D[] sensorHits = new Collider2D[24];
     private static readonly Collider2D[] sensorTightHits = new Collider2D[24];
 
@@ -68,6 +75,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private void Awake()
     {
         bodyRenderer = GetComponentInChildren<SpriteRenderer>(true);
+        carSprite = GetComponentInChildren<RoadCarSprite>(true);
         if (bodyRenderer != null) normalColor = bodyRenderer.color; // 원래 색 (손님 차는 만들어진 뒤에 다른 색으로 칠해진다)
 
         rb = GetComponent<Rigidbody2D>();
@@ -129,34 +137,57 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         bool honking = Time.time < honkMarkUntil;
         if (honking && honkMark == null)
         {
-            honkMark = CreateBlinker("Honk_Mark", 0f, bodyRenderer);
-            PlaceOnBody(honkMark.transform, 0f, 0.62f, 0.7f, 0.1f);
-            honkMark.GetComponent<SpriteRenderer>().color = Color.white;
+            honkMark = CreateLamp("Honk_Mark", Color.white);
+            if (carSprite != null)
+            {
+                // 그림 위: 앞 범퍼 위쪽에 짧은 흰 막대 (차가 어느 쪽을 보든 보이게)
+                honkMark.transform.localScale = new Vector3(6f, 1f, 1f) / 16f;
+                carSprite.AttachLamp(honkMark.GetComponent<SpriteRenderer>(), 0.62f, 0f, 1f, true);
+            }
+            else
+            {
+                PlaceOnBody(honkMark.transform, 0f, 0.62f, 0.7f, 0.1f);
+            }
         }
         if (honkMark != null) honkMark.SetActive(honking);
     }
 
-    // 깜빡이 불 두 개(왼쪽, 오른쪽 앞 모서리)를 만든다. 차 그림과 같은 네모를 작게 줄여 쓴다
+    // 깜빡이 불 두 개(왼쪽, 오른쪽 앞 모서리)를 만든다.
+    // 방향별 그림을 쓰는 차는 그림 속 앞 모서리에 붙이고(가려지는 쪽은 숨긴다), 아니면 차와 함께 도는 네모 위에 놓는다
     private void CreateBlinkers()
     {
-        blinkerLeft = CreateBlinker("Blinker_Left", -0.36f, bodyRenderer);
-        blinkerRight = CreateBlinker("Blinker_Right", 0.36f, bodyRenderer);
+        blinkerLeft = CreateLamp("Blinker_Left", blinkerColor);
+        blinkerRight = CreateLamp("Blinker_Right", blinkerColor);
+        if (carSprite != null)
+        {
+            Vector3 size = new Vector3(blinkerPixels, blinkerPixels, 1f) / 16f;
+            blinkerLeft.transform.localScale = size;
+            blinkerRight.transform.localScale = size;
+            carSprite.AttachLamp(blinkerLeft.GetComponent<SpriteRenderer>(), 0.5f, blinkerSide, blinkerHeight, false);
+            carSprite.AttachLamp(blinkerRight.GetComponent<SpriteRenderer>(), 0.5f, -blinkerSide, blinkerHeight, false);
+        }
+        else
+        {
+            PlaceOnBody(blinkerLeft.transform, -0.36f, 0.42f, 0.24f, 0.14f); // 차 크기를 1로 본 좌표 (앞쪽 모서리)
+            PlaceOnBody(blinkerRight.transform, 0.36f, 0.42f, 0.24f, 0.14f);
+        }
     }
 
-    private GameObject CreateBlinker(string blinkerName, float localX, SpriteRenderer body)
+    // 깜빡이와 경적 표시에 쓰는 작은 네모. 차 그림보다 한 칸 앞에 그린다
+    private GameObject CreateLamp(string lampName, Color color)
     {
-        GameObject obj = new GameObject(blinkerName);
+        GameObject obj = new GameObject(lampName);
         obj.transform.SetParent(transform, false);
-        PlaceOnBody(obj.transform, localX, 0.42f, 0.24f, 0.14f); // 차 크기를 1로 본 좌표 (앞쪽 모서리)
         SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
         if (lampSprite != null) sr.sprite = lampSprite;
-        if (body != null)
+        if (bodyRenderer != null)
         {
-            if (sr.sprite == null) sr.sprite = body.sprite;
-            sr.sortingLayerID = body.sortingLayerID;
-            sr.sortingOrder = body.sortingOrder + 1;
+            if (sr.sprite == null) sr.sprite = bodyRenderer.sprite;
+            sr.sortingLayerID = bodyRenderer.sortingLayerID;
+            sr.sortingOrder = bodyRenderer.sortingOrder + 1;
+            sr.spriteSortPoint = bodyRenderer.spriteSortPoint;
         }
-        sr.color = blinkerColor;
+        sr.color = color;
         obj.SetActive(false);
         return obj;
     }
