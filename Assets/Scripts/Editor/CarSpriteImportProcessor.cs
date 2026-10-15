@@ -12,11 +12,12 @@ public class CarSpriteImportProcessor : AssetPostprocessor
     private const int PixelsPerUnit = 16; // 캐릭터와 같은 픽셀 밀도
     private const byte AlphaCutoff = 128; // 이 값 이상이면 불투명, 미만이면 투명
     // 피벗: 차 바닥 한가운데. 그림은 차 전체(지붕 포함)를 가운데에 두고 렌더되어서, 바닥 중심은 그림 가운데보다
-    // 약 9.3픽셀 아래에 있다 (80x80 그림 64장의 외곽을 재어 구한 값). 이 자리가 차의 위치·충돌 상자 중심과 겹친다
-    private static readonly Vector2 Pivot = new Vector2(0.5f, (40f - 9.34f) / 80f);
+    // 약 9픽셀 아래에 있다 (80x80 그림 64장의 외곽을 재어 구한 값). 이 자리가 차의 위치·충돌 상자 중심과 겹친다.
+    // 픽셀 경계에 오도록 정수 픽셀(아래에서 31픽셀)로 둔다 (RoadCarSprite.groundCenterY와 같은 값)
+    internal static readonly Vector2 Pivot = new Vector2(0.5f, 31f / 80f);
 
     // 처리 방식을 바꾸면 이 번호를 올린다 (Unity가 차 그림을 다시 가져온다)
-    public override uint GetVersion() => 2;
+    public override uint GetVersion() => 3;
 
     private bool IsCarSprite => assetPath.Replace("\\", "/").StartsWith(CarFolder);
 

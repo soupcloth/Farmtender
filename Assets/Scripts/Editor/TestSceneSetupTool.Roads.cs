@@ -125,6 +125,12 @@ public static partial class TestSceneSetupTool
         for (int i = 0; i < paths.Count; i++)
         {
             sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(paths[i]);
+            // 가져오기 설정이 바뀌기 전에 가져온 그림(피벗이 다름)만 다시 가져온다
+            if (sprites[i] == null || !Mathf.Approximately(sprites[i].pivot.y / sprites[i].rect.height, CarSpriteImportProcessor.Pivot.y))
+            {
+                AssetDatabase.ImportAsset(paths[i], ImportAssetOptions.ForceUpdate);
+                sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(paths[i]);
+            }
             if (sprites[i] == null)
             {
                 Debug.LogWarning($"[TestSceneSetupTool] 차 그림을 불러오지 못했습니다: {paths[i]}");

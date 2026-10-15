@@ -15,7 +15,8 @@ public class RoadCarSprite : MonoBehaviour
     [Tooltip("그림 위치를 이 값의 픽셀 격자에 맞춘다 (그림의 Pixels Per Unit과 같게). 0이면 맞추지 않는다")]
     [SerializeField] private float pixelsPerUnit = 16f;
 
-    // 그림 속 차의 모양 (픽셀). 그림의 피벗은 차 바닥 한가운데에 있다 (CarSpriteImportProcessor).
+    // 그림 속 차의 모양 (픽셀). 차 바닥 한가운데가 차의 위치(충돌 상자 중심)에 오도록 그림을 놓는다.
+    // 그림의 피벗이 어디에 있든(가져오기 설정이 아직 안 바뀌었어도) 바닥 중심을 기준으로 맞춘다.
     // 지금 값은 80x80 그림 64장의 외곽을 재어 맞춘 것이다: 위에서 내려다본 차는 길이 약 53 x 폭 약 24픽셀,
     // 카메라는 약 28도 내려다보고, 차 높이는 화면에서 약 18픽셀로 보인다.
     [Header("Picture Geometry (pixels)")]
@@ -27,9 +28,12 @@ public class RoadCarSprite : MonoBehaviour
     [SerializeField] private float groundScaleY = 0.468f;
     [Tooltip("차 지붕까지의 높이가 화면에서 보이는 길이 (픽셀)")]
     [SerializeField] private float bodyHeight = 17.8f;
+    [Tooltip("그림 아래 끝에서 차 바닥 중심까지의 높이 (픽셀). 80x80 그림은 가운데(40)보다 약 9픽셀 아래")]
+    [SerializeField] private float groundCenterY = 31f;
 
     private SpriteRenderer spriteRenderer;
     private float shownHeading; // 지금 보여 주는 그림의 방향 (도, 오른쪽 기준 시계 반대 방향)
+    private Vector2 groundOffset; // 이 오브젝트(그림의 피벗)에서 차 바닥 중심까지 (칸)
 
     // 그림 위에 붙인 램프: 차 길이/폭/높이를 1로 본 자리 (앞 +, 왼쪽 +, 바닥 0 ~ 지붕 1)
     private struct Lamp
@@ -73,15 +77,6 @@ public class RoadCarSprite : MonoBehaviour
 
         transform.rotation = Quaternion.identity; // 그림은 늘 똑바로 세워 둔다
 
-        // 픽셀이 반 칸씩 어긋나 번져 보이지 않게, 그림 위치를 픽셀 격자에 맞춘다 (차 자체의 위치는 그대로)
-        Vector3 position = car.position;
-        if (pixelsPerUnit > 0f)
-        {
-            position.x = Mathf.Round(position.x * pixelsPerUnit) / pixelsPerUnit;
-            position.y = Mathf.Round(position.y * pixelsPerUnit) / pixelsPerUnit;
-        }
-        transform.position = position;
-
         // 차의 앞은 transform.up이라 회전 0이 위(북쪽)를 본다. 오른쪽(동쪽) 기준 각도로 바꿔 가장 가까운 칸을 고른다
         float heading = car.eulerAngles.z + 90f;
         if (directionSprites != null && directionSprites.Length > 0)
@@ -99,6 +94,28 @@ public class RoadCarSprite : MonoBehaviour
         {
             shownHeading = heading;
         }
+
+        // 그림의 바닥 중심이 차의 위치에 오게 놓는다. 픽셀이 반 칸씩 어긋나 번져 보이지 않게
+        // 그림 위치를 픽셀 격자에 맞춘다 (차 자체의 위치는 그대로)
+        float ppu = pixelsPerUnit > 0f ? pixelsPerUnit : 16f;
+        Sprite shown = spriteRenderer.sprite;
+        Vector2 groundPixels = Vector2.zero;
+        if (shown != null && directionSprites != null && directionSprites.Length > 0)
+        {
+            Vector2 ground = new Vector2(shown.rect.width * 0.5f, groundCenterY);
+            groundPixels = new Vector2(Mathf.Round(ground.x - shown.pivot.x), Mathf.Round(ground.y - shown.pivot.y));
+        }
+        groundOffset = groundPixels / ppu;
+
+        Vector3 position = car.position;
+        if (pixelsPerUnit > 0f)
+        {
+            position.x = Mathf.Round(position.x * pixelsPerUnit) / pixelsPerUnit;
+            position.y = Mathf.Round(position.y * pixelsPerUnit) / pixelsPerUnit;
+        }
+        position.x -= groundOffset.x;
+        position.y -= groundOffset.y;
+        transform.position = position;
 
         PlaceLamps();
     }
@@ -131,7 +148,7 @@ public class RoadCarSprite : MonoBehaviour
             bool visible = lamp.alwaysVisible || frontFacesCamera || backFacesCamera || sideFacesCamera;
 
             // 픽셀 격자에 맞춘다
-            lamp.renderer.transform.localPosition = new Vector3(Mathf.Round(x) / ppu, Mathf.Round(y) / ppu, 0f);
+            lamp.renderer.transform.localPosition = new Vector3(Mathf.Round(x) / ppu + groundOffset.x, Mathf.Round(y) / ppu + groundOffset.y, 0f);
             lamp.renderer.enabled = visible;
         }
     }
