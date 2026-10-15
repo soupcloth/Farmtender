@@ -144,7 +144,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             {
                 // 그림 위: 앞 범퍼 위쪽에 짧은 흰 막대 (차가 어느 쪽을 보든 보이게)
                 honkMark.transform.localScale = new Vector3(6f, 1f, 1f) / 16f;
-                carSprite.AttachLamp(honkMark.GetComponent<SpriteRenderer>(), 0.62f, 0f, 1f, true);
+                carSprite.AttachLamp(honkMark.GetComponent<SpriteRenderer>(), RoadCarSprite.Anchor.FrontBumper, 0.62f, 0f, 1f, true,
+                    new Vector2(0f, 10f)); // 앞 범퍼보다 조금 위에 띄운다
             }
             else
             {
@@ -165,8 +166,11 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             Vector3 size = new Vector3(blinkerPixels, blinkerPixels, 1f) / 16f;
             blinkerLeft.transform.localScale = size;
             blinkerRight.transform.localScale = size;
-            carSprite.AttachLamp(blinkerLeft.GetComponent<SpriteRenderer>(), blinkerForward, blinkerSide, blinkerHeight, false);
-            carSprite.AttachLamp(blinkerRight.GetComponent<SpriteRenderer>(), blinkerForward, -blinkerSide, blinkerHeight, false);
+            // 그림에 깜빡이 자리 기록(car_positions.json)이 있으면 그 자리, 없으면 아래 비율로 계산한 자리
+            carSprite.AttachLamp(blinkerLeft.GetComponent<SpriteRenderer>(), RoadCarSprite.Anchor.LeftIndicator,
+                blinkerForward, blinkerSide, blinkerHeight, false, Vector2.zero);
+            carSprite.AttachLamp(blinkerRight.GetComponent<SpriteRenderer>(), RoadCarSprite.Anchor.RightIndicator,
+                blinkerForward, -blinkerSide, blinkerHeight, false, Vector2.zero);
         }
         else
         {

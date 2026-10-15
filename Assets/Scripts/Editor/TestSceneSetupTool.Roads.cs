@@ -76,6 +76,7 @@ public static partial class TestSceneSetupTool
             SerializedProperty list = spriteSo.FindProperty("directionSprites");
             list.arraySize = carSprites.Length;
             for (int i = 0; i < carSprites.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = carSprites[i];
+            FillCarFramePoints(spriteSo, carSprites.Length);
             spriteSo.ApplyModifiedProperties();
         }
         else
@@ -121,12 +122,13 @@ public static partial class TestSceneSetupTool
 
         // 가져오기 설정(픽셀 아트, 16 PPU, 반투명 가장자리 정리)은 CarSpriteImportProcessor가 맡는다.
         // 여기서 다시 가져오지 않는다 (씬을 만들 때마다 수십 장을 다시 가져오면 느리다)
+        Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(CarSpriteImportProcessor.LoadPositions());
         Sprite[] sprites = new Sprite[paths.Count];
         for (int i = 0; i < paths.Count; i++)
         {
             sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(paths[i]);
             // 가져오기 설정이 바뀌기 전에 가져온 그림(피벗이 다름)만 다시 가져온다
-            if (sprites[i] == null || !Mathf.Approximately(sprites[i].pivot.y / sprites[i].rect.height, CarSpriteImportProcessor.Pivot.y))
+            if (sprites[i] == null || Vector2.Distance(sprites[i].pivot, ground) > 0.01f)
             {
                 AssetDatabase.ImportAsset(paths[i], ImportAssetOptions.ForceUpdate);
                 sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(paths[i]);
@@ -138,5 +140,53 @@ public static partial class TestSceneSetupTool
             }
         }
         return sprites;
+    }
+
+    /// <summary>
+    /// 렌더할 때 함께 내보낸 car_positions.json에서 그림마다 깜빡이·앞 범퍼 자리를 읽어 RoadCarSprite에 넣는다.
+    /// 자리는 차 바닥 중심(피벗)에서 본 픽셀로 바꿔 넣는다. 파일이 없거나 장 수가 다르면 비워 두고, 그때는 모양 계산을 쓴다.
+    /// </summary>
+    private static void FillCarFramePoints(SerializedObject spriteSo, int spriteCount)
+    {
+        CarSpriteImportProcessor.CarPositions positions = CarSpriteImportProcessor.LoadPositions();
+        Vector2[] left = new Vector2[spriteCount], right = new Vector2[spriteCount], bumper = new Vector2[spriteCount];
+        bool ok = positions != null;
+        if (ok)
+        {
+            Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(positions);
+            spriteSo.FindProperty("groundCenterY").floatValue = ground.y;
+
+            bool[] filled = new bool[spriteCount];
+            foreach (CarSpriteImportProcessor.CarFrame frame in positions.frames)
+            {
+                // 파일 이름(car_NN.png)의 번호로 그림을 찾는다
+                int index;
+                string number = System.IO.Path.GetFileNameWithoutExtension(frame.file ?? "").Replace("car_", "");
+                if (!int.TryParse(number, out index) || index < 0 || index >= spriteCount) continue;
+                if (frame.left_indicator == null || frame.right_indicator == null || frame.front_bumper_center == null) continue;
+
+                left[index] = ToPoint(frame.left_indicator, ground);
+                right[index] = ToPoint(frame.right_indicator, ground);
+                bumper[index] = ToPoint(frame.front_bumper_center, ground);
+                filled[index] = true;
+            }
+            foreach (bool f in filled) ok &= f;
+            if (!ok) Debug.LogWarning($"[TestSceneSetupTool] {CarSpriteImportProcessor.PositionsPath}에 빠진 그림이 있어 깜빡이 자리를 계산으로 정합니다.");
+        }
+
+        SetVectorArray(spriteSo.FindProperty("leftIndicatorPoints"), ok ? left : new Vector2[0]);
+        SetVectorArray(spriteSo.FindProperty("rightIndicatorPoints"), ok ? right : new Vector2[0]);
+        SetVectorArray(spriteSo.FindProperty("frontBumperPoints"), ok ? bumper : new Vector2[0]);
+    }
+
+    private static Vector2 ToPoint(CarSpriteImportProcessor.CarPoint point, Vector2 ground)
+    {
+        return new Vector2(point.bottom_left_x - ground.x, point.bottom_left_y - ground.y);
+    }
+
+    private static void SetVectorArray(SerializedProperty property, Vector2[] values)
+    {
+        property.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).vector2Value = values[i];
     }
 }

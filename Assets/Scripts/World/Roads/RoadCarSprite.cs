@@ -31,8 +31,22 @@ public class RoadCarSprite : MonoBehaviour
     [Tooltip("그림 아래 끝에서 차 바닥 중심까지의 높이 (픽셀). 80x80 그림은 가운데(40)보다 약 10픽셀 아래")]
     [SerializeField] private float groundCenterY = 30f;
 
+    // 렌더할 때 함께 내보낸 프레임별 자리 (car_positions.json, 씬을 만들 때 채운다).
+    // 차 바닥 중심에서 본 픽셀 (x 오른쪽, y 위). 그림 장 수와 같으면 위의 모양 계산 대신 이 값을 쓴다
+    [Header("Per-Frame Points (pixels from ground centre)")]
+    [Tooltip("그림마다 왼쪽 깜빡이 자리")]
+    [SerializeField] private Vector2[] leftIndicatorPoints;
+    [Tooltip("그림마다 오른쪽 깜빡이 자리")]
+    [SerializeField] private Vector2[] rightIndicatorPoints;
+    [Tooltip("그림마다 앞 범퍼 가운데 자리")]
+    [SerializeField] private Vector2[] frontBumperPoints;
+
+    /// <summary>램프를 붙일 그림 속 자리. 프레임별 자리가 없으면 forward/left/height 비율로 계산한다</summary>
+    public enum Anchor { None, LeftIndicator, RightIndicator, FrontBumper }
+
     private SpriteRenderer spriteRenderer;
     private float shownHeading; // 지금 보여 주는 그림의 방향 (도, 오른쪽 기준 시계 반대 방향)
+    private int shownIndex = -1;  // 지금 보여 주는 그림 번호
     private Vector2 groundOffset; // 이 오브젝트(그림의 피벗)에서 차 바닥 중심까지 (칸)
 
     // 그림 위에 붙인 램프: 차 길이/폭/높이를 1로 본 자리 (앞 +, 왼쪽 +, 바닥 0 ~ 지붕 1)
@@ -41,6 +55,8 @@ public class RoadCarSprite : MonoBehaviour
         public SpriteRenderer renderer;
         public float forward, left, height;
         public bool alwaysVisible;
+        public Anchor anchor;
+        public Vector2 extraPixels; // 자리에서 더 옮기는 픽셀 (예: 경적 표시는 범퍼보다 위에)
     }
     private readonly List<Lamp> lamps = new List<Lamp>();
 
@@ -63,11 +79,32 @@ public class RoadCarSprite : MonoBehaviour
     /// </summary>
     public void AttachLamp(SpriteRenderer lamp, float forward, float left, float height, bool alwaysVisible)
     {
+        AttachLamp(lamp, Anchor.None, forward, left, height, alwaysVisible, Vector2.zero);
+    }
+
+    /// <summary>
+    /// 램프를 그림 속 정해진 자리(anchor)에 붙인다. 그 자리의 프레임별 값이 없으면 forward/left/height 비율로 계산한다.
+    /// extraPixels만큼 더 옮겨 놓는다.
+    /// </summary>
+    public void AttachLamp(SpriteRenderer lamp, Anchor anchor, float forward, float left, float height, bool alwaysVisible, Vector2 extraPixels)
+    {
         if (lamp == null) return;
         lamp.transform.SetParent(transform, false);
         lamp.transform.localRotation = Quaternion.identity;
-        lamps.Add(new Lamp { renderer = lamp, forward = forward, left = left, height = height, alwaysVisible = alwaysVisible });
+        lamps.Add(new Lamp { renderer = lamp, forward = forward, left = left, height = height, alwaysVisible = alwaysVisible,
+            anchor = anchor, extraPixels = extraPixels });
         PlaceLamps();
+    }
+
+    private Vector2[] PointsFor(Anchor anchor)
+    {
+        switch (anchor)
+        {
+            case Anchor.LeftIndicator: return leftIndicatorPoints;
+            case Anchor.RightIndicator: return rightIndicatorPoints;
+            case Anchor.FrontBumper: return frontBumperPoints;
+            default: return null;
+        }
     }
 
     private void Apply()
@@ -86,6 +123,7 @@ public class RoadCarSprite : MonoBehaviour
             int index = Mathf.RoundToInt(heading / step);
             index = ((index % count) + count) % count;
             shownHeading = index * step; // 램프는 그림과 같은 방향 기준으로 놓는다
+            shownIndex = index;
 
             Sprite sprite = directionSprites[index];
             if (sprite != null && spriteRenderer.sprite != sprite) spriteRenderer.sprite = sprite;
@@ -134,12 +172,25 @@ public class RoadCarSprite : MonoBehaviour
         {
             if (lamp.renderer == null) continue;
 
-            float u = lamp.forward * footprintLength;
-            float v = lamp.left * footprintWidth;
-            float groundX = u * cos - v * sin;
-            float groundY = u * sin + v * cos;
-            float x = groundX;
-            float y = groundY * groundScaleY + lamp.height * bodyHeight;
+            float x, y;
+            Vector2[] points = PointsFor(lamp.anchor);
+            if (points != null && shownIndex >= 0 && directionSprites != null && points.Length == directionSprites.Length)
+            {
+                // 렌더할 때 기록한 자리
+                x = points[shownIndex].x;
+                y = points[shownIndex].y;
+            }
+            else
+            {
+                float u = lamp.forward * footprintLength;
+                float v = lamp.left * footprintWidth;
+                float groundX = u * cos - v * sin;
+                float groundY = u * sin + v * cos;
+                x = groundX;
+                y = groundY * groundScaleY + lamp.height * bodyHeight;
+            }
+            x += lamp.extraPixels.x;
+            y += lamp.extraPixels.y;
 
             // 화면 아래(카메라 쪽)를 향한 면에 있는 램프만 보인다
             bool frontFacesCamera = lamp.forward > 0f && sin < -0.05f;
