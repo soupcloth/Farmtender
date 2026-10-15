@@ -1673,7 +1673,8 @@ public static partial class TestSceneSetupTool
     private const float PubExteriorX = -16f;
     private const float PubExteriorY = 9.5f;
     // 건물 중심에서 주차장 입구 통로(동쪽)까지의 거리. 출구 통로(서쪽)는 같은 거리만큼 왼쪽
-    private const float PubLotEnterOffsetX = 9.75f; // 긴 차(픽업)가 끝 칸으로 꺾어 들 때 반대쪽 통로를 건드리지 않을 만큼
+    private const float PubLotEnterOffsetX = 8.75f; // 동쪽 입구 통로 (더 동쪽이면 교차로 정지선에 너무 가까워 펍에 들르는 길이 생기지 않는다)
+    private const float PubLotExitOffsetX = 9.75f;  // 서쪽 출구 통로: 긴 차(픽업)가 서쪽 끝 칸으로 꺾어 들 때 출구 통로의 차를 건드리지 않을 만큼
 
     private static void SetupPubArea(GameObject player)
     {
@@ -1914,7 +1915,7 @@ public static partial class TestSceneSetupTool
 
         GameObject exitNode = new GameObject("Exit_Node");
         exitNode.transform.SetParent(parkingMgrObj.transform);
-        exitNode.transform.localPosition = new Vector3(-PubLotEnterOffsetX, 0f, 0f); // 서쪽 출구 통로 (건물 중심에서 왼쪽으로)
+        exitNode.transform.localPosition = new Vector3(-PubLotExitOffsetX, 0f, 0f); // 서쪽 출구 통로 (건물 중심에서 왼쪽으로)
         parkingMgr.exitNode = exitNode.transform;
 
         BuildParkingLot(parkingMgrObj.transform, parkingMgr);
@@ -1939,7 +1940,7 @@ public static partial class TestSceneSetupTool
         const float MidBlockBottom = 19.05f, MidBlockTop = 26.45f, MidDivideY = 22.75f;
         const float LaneSouthY = 16.05f, LaneNorthY = 29.45f;
         const float RowBY = 20.9f, RowAY = 24.6f;
-        // 입/출구 통로 x: 주차 블록 바깥 선(중심 ±7.5)에서 2.25칸 바깥
+        // 입/출구 통로 x: 주차 블록 바깥 선(중심 ±7.5)에서 입구는 1.25칸, 출구는 2.25칸 바깥
         float centerX = PubExteriorX;
         float enterCorridorX = centerX + PubLotEnterOffsetX;
 
