@@ -26,6 +26,10 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [SerializeField] private float blinkerSide = 0.4f;
     [Tooltip("방향별 그림을 쓰는 차: 깜빡이 크기 (픽셀)")]
     [SerializeField] private int blinkerPixels = 2;
+    [Tooltip("깜빡이·경적 표시 재질. 조명을 받지 않는(Unlit) 재질이면 밤에도 어두워지지 않는다")]
+    [SerializeField] private Material lampMaterial;
+    [Tooltip("깜빡이가 켜질 때 함께 켜는 빛 (Light2D가 붙은 꺼 둔 오브젝트). 주변 차체와 땅을 물들여 잘 보이게 한다")]
+    [SerializeField] private GameObject blinkerGlow;
 
     [Header("Debug Drawing")]
     [Tooltip("씬 화면에 남은 경로와 지금 따라가는 기준점을 그린다")]
@@ -166,6 +170,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             Vector3 size = new Vector3(blinkerPixels, blinkerPixels, 1f) / 16f;
             blinkerLeft.transform.localScale = size;
             blinkerRight.transform.localScale = size;
+            AddGlow(blinkerLeft);
+            AddGlow(blinkerRight);
             // 그림에 깜빡이 자리 기록(car_positions.json)이 있으면 그 자리, 없으면 아래 비율로 계산한 자리
             carSprite.AttachLamp(blinkerLeft.GetComponent<SpriteRenderer>(), RoadCarSprite.Anchor.LeftIndicator,
                 blinkerForward, blinkerSide, blinkerHeight, false, Vector2.zero);
@@ -186,6 +192,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         obj.transform.SetParent(transform, false);
         SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
         if (lampSprite != null) sr.sprite = lampSprite;
+        if (lampMaterial != null) sr.sharedMaterial = lampMaterial;
         if (bodyRenderer != null)
         {
             if (sr.sprite == null) sr.sprite = bodyRenderer.sprite;
@@ -196,6 +203,18 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         sr.color = color;
         obj.SetActive(false);
         return obj;
+    }
+
+    // 깜빡이에 빛을 붙인다 (깜빡이와 함께 켜지고 꺼진다). 깜빡이의 작은 배율을 받지 않게 되돌려 둔다
+    private void AddGlow(GameObject lamp)
+    {
+        if (blinkerGlow == null) return;
+        GameObject glow = Instantiate(blinkerGlow, lamp.transform, false);
+        glow.name = "Glow";
+        glow.transform.localPosition = Vector3.zero;
+        Vector3 scale = lamp.transform.localScale;
+        glow.transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, scale.x), 1f / Mathf.Max(0.0001f, scale.y), 1f);
+        glow.SetActive(true);
     }
 
     // 차 크기(충돌 상자)를 1로 본 위치와 크기로 놓는다. 차 오브젝트의 배율이 1이든 차 크기만큼이든 같은 자리에 온다

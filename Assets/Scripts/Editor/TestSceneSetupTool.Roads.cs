@@ -93,6 +93,11 @@ public static partial class TestSceneSetupTool
         RoadCar roadCar = template.AddComponent<RoadCar>();
         SerializedObject carSo = new SerializedObject(roadCar);
         carSo.FindProperty("lampSprite").objectReferenceValue = GetOrCreateSquareSprite();
+        // 깜빡이는 조명을 받지 않는 재질로 늘 밝게, 켜질 때는 작은 주황 빛이 차체와 땅을 물들인다
+        carSo.FindProperty("lampMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(
+            "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat");
+        carSo.FindProperty("blinkerColor").colorValue = new Color(1f, 0.7f, 0.1f, 1f);
+        carSo.FindProperty("blinkerGlow").objectReferenceValue = CreateBlinkerGlow(template.transform);
         carSo.ApplyModifiedProperties();
 
         RoadCarSpawner spawner = graphObj.AddComponent<RoadCarSpawner>();
@@ -188,5 +193,21 @@ public static partial class TestSceneSetupTool
     {
         property.arraySize = values.Length;
         for (int i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).vector2Value = values[i];
+    }
+
+    // 깜빡이 빛의 원본 (꺼 둔 상태로 차 원본 안에 둔다. 차가 깜빡이를 만들 때 복사해 붙인다)
+    private static GameObject CreateBlinkerGlow(Transform parent)
+    {
+        GameObject glow = new GameObject("Blinker_Glow");
+        glow.transform.SetParent(parent, false);
+        UnityEngine.Rendering.Universal.Light2D light = glow.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+        light.color = new Color(1f, 0.6f, 0.1f);
+        light.intensity = 1.6f;
+        light.pointLightInnerRadius = 0.1f;
+        light.pointLightOuterRadius = 1.3f;
+        light.shadowsEnabled = false;
+        glow.SetActive(false);
+        return glow;
     }
 }
