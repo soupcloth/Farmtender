@@ -18,6 +18,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [SerializeField] private Color blinkerColor = new Color(1f, 0.75f, 0.1f, 1f);
     [Tooltip("깜빡이와 경적 표시에 쓰는 네모 그림 (비워 두면 차 그림을 줄여 쓴다)")]
     [SerializeField] private Sprite lampSprite;
+    [Tooltip("방향별 그림을 쓰는 차: 깜빡이의 앞쪽 위치 (0.5가 앞 범퍼 끝, 0이 차 가운데). 테두리 선 안쪽에 오게 조금 들인다")]
+    [SerializeField] private float blinkerForward = 0.47f;
     [Tooltip("방향별 그림을 쓰는 차: 깜빡이 높이 (차 바닥 0 ~ 지붕 1)")]
     [SerializeField] private float blinkerHeight = 0.45f;
     [Tooltip("방향별 그림을 쓰는 차: 깜빡이를 옆면에서 안쪽으로 들이는 정도 (0.5가 옆면, 0이 가운데)")]
@@ -163,8 +165,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             Vector3 size = new Vector3(blinkerPixels, blinkerPixels, 1f) / 16f;
             blinkerLeft.transform.localScale = size;
             blinkerRight.transform.localScale = size;
-            carSprite.AttachLamp(blinkerLeft.GetComponent<SpriteRenderer>(), 0.5f, blinkerSide, blinkerHeight, false);
-            carSprite.AttachLamp(blinkerRight.GetComponent<SpriteRenderer>(), 0.5f, -blinkerSide, blinkerHeight, false);
+            carSprite.AttachLamp(blinkerLeft.GetComponent<SpriteRenderer>(), blinkerForward, blinkerSide, blinkerHeight, false);
+            carSprite.AttachLamp(blinkerRight.GetComponent<SpriteRenderer>(), blinkerForward, -blinkerSide, blinkerHeight, false);
         }
         else
         {

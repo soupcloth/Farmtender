@@ -17,19 +17,19 @@ public class RoadCarSprite : MonoBehaviour
 
     // 그림 속 차의 모양 (픽셀). 차 바닥 한가운데가 차의 위치(충돌 상자 중심)에 오도록 그림을 놓는다.
     // 그림의 피벗이 어디에 있든(가져오기 설정이 아직 안 바뀌었어도) 바닥 중심을 기준으로 맞춘다.
-    // 지금 값은 80x80 그림 64장의 외곽을 재어 맞춘 것이다: 위에서 내려다본 차는 길이 약 53 x 폭 약 24픽셀,
+    // 지금 값은 80x80 그림 64장의 외곽을 재어 맞춘 것이다: 위에서 내려다본 차는 길이 약 53 x 폭 약 26픽셀,
     // 카메라는 약 28도 내려다보고, 차 높이는 화면에서 약 18픽셀로 보인다.
     [Header("Picture Geometry (pixels)")]
     [Tooltip("위에서 내려다본 차 길이 (픽셀)")]
-    [SerializeField] private float footprintLength = 52.7f;
+    [SerializeField] private float footprintLength = 52.9f;
     [Tooltip("위에서 내려다본 차 폭 (픽셀)")]
-    [SerializeField] private float footprintWidth = 24.2f;
+    [SerializeField] private float footprintWidth = 25.6f;
     [Tooltip("땅이 화면에서 줄어 보이는 비율 (카메라가 내려다보는 각도의 사인값)")]
-    [SerializeField] private float groundScaleY = 0.468f;
+    [SerializeField] private float groundScaleY = 0.473f;
     [Tooltip("차 지붕까지의 높이가 화면에서 보이는 길이 (픽셀)")]
-    [SerializeField] private float bodyHeight = 17.8f;
-    [Tooltip("그림 아래 끝에서 차 바닥 중심까지의 높이 (픽셀). 80x80 그림은 가운데(40)보다 약 9픽셀 아래")]
-    [SerializeField] private float groundCenterY = 31f;
+    [SerializeField] private float bodyHeight = 18.4f;
+    [Tooltip("그림 아래 끝에서 차 바닥 중심까지의 높이 (픽셀). 80x80 그림은 가운데(40)보다 약 10픽셀 아래")]
+    [SerializeField] private float groundCenterY = 30f;
 
     private SpriteRenderer spriteRenderer;
     private float shownHeading; // 지금 보여 주는 그림의 방향 (도, 오른쪽 기준 시계 반대 방향)
