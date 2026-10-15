@@ -100,7 +100,7 @@ public static partial class TestSceneSetupTool
     }
 
     // 방향별 차 그림: Assets/Sprites/Cars/car_00.png부터 번호 순서대로.
-    // 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 돈다 (32장이면 11.25도 간격)
+    // 0번이 오른쪽(동쪽)을 보고, 번호가 늘수록 시계 반대 방향으로 돈다 (장 수는 파일 개수대로: 64장이면 5.625도 간격)
     private const string CarSpriteFolder = "Assets/Sprites/Cars";
 
     private static Sprite[] LoadCarDirectionSprites()
@@ -119,7 +119,7 @@ public static partial class TestSceneSetupTool
         }
 
         // 가져오기 설정(픽셀 아트, 16 PPU, 반투명 가장자리 정리)은 CarSpriteImportProcessor가 맡는다.
-        // 여기서 다시 가져오지 않는다 (씬을 만들 때마다 32장을 다시 가져오면 느리다)
+        // 여기서 다시 가져오지 않는다 (씬을 만들 때마다 수십 장을 다시 가져오면 느리다)
         Sprite[] sprites = new Sprite[paths.Count];
         for (int i = 0; i < paths.Count; i++)
         {
