@@ -27,7 +27,7 @@ Assets/Scripts/
 ├── Camera/       CameraController
 ├── Core/         인터페이스 (IHonkListener, IDrivableCar)
 ├── Editor/       TestSceneSetupTool (partial 파일 여러 개: Brewery, PubBar, PubWalls, PubNorthDoor,
-│                 KegDelivery, Lighting, Roads, TabletHud, TabletApps)
+│                 KegDelivery, Lighting, Roads, Sidewalks, TabletHud, TabletApps)
 ├── Farming/      FarmingManager, CropNode, TileIndicator
 ├── Interaction/  IInteractable, ISecondaryInteractable
 ├── Inventory/    InventoryManager, ItemData
@@ -64,6 +64,8 @@ Assets/Scripts/
 ### 맵 배치
 
 - 도로: (0.5, 0.5)에서 만나는 십자 도로, 폭 5칸, 맵 끝 ±40. 우측 통행, 차선은 중심선에서 ±1.25. 정지선은 교차로 중심에서 5.5칸.
+- 도보: 모든 도로 양옆에 폭 1칸(타일 -3, +3), 펍 정문 앞까지 이어진다. 횡단보도는 교차로 네 갈래의 정지선 앞(교차로 쪽)과
+  펍 주차장 입구·출구 통로가 도보를 지나는 곳에 있다. 자리는 `TestSceneSetupTool.Sidewalks.cs` 한 곳에서 정한다.
 - 펍 건물과 주차장 전체는 `TestSceneSetupTool.cs`의 `PubExteriorX` 하나를 기준으로 따라 움직입니다.
   위치를 바꿀 때 개별 좌표를 고치지 말고 이 값을 고칩니다.
 - 펍 실내는 (100, 100), 지하 양조장은 (100, 50)에 따로 있고 포탈(TeleportPortal)로 오갑니다.

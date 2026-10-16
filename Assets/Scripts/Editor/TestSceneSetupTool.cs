@@ -207,6 +207,7 @@ public static partial class TestSceneSetupTool
         Tile grassTile = GetOrCreateTile("GrassTile", new Color(0.3f, 0.7f, 0.3f)); // 초록색 (경작가능)
         Tile dirtTile = GetOrCreateTile("DirtTile", new Color(0.5f, 0.35f, 0.15f)); // 갈색 (경작결과)
         Tile pathTile = GetOrCreateTile("PathTile", new Color(0.6f, 0.6f, 0.6f)); // 회색 (경작불가)
+        Tile sidewalkTile = GetSidewalkTile(); // 밝은 회색 보행자 도보 (경작불가). 자리는 TestSceneSetupTool.Sidewalks.cs
 
         for (int x = -40; x <= 40; x++)
         {
@@ -220,7 +221,15 @@ public static partial class TestSceneSetupTool
                 // (좌우 통로와 위쪽 통로가 각각 포장된 띠의 한가운데에 온다)
                 bool isPubArea = (x >= PubExteriorX - 10f && x <= PubExteriorX + 9f && y >= 2 && y <= 32);
 
-                if (isMainPath || isPubArea)
+                if (isMainPath)
+                {
+                    groundTilemap.SetTile(new Vector3Int(x, y, 0), pathTile);
+                }
+                else if (IsSidewalkTile(x, y))
+                {
+                    groundTilemap.SetTile(new Vector3Int(x, y, 0), sidewalkTile); // 도로 양옆 도보 (펍 앞도 도보가 지나간다)
+                }
+                else if (isPubArea)
                 {
                     groundTilemap.SetTile(new Vector3Int(x, y, 0), pathTile);
                 }
@@ -2062,6 +2071,9 @@ public static partial class TestSceneSetupTool
         CreateStopLine("StopLine_Down", new Vector2(-0.75f, 0.5f + stop), new Vector2(2.5f, 0.4f));
         CreateStopLine("StopLine_Right", new Vector2(0.5f - stop, -0.75f), new Vector2(0.4f, 2.5f));
         CreateStopLine("StopLine_Left", new Vector2(0.5f + stop, 1.75f), new Vector2(0.4f, 2.5f));
+
+        // 정지선 앞(교차로 쪽) 횡단보도와 펍 주차장 입구·출구의 횡단보도. 코드는 TestSceneSetupTool.Sidewalks.cs
+        BuildCrosswalks(intersectionMain.transform);
 
         // 2. 도로 지도(차가 따라갈 차선과 교차로 연결)와 차 생성기. 코드는 TestSceneSetupTool.Roads.cs
         BuildRoadGraph(carSystem.transform);
