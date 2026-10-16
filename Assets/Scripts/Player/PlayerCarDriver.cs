@@ -6,6 +6,8 @@ using UnityEngine;
 ///  - W/↑ 가속, S/↓ 브레이크→후진, A/D(←/→) 조향, Space 핸드브레이크
 ///  - 운전 중 E: 하차 (속도가 충분히 줄었을 때만). 내린 차는 원래 가려던 도로로 복귀해 AI 주행을 이어간다.
 /// 이동은 자전거 모델(앞바퀴 조향)이라 속도가 있어야 방향이 바뀌고, 후진하면 조향이 반대로 먹는다.
+/// 운전하는 동안 그 차는 물리엔진이 움직이는 차(Dynamic)가 된다: 벽이나 다른 차에 부딪히면 막히고 살짝 튕기며,
+/// 핸드브레이크를 당기면 옆으로 미끄러진다. 내리면 원래대로(Kinematic) 돌아가 AI가 다시 몬다.
 /// </summary>
 public class PlayerCarDriver : MonoBehaviour
 {
@@ -29,6 +31,18 @@ public class PlayerCarDriver : MonoBehaviour
     [Tooltip("차 길이 대비 축간거리 비율")]
     [SerializeField, Range(0.3f, 1f)] private float wheelbaseRatio = 0.6f;
 
+    [Header("Physics (운전하는 동안)")]
+    [Tooltip("운전하는 동안 차의 질량. 거위 같은 가벼운 물체는 밀어내고, AI 차(움직이지 않는 물체로 취급)에는 막힌다")]
+    [SerializeField] private float carMass = 20f;
+    [Tooltip("옆으로 미끄러지는 속도를 줄이는 정도 (클수록 바닥을 꽉 잡는다)")]
+    [SerializeField] private float lateralGrip = 14f;
+    [Tooltip("핸드브레이크를 당겼을 때의 옆 미끄러짐 억제 (작을수록 많이 미끄러진다)")]
+    [SerializeField] private float handbrakeGrip = 2.5f;
+    [Tooltip("부딪혔을 때 튕기는 정도 (0 = 튕기지 않음)")]
+    [SerializeField, Range(0f, 1f)] private float bounciness = 0.2f;
+    [Tooltip("벽이나 다른 차에 스칠 때의 마찰 (작을수록 미끄러지듯 스쳐 지나간다)")]
+    [SerializeField, Range(0f, 1f)] private float contactFriction = 0.15f;
+
     [Header("Camera")]
     [SerializeField] private float drivingCameraSmoothTime = 0.25f;
 
@@ -42,6 +56,11 @@ public class PlayerCarDriver : MonoBehaviour
     private Component drivenCarObject; // 같은 차의 컴포넌트 (차가 사라졌는지 확인하는 데 쓴다)
     private Rigidbody2D carRb;
     private BoxCollider2D carCol;
+    // 탈 때 바꾼 차의 물리 설정 (내릴 때 되돌린다)
+    private RigidbodyType2D savedBodyType;
+    private float savedMass;
+    private PhysicsMaterial2D savedMaterial;
+    private PhysicsMaterial2D drivingMaterial;
     private CameraController cam;
     private Transform previousCameraTarget;
     private float previousCameraSmoothTime;
@@ -137,7 +156,9 @@ public class PlayerCarDriver : MonoBehaviour
 
         float dt = Time.fixedDeltaTime;
 
-        // ── 속도 ──
+        // ── 속도: 실제로 움직이는 앞뒤 속도에서 이어 간다 (벽에 부딪혀 멈췄으면 0부터) ──
+        speed = Vector2.Dot(carRb.linearVelocity, AngleToUp(carRb.rotation));
+
         if (throttleInput > 0f)
             speed += (speed < 0f ? brakeDeceleration : acceleration) * dt;
         else if (throttleInput < 0f)
@@ -160,34 +181,18 @@ public class PlayerCarDriver : MonoBehaviour
         float wheelbase = Mathf.Max(0.5f, size.y * wheelbaseRatio);
         float yawRateDeg = (speed / wheelbase) * Mathf.Tan(steerAngle * Mathf.Deg2Rad) * Mathf.Rad2Deg;
 
+        // ── 물리엔진에 속도로 넘긴다: 앞뒤로는 위에서 정한 속도, 옆으로는 바퀴가 잡아 주는 만큼 줄인다 ──
+        // (부딪힘은 물리엔진이 처리한다. 벽에 막히면 실제 속도가 줄고, 다음 프레임에 그 속도에서 이어 간다)
         float curAngle = carRb.rotation;
-        float newAngle = curAngle + yawRateDeg * dt;
+        Vector2 forward = AngleToUp(curAngle);
+        Vector2 right = new Vector2(forward.y, -forward.x);
+        float lateral = Vector2.Dot(carRb.linearVelocity, right);
+        lateral *= Mathf.Exp(-(handbrakeInput ? handbrakeGrip : lateralGrip) * dt);
 
-        Vector2 curPos = carRb.position;
-        Vector2 forward = AngleToUp(newAngle);
-        Vector2 newPos = curPos + forward * (speed * dt);
-
-        // ── 충돌: 벽/건물/다른 차에 겹치게 되는 이동은 거부한다 (이미 겹쳐 있으면 빠져나올 수 있게 허용) ──
-        bool alreadyOverlapping = IsBlocked(curPos, curAngle, size);
-        if (!alreadyOverlapping && IsBlocked(newPos, newAngle, size))
-        {
-            // 회전 없이 직진만이라도 가능한지 시도 (벽을 스치듯 지나가는 경우)
-            Vector2 slidePos = curPos + AngleToUp(curAngle) * (speed * dt);
-            if (!IsBlocked(slidePos, curAngle, size))
-            {
-                newPos = slidePos;
-                newAngle = curAngle;
-            }
-            else
-            {
-                newPos = curPos;
-                newAngle = curAngle;
-                speed = 0f;
-            }
-        }
-
-        carRb.MovePosition(newPos);
-        carRb.MoveRotation(newAngle);
+        carRb.angularVelocity = yawRateDeg;
+        carRb.linearVelocity = forward * speed + right * lateral;
+        Vector2 newPos = carRb.position;
+        float newAngle = curAngle;
 
         // 다른 차들이 이 차의 방향과 속도를 참고하므로 알려 준다
         drivenCar.OnPlayerDriving(AngleToUp(newAngle), speed);
@@ -216,6 +221,7 @@ public class PlayerCarDriver : MonoBehaviour
         carCol = car.GetComponent<BoxCollider2D>();
         speed = 0f;
         steerAngle = 0f;
+        MakeCarDynamic(true);
 
         SetPlayerVisible(false);
 
@@ -255,7 +261,7 @@ public class PlayerCarDriver : MonoBehaviour
     {
         if (drivenCarObject != null)
         {
-            if (carRb != null) carRb.linearVelocity = Vector2.zero;
+            MakeCarDynamic(false); // AI가 다시 몰 수 있게 원래 물리 설정으로 (속도도 0)
             drivenCar.EndPlayerControl(); // 도로 차선으로 복귀해 스스로 주행을 이어 간다 (갈 수 없는 곳이면 그 자리에 선다)
         }
 
@@ -276,6 +282,39 @@ public class PlayerCarDriver : MonoBehaviour
         steerAngle = 0f;
         isDriving = false;
         ClearDriveInput();
+    }
+
+    /// <summary>
+    /// 운전하는 동안 차를 물리엔진이 움직이는 차(Dynamic)로 바꾼다. false면 탈 때의 설정으로 되돌리고 멈춘다.
+    /// </summary>
+    private void MakeCarDynamic(bool dynamic)
+    {
+        if (carRb == null) return;
+
+        if (dynamic)
+        {
+            savedBodyType = carRb.bodyType;
+            savedMass = carRb.mass;
+            savedMaterial = carCol != null ? carCol.sharedMaterial : null;
+            if (drivingMaterial == null) drivingMaterial = new PhysicsMaterial2D("PlayerCar") { bounciness = bounciness, friction = contactFriction };
+
+            carRb.bodyType = RigidbodyType2D.Dynamic;
+            carRb.gravityScale = 0f;
+            carRb.mass = carMass;
+            carRb.linearDamping = 0f;
+            carRb.angularDamping = 0f;
+            carRb.interpolation = RigidbodyInterpolation2D.Interpolate;
+            carRb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            if (carCol != null) carCol.sharedMaterial = drivingMaterial;
+        }
+        else
+        {
+            carRb.linearVelocity = Vector2.zero;
+            carRb.angularVelocity = 0f;
+            carRb.bodyType = savedBodyType;
+            if (savedBodyType == RigidbodyType2D.Dynamic) carRb.mass = savedMass;
+            if (carCol != null) carCol.sharedMaterial = savedMaterial;
+        }
     }
 
     private void SetPlayerVisible(bool visible)
@@ -399,18 +438,6 @@ public class PlayerCarDriver : MonoBehaviour
     {
         float r = angleDeg * Mathf.Deg2Rad;
         return new Vector2(-Mathf.Sin(r), Mathf.Cos(r));
-    }
-
-    private bool IsBlocked(Vector2 pos, float angleDeg, Vector2 size)
-    {
-        Collider2D[] hits = Physics2D.OverlapBoxAll(pos, size * 0.92f, angleDeg);
-        foreach (Collider2D h in hits)
-        {
-            if (h == null || h.isTrigger || h == carCol) continue;
-            if (h.transform.IsChildOf(transform)) continue; // 플레이어 본인
-            return true;
-        }
-        return false;
     }
 
     private bool IsCircleBlocked(Vector2 pos, float radius)
