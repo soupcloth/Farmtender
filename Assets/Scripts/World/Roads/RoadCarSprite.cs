@@ -12,8 +12,12 @@ public class RoadCarSprite : MonoBehaviour
 {
     [Tooltip("보여 줄 차 모델 (방향별 그림과 깜빡이 자리). 차 생성기가 만들 때 모델을 골라 SetModel로 바꾼다")]
     [SerializeField] private RoadCarModel model = new RoadCarModel();
-    [Tooltip("그림 위치를 이 값의 픽셀 격자에 맞춘다 (그림의 Pixels Per Unit과 같게). 0이면 맞추지 않는다")]
-    [SerializeField] private float pixelsPerUnit = 16f;
+    [Tooltip("그림 위치를 이 값의 픽셀 격자에 맞춘다 (그림의 Pixels Per Unit과 같게). 0이면 맞추지 않는다.
+" +
+             "카메라는 픽셀 격자에 맞춰 움직이지 않으므로, 맞추면 달리는 차가 화면에서 1픽셀씩 끊겨 떨려 보인다")]
+    [SerializeField] private float pixelsPerUnit = 0f;
+    [Tooltip("그림의 Pixels Per Unit (깜빡이 자리를 픽셀에서 칸으로 바꿀 때 쓴다)")]
+    [SerializeField] private float spritePixelsPerUnit = 16f;
 
     // 그림 속 차의 모양 (픽셀). 모델에 그림마다의 깜빡이 자리가 없을 때만 쓴다. 차 바닥 한가운데가 차의 위치(충돌 상자 중심)에 오도록 그림을 놓는다.
     // 그림의 피벗이 어디에 있든(가져오기 설정이 아직 안 바뀌었어도) 바닥 중심을 기준으로 맞춘다.
@@ -133,9 +137,9 @@ public class RoadCarSprite : MonoBehaviour
             shownHeading = heading;
         }
 
-        // 그림의 바닥 중심이 차의 위치에 오게 놓는다. 픽셀이 반 칸씩 어긋나 번져 보이지 않게
-        // 그림 위치를 픽셀 격자에 맞춘다 (차 자체의 위치는 그대로)
-        float ppu = pixelsPerUnit > 0f ? pixelsPerUnit : 16f;
+        // 그림의 바닥 중심이 차의 위치에 오게 놓는다. pixelsPerUnit을 주면 그림 위치를 픽셀 격자에 맞춘다
+        // (차 자체의 위치는 그대로. 기본은 맞추지 않는다: 카메라가 격자를 따르지 않아 오히려 떨려 보인다)
+        float ppu = spritePixelsPerUnit > 0f ? spritePixelsPerUnit : 16f;
         Sprite shown = spriteRenderer.sprite;
         Vector2 groundPixels = Vector2.zero;
         if (shown != null && model != null && model.HasSprites)
@@ -166,7 +170,7 @@ public class RoadCarSprite : MonoBehaviour
 
         float radians = shownHeading * Mathf.Deg2Rad;
         float cos = Mathf.Cos(radians), sin = Mathf.Sin(radians);
-        float ppu = pixelsPerUnit > 0f ? pixelsPerUnit : 16f;
+        float ppu = spritePixelsPerUnit > 0f ? spritePixelsPerUnit : 16f;
 
         foreach (Lamp lamp in lamps)
         {
