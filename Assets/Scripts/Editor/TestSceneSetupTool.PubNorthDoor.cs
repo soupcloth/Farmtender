@@ -40,10 +40,10 @@ public static partial class TestSceneSetupTool
             CreateFrontPiece(outsideDoor.transform, "Handle_" + sideName, new Vector2(side * 0.25f, 0.1f), new Vector2(0.12f, 0.45f), new Color(0.85f, 0.7f, 0.3f), 3);
         }
 
-        // 펍에서 나왔을 때 서는 자리: 문 바로 위 (주차장 아래쪽 통로 앞)
+        // 펍에서 나왔을 때 서는 자리: 문 바로 위 (건물과 주차장 아래쪽 통로 사이의 좁은 틈)
         GameObject spawnLot = new GameObject("Spawn_Lot");
         spawnLot.transform.SetParent(pubExterior, false);
-        spawnLot.transform.localPosition = new Vector3(outsideX, buildingTop + 1.1f, 0f);
+        spawnLot.transform.localPosition = new Vector3(outsideX, buildingTop + 0.55f, 0f);
 
         // ── 실내: 북쪽 벽 정면(벽지)에 그린 문. 벽 앞(바닥 끝)에 서서 E를 누르면 나간다 ──
         float insideX = -PubRoomHalfWidth + PubRoomHalfWidth * 2f * PubNorthDoorFraction;

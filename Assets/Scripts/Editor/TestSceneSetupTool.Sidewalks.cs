@@ -1,13 +1,15 @@
 using UnityEngine;
 
 // 보행자 도보와 횡단보도.
-// 도보: 각 도로의 양옆에 폭 1칸으로 맵 끝까지 깐다 (바닥 타일맵에 칠한다. 잔디가 아니라 경작할 수 없다).
-// 횡단보도: 교차로의 네 갈래마다 정지선과 교차로 사이에 깐다 (흰 줄무늬). 펍 앞 도보가 주차장 입구·출구 통로를 지나는 곳에도 깐다.
+// 도보: 각 도로의 양옆에 폭 3칸으로 맵 끝까지 깐다 (바닥 타일맵에 칠한다. 잔디가 아니라 경작할 수 없다).
+// 횡단보도: 교차로의 네 갈래마다 정지선과 교차로 사이에 깐다 (흰 줄무늬, 도보 줄과 같은 폭).
+// 펍 주차장 입구·출구 통로는 도보를 끊고 차가 다니는 바닥으로 두고, 도보가 지나가는 자리에 횡단보도 줄만 긋는다.
 // 나중에 NPC가 걸어 다닐 길이 되므로, 도보와 횡단보도의 자리는 여기 한 곳에서 정한다.
 public static partial class TestSceneSetupTool
 {
-    private const int SidewalkOffset = 3;          // 도로 중심 칸(0)에서 도보 칸까지 (도로는 -2 ~ 2칸, 도보는 -3칸과 +3칸)
-    private const float CrosswalkWidth = 1.5f;     // 횡단보도의 폭 (차가 지나가는 방향으로의 길이)
+    private const int SidewalkOffset = 3;          // 도로 중심 칸(0)에서 도보가 시작하는 칸 (도로는 -2 ~ 2칸)
+    private const int SidewalkWidth = 3;           // 도보 폭 (칸). 도보는 3 ~ 5칸과 -3 ~ -5칸
+    private const float PubCorridorHalfWidth = 1.5f; // 펍 주차장 입구·출구 통로의 반폭 (도보를 끊는 폭)
     private const float CrosswalkStripe = 0.3f;    // 줄무늬 한 줄의 두께
     private const float CrosswalkSpacing = 0.65f;  // 줄무늬 사이 간격 (줄 중심에서 다음 줄 중심까지)
     private static readonly Color SidewalkColor = new Color(0.74f, 0.72f, 0.68f);
@@ -17,12 +19,24 @@ public static partial class TestSceneSetupTool
     /// </summary>
     private static bool IsSidewalkTile(int x, int y)
     {
-        if (x == -SidewalkOffset || x == SidewalkOffset) return true;
-        if (y == -SidewalkOffset || y == SidewalkOffset) return true;
+        bool column = InBand(x), row = InBand(y);
+        if (!column && !row) return false;
 
-        // 펍 정문(건물 아래쪽 가운데, 폭 3칸) 앞: 도로 옆 도보에서 문까지 한 줄
-        int doorLeft = Mathf.FloorToInt(PubExteriorX) - 2, doorRight = Mathf.FloorToInt(PubExteriorX) + 1;
-        return y == SidewalkOffset + 1 && x >= doorLeft && x <= doorRight;
+        // 펍 주차장 입구·출구 통로가 위쪽 도보를 지나는 곳은 차가 다니는 바닥으로 둔다 (횡단보도 줄만 긋는다)
+        if (row && y > 0 && !column)
+        {
+            float cx = x + 0.5f;
+            if (Mathf.Abs(cx - (PubExteriorX + PubLotEnterOffsetX)) < PubCorridorHalfWidth) return false;
+            if (Mathf.Abs(cx - (PubExteriorX - PubLotEnterOffsetX)) < PubCorridorHalfWidth) return false;
+        }
+        return true;
+    }
+
+    // 도로 옆 도보 띠 안의 칸인지 (도로 중심 칸에서 SidewalkOffset ~ SidewalkOffset + SidewalkWidth - 1칸)
+    private static bool InBand(int v)
+    {
+        int d = Mathf.Abs(v);
+        return d >= SidewalkOffset && d < SidewalkOffset + SidewalkWidth;
     }
 
     private static UnityEngine.Tilemaps.Tile GetSidewalkTile()
@@ -42,9 +56,9 @@ public static partial class TestSceneSetupTool
         const float center = 0.5f;      // 교차로 중심 (RoadCenter)
         const float roadHalf = 2.5f;    // 도로 폭의 절반
         float stop = new RoadGraphBuilder().stopDistance;
-        // 교차로 쪽 끝은 도보 칸 바깥 선, 정지선 쪽 끝은 정지선(두께 0.4)에서 0.3칸 앞
-        float inner = roadHalf + 1f;
-        float outer = Mathf.Min(stop - 0.5f, inner + CrosswalkWidth);
+        // 건너는 도보 띠(교차로 중심에서 2.5 ~ 5.5칸)와 같은 자리. 정지선(두께 0.4) 쪽 끝은 정지선에 닿지 않게 조금 앞에서 끝낸다
+        float inner = roadHalf;
+        float outer = Mathf.Min(stop - 0.25f, roadHalf + SidewalkWidth);
         float mid = (inner + outer) * 0.5f;
         float depth = outer - inner;
 
@@ -54,11 +68,20 @@ public static partial class TestSceneSetupTool
         CreateCrosswalk(root, "Crosswalk_North", new Vector2(center, center + mid), depth, 2f * roadHalf, true);
         CreateCrosswalk(root, "Crosswalk_South", new Vector2(center, center - mid), depth, 2f * roadHalf, true);
 
-        // 펍 앞 도보(가로 도로 위쪽 도보 줄)가 주차장 입구·출구 통로를 지나는 곳. 차는 위아래로 지나가고 사람은 옆으로 건넌다
-        float sidewalkY = SidewalkOffset + 0.5f;
-        const float corridorWidth = 3f;
-        CreateCrosswalk(root, "Crosswalk_PubEntrance", new Vector2(PubExteriorX + PubLotEnterOffsetX, sidewalkY), 1f, corridorWidth, true);
-        CreateCrosswalk(root, "Crosswalk_PubExit", new Vector2(PubExteriorX - PubLotEnterOffsetX, sidewalkY), 1f, corridorWidth, true);
+        // 펍 앞 도보(가로 도로 위쪽 도보 띠)가 주차장 입구·출구 통로를 지나는 곳. 차는 위아래로 지나가고 사람은 옆으로 건넌다
+        float bandMid = SidewalkOffset + SidewalkWidth * 0.5f;
+        CreateCrosswalk(root, "Crosswalk_PubEntrance", new Vector2(PubExteriorX + PubLotEnterOffsetX, bandMid), SidewalkWidth, PubCorridorHalfWidth * 2f, true);
+        CreateCrosswalk(root, "Crosswalk_PubExit", new Vector2(PubExteriorX - PubLotEnterOffsetX, bandMid), SidewalkWidth, PubCorridorHalfWidth * 2f, true);
+
+        // 주차장에서 나오는 차가 서는 출구 정지선 (횡단보도 바로 위. 차는 이 선의 위쪽 끝에 앞 범퍼를 맞춰 선다)
+        GameObject line = new GameObject("StopLine_PubExit_Line");
+        line.transform.SetParent(root, false);
+        line.transform.position = new Vector2(PubExteriorX - PubLotEnterOffsetX, PubParkingManager.ExitStopLineY - 0.2f);
+        line.transform.localScale = new Vector3(PubCorridorHalfWidth * 2f, 0.4f, 1f);
+        SpriteRenderer lineSr = line.AddComponent<SpriteRenderer>();
+        lineSr.sprite = GetOrCreateSquareSprite();
+        lineSr.color = Color.white;
+        lineSr.sortingOrder = 1;
     }
 
     /// <summary>

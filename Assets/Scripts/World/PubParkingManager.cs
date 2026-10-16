@@ -28,7 +28,7 @@ public class PubParkingManager : MonoBehaviour, IParkingLot
     public Transform laneNorthNode;
 
     // 출구 정지선 Y
-    public const float ExitStopLineY = 4.5f;
+    public const float ExitStopLineY = 6.4f; // 펍 앞 도보(y 3 ~ 6)의 횡단보도 바로 위
     // 통로에서 주차칸 쪽으로 꺾기 시작하는 지점의 오프셋 / 코너 앞 직선 거리
     private const float TurnOffset = 0.9f;
     private const float StraightRun = 2.5f;

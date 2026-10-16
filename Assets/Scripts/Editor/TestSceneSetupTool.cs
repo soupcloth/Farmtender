@@ -1681,7 +1681,7 @@ public static partial class TestSceneSetupTool
 
     // 메인 맵의 펍 건물 중심. 주차장 전체와 바닥 흙길이 이 위치를 따라 움직인다 (도로 지도의 주차장 출입 자리도 따라간다)
     private const float PubExteriorX = -16f;
-    private const float PubExteriorY = 9.5f;
+    private const float PubExteriorY = 10.5f; // 건물 아래쪽(y 6)이 도로 옆 도보(y 3 ~ 6) 바로 위에 온다
     // 건물 중심에서 주차장 입구 통로(동쪽)까지의 거리. 출구 통로(서쪽)는 같은 거리만큼 왼쪽
     private const float PubLotEnterOffsetX = 8.75f; // 입구(동쪽)·출구(서쪽) 통로: 주차 블록과 포장 가장자리 사이의 한가운데
 

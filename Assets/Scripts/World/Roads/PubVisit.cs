@@ -676,8 +676,10 @@ public class PubVisit
     private bool IsMergeClear()
     {
         // 서 있다가 출발해서 차선에 올라서기까지 몇 초가 걸리므로, 그동안 달려올 수 있는 거리만큼 멀리 살핀다
-        if (!mergeLeft) return IsZoneClear(true, layout.westLaneY, layout.exitX - MergeTurnRadius, 22f);
-        return IsZoneClear(true, layout.westLaneY, layout.exitX, 22f) && IsZoneClear(false, layout.eastLaneY, layout.exitX + MergeTurnRadius, 32f);
+        // 정지선에서 차선까지 내려가는 거리가 길수록 오래 걸리므로 그만큼 더 멀리 본다 (정지선이 도로에서 1.5칸일 때 22, 32칸)
+        float extra = Mathf.Max(0f, layout.exitStopY - layout.westLaneY - 2.75f) * 3f;
+        if (!mergeLeft) return IsZoneClear(true, layout.westLaneY, layout.exitX - MergeTurnRadius, 22f + extra);
+        return IsZoneClear(true, layout.westLaneY, layout.exitX, 22f + extra) && IsZoneClear(false, layout.eastLaneY, layout.exitX + MergeTurnRadius, 32f + extra);
     }
 
     private void BeginMerge()
