@@ -27,6 +27,7 @@ public class InteractionHUD : MonoBehaviour
     private bool followWorld;
     private Transform followTarget;    // 움직이는 대상을 따라갈 때 (차량 등). 없으면 worldAnchor에 고정
     private Vector3 followOffset;
+    private bool shown;                // 안내를 띄우라고 한 상태 (게임이 멈춘 동안에는 화면에서만 숨긴다)
 
     private void Awake()
     {
@@ -78,8 +79,18 @@ public class InteractionHUD : MonoBehaviour
 
     private void LateUpdate()
     {
+        // 일시정지 메뉴나 태블릿이 열려 게임이 멈춘 동안에는 안내를 숨긴다 (메뉴 위에 떠 보이지 않게)
+        if (promptText != null)
+        {
+            bool visible = shown && !GameStopped;
+            GameObject panel = PanelObject();
+            if (panel.activeSelf != visible) panel.SetActive(visible);
+        }
+
         if (followWorld) UpdatePosition();
     }
+
+    private static bool GameStopped => Time.timeScale == 0f;
 
     /// <summary>
     /// 안내 문구를 대상 위에 띄웁니다. worldPosition은 안내의 아래쪽 가운데가 놓일 월드 위치입니다
@@ -93,8 +104,9 @@ public class InteractionHUD : MonoBehaviour
         worldAnchor = worldPosition;
         followTarget = null;
         followWorld = true;
+        shown = true;
 
-        PanelObject().SetActive(true);
+        PanelObject().SetActive(!GameStopped);
         UpdatePosition(); // 깜빡임 방지를 위해 즉시 위치 갱신
     }
 
@@ -136,6 +148,7 @@ public class InteractionHUD : MonoBehaviour
         if (promptText == null) return;
 
         promptText.text = string.Empty;
+        shown = false;
         followWorld = false;
         followTarget = null;
         PanelObject().SetActive(false);
