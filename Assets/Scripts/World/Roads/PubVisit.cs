@@ -52,7 +52,7 @@ public class PubVisit
     private const float TurnLead = 1.7f;      // 통로 x의 이만큼 앞에서 꺾기 시작한다
     private const float CornerRadius = 1.4f;  // 주차장 안 모퉁이의 둥글기
     private const float MergeRadius = 2.6f;   // 도로에 합류할 때 도는 반경
-    private const float ReplanAfter = 4f;     // 칸으로 가는 길에 이만큼(초) 서 있으면 다른 통로 쪽의 칸을 찾아본다
+    private const float ReplanAfter = 2f;     // 칸으로 가는 길에 이만큼(초) 서 있으면 다른 통로 쪽의 칸을 찾아본다
     private const int MaxEntering = 5;        // 주차장 안에서 칸으로 가는 중일 수 있는 차의 수
     // 들어가는 통로(도로에서 첫 주차장 통로까지)에 줄 설 수 있는 길이: 차 길이 + 간격 1칸씩 더한 값.
     // 길이 2.5칸 차로는 흘러갈 때 세 대, 서 있을 때 두 대 (이보다 많으면 뒤차가 도로에 걸친다)
@@ -173,16 +173,18 @@ public class PubVisit
                 {
                     // 주차장 통로로 꺾기 직전에 그 통로를 한 번 살핀다: 내 칸까지 가는 길에 서 있는 차가 있고
                     // 다른 통로는 비어 있으면, 기다리지 않고 바로 그쪽 칸으로 바꾼다
-                    if (LaneSwitches == 0 && IsNearLaneTurn() && IsLaneStretchBlocked(slotLaneY, slotPosition.x)
-                        && !IsLaneStretchBlocked(OtherLaneY(), layout.exitX + 2f))
+                    // (다른 통로가 새 칸까지 비어 있는지는 TrySwitchLane에서 칸을 고른 뒤 본다)
+                    if (LaneSwitches == 0 && IsNearLaneTurn() && IsLaneStretchBlocked(slotLaneY, slotPosition.x))
                         TrySwitchLane(true);
 
-                    // 그래도 길이 막혀 오래 서 있게 되면 다른 통로 쪽의 칸으로 바꿔 본다
+                    // 그래도 길이 막혀 서 있게 되면(ReplanAfter초) 다른 통로 쪽의 칸으로 바꿔 본다.
+                    // 단, 들어가는 통로에서 바로 앞차 뒤에 줄 서 있는 것이면 바꿔도 소용이 없으므로(같은 통로를 지나야 한다) 그대로 기다린다
                     stallTime = Mathf.Abs(driver.Speed) < 0.15f ? stallTime + dt : 0f;
                     if (stallTime >= ReplanAfter)
                     {
                         stallTime = 0f;
-                        TrySwitchLane(false);
+                        if (LaneSwitches < 2 && !QueuedBehindInCorridor())
+                            TrySwitchLane(true);
                     }
                     break;
                 }
@@ -365,6 +367,20 @@ public class PubVisit
             && rear.y > slotLaneY - 6f && rear.y < slotLaneY - CornerRadius - 0.3f;
     }
 
+    // 들어가는 통로에서 바로 앞에 다른 차가 서 있는지 (그 차 뒤에 줄을 선 것이다)
+    private bool QueuedBehindInCorridor()
+    {
+        Vector2 me = driver.Position;
+        foreach (PubVisit other in lotVisits)
+        {
+            if (other == this || (other.State != Phase.Entering && other.State != Phase.Leaving)) continue;
+            Vector2 p = other.driver.Position;
+            if (Mathf.Abs(p.x - layout.enterX) < 1f && p.y > me.y && p.y < me.y + driver.HalfLength + other.driver.HalfLength + 2.5f)
+                return true;
+        }
+        return false;
+    }
+
     // 이 통로에서, 들어가는 통로 쪽 끝부터 toX까지 가는 길에 서 있는 차(또는 뒤로 빠져나오는 차)가 있는지
     private bool IsLaneStretchBlocked(float laneY, float toX)
     {
@@ -394,6 +410,12 @@ public class PubVisit
         Vector2 newPosition;
         float newYaw;
         if (!lot.TryReserveOnLane(toNorth, out newSlot, out newPosition, out newYaw)) return; // 그쪽에 빈 칸이 없다
+        // 그쪽 통로도 새 칸까지 가는 길이 막혀 있으면 바꾸지 않는다 (새 칸 너머가 막힌 것은 상관없다)
+        if (IsLaneStretchBlocked(newLaneY, newPosition.x))
+        {
+            lot.Release(newSlot);
+            return;
+        }
 
         lot.Release(slot); // 가려던 칸은 돌려준다
         slot = newSlot;
