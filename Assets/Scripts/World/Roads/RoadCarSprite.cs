@@ -12,9 +12,8 @@ public class RoadCarSprite : MonoBehaviour
 {
     [Tooltip("보여 줄 차 모델 (방향별 그림과 깜빡이 자리). 차 생성기가 만들 때 모델을 골라 SetModel로 바꾼다")]
     [SerializeField] private RoadCarModel model = new RoadCarModel();
-    [Tooltip("그림 위치를 이 값의 픽셀 격자에 맞춘다 (그림의 Pixels Per Unit과 같게). 0이면 맞추지 않는다.
-" +
-             "카메라는 픽셀 격자에 맞춰 움직이지 않으므로, 맞추면 달리는 차가 화면에서 1픽셀씩 끊겨 떨려 보인다")]
+    // 카메라는 픽셀 격자에 맞춰 움직이지 않으므로, 맞추면 달리는 차가 화면에서 1픽셀씩 끊겨 떨려 보인다
+    [Tooltip("그림 위치를 이 값의 픽셀 격자에 맞춘다 (그림의 Pixels Per Unit과 같게). 0이면 맞추지 않는다 (기본, 떨림 방지)")]
     [SerializeField] private float pixelsPerUnit = 0f;
     [Tooltip("그림의 Pixels Per Unit (깜빡이 자리를 픽셀에서 칸으로 바꿀 때 쓴다)")]
     [SerializeField] private float spritePixelsPerUnit = 16f;
