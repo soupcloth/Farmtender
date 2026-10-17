@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -204,7 +205,8 @@ public static partial class TestSceneSetupTool
         cropTr.sortingOrder = -9; // 바닥 바로 위 경작지 역할
 
         // 4. 타일 에셋 로드 및 페인팅
-        Tile grassTile = GetOrCreateTile("GrassTile", new Color(0.3f, 0.7f, 0.3f)); // 초록색 (경작가능)
+        // 잔디 (경작가능): 16x16 픽셀아트 그림 여러 장을 자리마다 골라 깐다 (그림이 없으면 초록 네모 하나)
+        List<Tile> grassTiles = GetGrassTiles();
         Tile dirtTile = GetOrCreateTile("DirtTile", new Color(0.5f, 0.35f, 0.15f)); // 갈색 (경작결과)
         Tile pathTile = GetOrCreateTile("PathTile", new Color(0.6f, 0.6f, 0.6f)); // 회색 (경작불가)
         Tile sidewalkTile = GetSidewalkTile(); // 밝은 회색 보행자 도보 (경작불가). 자리는 TestSceneSetupTool.Sidewalks.cs
@@ -235,7 +237,7 @@ public static partial class TestSceneSetupTool
                 }
                 else
                 {
-                    groundTilemap.SetTile(new Vector3Int(x, y, 0), grassTile);
+                    groundTilemap.SetTile(new Vector3Int(x, y, 0), GrassTileAt(grassTiles, x, y));
                 }
             }
         }
@@ -265,10 +267,10 @@ public static partial class TestSceneSetupTool
         so.FindProperty("cropTilemap").objectReferenceValue = cropTilemap;
         so.FindProperty("tilledDirtTile").objectReferenceValue = dirtTile;
         
-        // GrassTile만 tillableTiles에 추가
+        // 잔디 타일(변형 전부)만 tillableTiles에 추가
         SerializedProperty tillableProp = so.FindProperty("tillableTiles");
-        tillableProp.arraySize = 1;
-        tillableProp.GetArrayElementAtIndex(0).objectReferenceValue = grassTile;
+        tillableProp.arraySize = grassTiles.Count;
+        for (int i = 0; i < grassTiles.Count; i++) tillableProp.GetArrayElementAtIndex(i).objectReferenceValue = grassTiles[i];
         
         so.FindProperty("cropSprite").objectReferenceValue = GetOrCreateCircleSprite();
 
@@ -277,6 +279,94 @@ public static partial class TestSceneSetupTool
         Debug.Log("2D Tilemap 기반 격자형 바닥 페인팅(길 포함) 및 인디케이터 생성 완료.");
 
         return indicator;
+    }
+
+    // 잔디 그림: Assets/Sprites/Environment/Grass/Grass_00.png부터 번호 순서대로 (16x16, 16 PPU, 픽셀 그대로).
+    // 00~03 결만, 04~06 풀 포기, 07 큰 포기, 08~09 꽃. 자리마다 아래 비율로 고른다 (천분율, 그림 순서대로)
+    private const string GrassSpriteFolder = "Assets/Sprites/Environment/Grass";
+    private static readonly int[] GrassWeights = { 175, 175, 175, 175, 77, 77, 76, 45, 13, 12 };
+
+    private static List<Tile> GetGrassTiles()
+    {
+        List<Tile> tiles = new List<Tile>();
+        for (int i = 0; ; i++)
+        {
+            string path = $"{GrassSpriteFolder}/Grass_{i:00}.png";
+            if (!System.IO.File.Exists(path)) break;
+
+            // 가져오기 설정: 픽셀 그대로(점 필터, 압축 없음), 16 PPU, 가운데 피벗, 타일 사이 틈이 없게 네모 그대로(Full Rect)
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                TextureImporterSettings settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                bool wrong = importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single
+                    || importer.spritePixelsPerUnit != 16f || importer.filterMode != FilterMode.Point || importer.mipmapEnabled
+                    || importer.textureCompression != TextureImporterCompression.Uncompressed || settings.spriteMeshType != SpriteMeshType.FullRect
+                    || settings.spriteAlignment != (int)SpriteAlignment.Center;
+                if (wrong)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.spritePixelsPerUnit = 16f;
+                    importer.filterMode = FilterMode.Point;
+                    importer.mipmapEnabled = false;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    settings.spriteMeshType = SpriteMeshType.FullRect;
+                    settings.spriteAlignment = (int)SpriteAlignment.Center;
+                    importer.SetTextureSettings(settings);
+                    importer.SaveAndReimport();
+                }
+            }
+
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null) break;
+            tiles.Add(GetOrCreateSpriteTile(i == 0 ? "GrassTile" : $"GrassTile_{i:00}", sprite));
+        }
+
+        if (tiles.Count == 0)
+        {
+            Debug.LogWarning($"[TestSceneSetupTool] 잔디 그림({GrassSpriteFolder}/Grass_00.png ...)이 없어 초록 네모를 씁니다.");
+            tiles.Add(GetOrCreateTile("GrassTile", new Color(0.3f, 0.7f, 0.3f)));
+        }
+        return tiles;
+    }
+
+    // 자리(x, y)마다 늘 같은 잔디 변형을 고른다 (씬을 다시 만들어도 같은 모습). 이웃끼리 비슷해 보이지 않게 섞어서 고른다
+    private static Tile GrassTileAt(List<Tile> tiles, int x, int y)
+    {
+        if (tiles.Count == 1) return tiles[0];
+        unchecked
+        {
+            int h = (x * 73856093) ^ (y * 19349663);
+            h ^= (int)((uint)h >> 13);
+            h *= 1274126177;
+            int roll = (int)((uint)h % 1000u);
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                int weight = i < GrassWeights.Length ? GrassWeights[i] : 10;
+                if (roll < weight) return tiles[i];
+                roll -= weight;
+            }
+            return tiles[(int)((uint)h % 4u) % tiles.Count];
+        }
+    }
+
+    // 그림 한 장짜리 타일 에셋 (색은 흰색 그대로)
+    private static Tile GetOrCreateSpriteTile(string tileName, Sprite sprite)
+    {
+        string folderPath = "Assets/ScriptableObjects/Tiles";
+        EnsureFolderExists(folderPath);
+        string tilePath = $"{folderPath}/{tileName}.asset";
+        Tile tile = AssetDatabase.LoadAssetAtPath<Tile>(tilePath);
+        bool isNew = tile == null;
+        if (isNew) tile = ScriptableObject.CreateInstance<Tile>();
+        tile.sprite = sprite;
+        tile.color = Color.white;
+        if (isNew) AssetDatabase.CreateAsset(tile, tilePath);
+        else EditorUtility.SetDirty(tile);
+        AssetDatabase.SaveAssets();
+        return tile;
     }
 
     private static Tile GetOrCreateTile(string tileName, Color color)
