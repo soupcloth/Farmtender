@@ -123,6 +123,8 @@ public partial class RoadDriver
     public float HalfLength => settings.frontBumperOffset;
     /// <summary>차 폭의 절반.</summary>
     public float HalfWidth => settings.bodyWidth * 0.5f;
+    /// <summary>가장 세게 밟았을 때의 감속 (칸/초²). 사람이 건너도 될지 볼 때 쓴다.</summary>
+    public float MaxBraking => settings.maxBraking;
 
     private static int nextId;
     private RoadTraffic traffic;
@@ -318,6 +320,8 @@ public partial class RoadDriver
     // 지금 낼 속도: 최고 속도에서, 앞의 굽은 길과 정지선에 맞춰 미리 줄인다
     private float TargetSpeed(float dt)
     {
+        WaitingForCrosswalk = false;
+        heldByIntersection = false;
         float limit = settings.maxSpeed;
         float braking = Mathf.Max(0.1f, settings.comfortBraking);
 
@@ -354,7 +358,20 @@ public partial class RoadDriver
                     if (traffic != null) traffic.WithdrawRequest(this); // 먼저 요청해 둔 것이 있으면 물린다
                     return 0f;
                 }
-                if (!MayEnterIntersection(dt)) return 0f; // 순서가 아니거나 건너편에 자리가 없다
+                // 정지선 바로 앞 횡단보도에 사람이 있으면 교차로 차례를 요청하지 않고 기다린다
+                // (차례를 받아 두고 서 있으면 다른 차들이 그 차를 기다리느라 못 간다)
+                if (CrosswalkHoldsStopLine(SampleReference, dt))
+                {
+                    WaitingForCrosswalk = true;
+                    // 횡단보도 차례를 받은 차는 곧 갈 것이라 교차로 순서를 지킨다 (물리면 다시 맨 뒤가 되어 영영 못 갈 수 있다)
+                    if (traffic != null && !HoldsAnyCrosswalkTurn) traffic.WithdrawRequest(this);
+                    return 0f;
+                }
+                if (!MayEnterIntersection(dt))
+                {
+                    heldByIntersection = true; // 교차로 순서를 기다리는 동안은 횡단보도 차례를 쓰지 않는다 (사람이 건너도 된다)
+                    return 0f; // 순서가 아니거나 건너편에 자리가 없다
+                }
                 releasedStopNode = lane.to;
                 stopTimer = 0f;
             }
@@ -371,6 +388,14 @@ public partial class RoadDriver
             float room = gap - settings.minGap;
             limit = Mathf.Min(limit, room > 0f ? Mathf.Sqrt(leadSpeed * leadSpeed + 2f * braking * room) : 0f);
         }
+        else
+        {
+            gap = float.PositiveInfinity;
+            leadSpeed = 0f;
+        }
+
+        // 횡단보도: 사람이 있으면 그 앞에서 서고, 앞차 때문에 횡단보도 위에서 서게 될 것 같으면 들어가지 않는다
+        limit = ApplyCrosswalks(limit, SampleReference, gap, leadSpeed, dt);
 
         // 속도를 맞춰 도착해야 하는 자리 (예: 주차장으로 꺾기 직전): 거기 닿을 때 정해진 속도가 되도록 미리 줄인다
         if (HasApproachPoint)

@@ -3,8 +3,9 @@ using UnityEngine;
 
 /// <summary>
 /// 걸어 다니는 행인 (임시 네모 모습). 보행 지도(WalkGraph)의 맵 끝에서 나타나 목적지 맵 끝까지 도보를 따라 걷고 사라진다.
-/// 도보에서는 진행 방향 오른쪽으로 비켜 걷는다. 횡단보도는 사람이 우선이지만, 이미 횡단보도에 있거나
-/// 편하게 서기엔 너무 가까이 달려오는 차가 있으면 그 앞에서 기다린다 (그 밖의 차는 건너는 사람을 보고 선다).
+/// 도보에서는 진행 방향 오른쪽으로 비켜 걷는다. 횡단보도는 언제나 사람이 우선이다: 다가가면 교통 관리에 건너겠다고 알리고
+/// (차는 그 앞에서 선다), 차가 몸으로 횡단보도를 막고 있거나 너무 가까워 설 수 없을 때만 도보 위 대기 자리에서 기다린다.
+/// 다른 사람(행인, 플레이어, 거위, 차 손님)과 겹치지 않게 비켜 걷고, 서 있는 사람 뒤에서는 줄을 서거나 옆에 선다.
 /// 손님이 된 행인은 펍 정문으로 들어가 실내 의자에 앉았다가 나와서 다시 맵 끝으로 간다.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
@@ -27,6 +28,15 @@ public class Pedestrian : MonoBehaviour
     private readonly List<WalkEdge> pointEdges = new List<WalkEdge>(); // 그 점으로 가는 길이 속한 선 (횡단보도인지 보려고)
     private int pointIndex;
     private bool crossingCommitted;   // 횡단보도를 건너기 시작했는지
+    private int claimedCrosswalk = -1; // 건너겠다고 알린 횡단보도 (교통 관리 번호)
+    private int claimedPoint = -1;     // 그 횡단보도 끝 점의 번호 (지나면 알림을 거둔다)
+    private const float ClaimDistance = 2.5f; // 횡단보도 시작까지 이만큼 남으면 건너겠다고 알린다 (차가 미리 줄인다)
+    private const float WaitBack = 0.5f;      // 기다릴 때는 횡단보도 시작(도로 가장자리)에서 이만큼 도보 쪽에 선다
+
+    private enum Wait { None, Car, Queue }
+    private Wait waiting;             // 왜 서 있는지 (기즈모로 보여 준다)
+    private float tieBreak;           // 같은 자리에 겹친 사람끼리 어느 쪽으로 비킬지 (+1 / -1)
+    private static readonly List<Collider2D> nearby = new List<Collider2D>();
 
     // 다른 행인 피하기
     private const float AvoidRange = 1.6f;     // 이 거리 안의 사람만 본다
@@ -58,6 +68,7 @@ public class Pedestrian : MonoBehaviour
         visitPub = toPub;
         finalExit = exitNode;
         sideOffset = Random.Range(0.25f, 0.9f);
+        tieBreak = Random.value < 0.5f ? -1f : 1f;
         all.Add(this);
 
         GameObject body = new GameObject("Body");
@@ -86,6 +97,7 @@ public class Pedestrian : MonoBehaviour
     private void OnDestroy()
     {
         all.Remove(this);
+        ReleaseCrosswalk();
         PubCustomerManager pub = PubCustomerManager.Instance;
         if (pub != null && place >= 0 && (step == Step.PubToPlace || step == Step.PubStaying)) pub.ReleasePlace(place, seated);
     }
@@ -96,7 +108,7 @@ public class Pedestrian : MonoBehaviour
         points.Clear();
         pointEdges.Clear();
         pointIndex = 0;
-        crossingCommitted = false;
+        ReleaseCrosswalk();
         for (int i = 1; i < route.Count; i++)
         {
             Vector2 a = graph.nodes[route[i - 1]].position, b = graph.nodes[route[i]].position;
@@ -130,29 +142,94 @@ public class Pedestrian : MonoBehaviour
     {
         if (pointIndex >= points.Count) { Arrive(); return; }
 
-        // 횡단보도에 들어서기 전: 건너도 되는지 본다 (한 번 건너기 시작하면 멈추지 않고 건넌다)
-        WalkEdge edge = pointEdges[pointIndex];
-        if (edge != null && edge.kind == WalkEdgeKind.Crosswalk && !crossingCommitted)
+        RoadTraffic traffic = RoadGraph.Instance != null ? RoadGraph.Instance.Traffic : null;
+        graph.RegisterCrosswalks(traffic);
+
+        // 다 건넌 횡단보도의 알림을 거둔다
+        if (claimedPoint >= 0 && pointIndex > claimedPoint) ReleaseCrosswalk();
+
+        waiting = Wait.None;
+        float maxTravel = float.PositiveInfinity;
+        int cross = UpcomingCrosswalk();
+        if (cross >= 0)
         {
-            RoadGraph roads = RoadGraph.Instance;
-            Vector2 a = points[pointIndex - 1], b = points[pointIndex];
-            if (roads != null && !graph.IsCrossingSafe(roads.Traffic, a, b))
+            WalkEdge edge = pointEdges[cross];
+            if (cross == pointIndex)
             {
-                currentSpeed = 0f; // 서서 기다린다 (뒤에 오는 사람은 옆으로 비켜 선다)
-                return;
+                // 이미 횡단보도 위: 멈추지 않고 건넌다
+                Claim(traffic, edge, cross);
+                Commit(traffic);
             }
-            crossingCommitted = true;
+            else if (!(crossingCommitted && claimedPoint == cross))
+            {
+                float toCurb = PathDistance(rb.position, pointIndex, cross - 1);
+                if (toCurb < ClaimDistance)
+                {
+                    // 건너겠다고 알린다 (차는 횡단보도 앞에서 선다). 건너도 되면 그대로 걸어 들어가고,
+                    // 차가 몸으로 막고 있거나 너무 가까워 설 수 없으면 도보 위 대기 자리에서 기다린다
+                    Claim(traffic, edge, cross);
+                    bool go = traffic == null || traffic.CanStartCrossing(edge.crosswalk);
+                    if (go && toCurb < WaitBack + 0.05f) Commit(traffic);
+                    else if (!go)
+                    {
+                        maxTravel = Mathf.Max(0f, toCurb - WaitBack);
+                        if (maxTravel < 0.05f) waiting = Wait.Car;
+                    }
+                }
+            }
         }
 
-        if (WalkPath(points, ref pointIndex, dt, true)) Arrive();
+        if (WalkPath(points, ref pointIndex, dt, true, maxTravel)) Arrive();
+    }
+
+    // 지금 걷는 점부터 몇 점 안에 있는 횡단보도 선의 끝 점 번호 (없으면 -1). 그 앞 점이 횡단보도 시작(도로 가장자리)이다
+    private int UpcomingCrosswalk()
+    {
+        for (int j = pointIndex; j < pointEdges.Count && j <= pointIndex + 2; j++)
+            if (pointEdges[j] != null && pointEdges[j].kind == WalkEdgeKind.Crosswalk) return j;
+        return -1;
+    }
+
+    // 지금 자리에서 점들을 따라 target 점까지 걸어갈 거리
+    private float PathDistance(Vector2 position, int from, int target)
+    {
+        if (target < from) return 0f;
+        float distance = Vector2.Distance(position, points[from]);
+        for (int k = from + 1; k <= target; k++) distance += Vector2.Distance(points[k - 1], points[k]);
+        return distance;
+    }
+
+    private void Claim(RoadTraffic traffic, WalkEdge edge, int crossPoint)
+    {
+        if (claimedPoint == crossPoint) return;
+        ReleaseCrosswalk();
+        claimedPoint = crossPoint;
+        claimedCrosswalk = edge.crosswalk;
+        if (traffic != null && claimedCrosswalk >= 0) traffic.Claim(claimedCrosswalk);
+    }
+
+    private void Commit(RoadTraffic traffic)
+    {
+        if (crossingCommitted) return;
+        crossingCommitted = true;
+        if (traffic != null && claimedCrosswalk >= 0) traffic.Commit(claimedCrosswalk);
+    }
+
+    private void ReleaseCrosswalk()
+    {
+        if (claimedCrosswalk >= 0 && RoadGraph.Instance != null) RoadGraph.Instance.Traffic.Release(claimedCrosswalk, crossingCommitted);
+        claimedCrosswalk = -1;
+        claimedPoint = -1;
+        crossingCommitted = false;
     }
 
     /// <summary>
-    /// 앞에 있는 다른 행인을 보고, 옆으로 비켜설 쪽(+ 오른쪽, - 왼쪽)과 속도 배율을 정한다.
-    /// 마주 오는 사람은 서로 자기 오른쪽으로 비켜 지나가고, 같은 쪽으로 가는 앞사람은 내가 더 빠르면 왼쪽으로 앞지르고
-    /// 아니면 그 뒤에서 속도를 맞춘다.
+    /// 앞에 있는 사람들(행인, 플레이어, 거위, 차 손님)을 보고, 옆으로 비켜설 쪽(+ 오른쪽, - 왼쪽)과 속도 배율을 정한다.
+    /// 마주 오는 사람은 서로 자기 오른쪽으로 비켜 지나가고, 서 있는 사람은 그 사람이 없는 쪽으로 돌아가며,
+    /// 바로 앞에 서 있으면 그 뒤에 줄을 선다 (횡단보도 위에서는 줄을 서지 않고 비켜 지나간다: 건너는 길을 막지 않게).
+    /// 같은 쪽으로 가는 앞사람은 내가 더 빠르면 왼쪽으로 앞지르고 아니면 그 뒤에서 속도를 맞춘다.
     /// </summary>
-    private void Avoid(Vector2 position, Vector2 dir, out float push, out float speedScale)
+    private void Avoid(Vector2 position, Vector2 dir, bool onCrosswalk, out float push, out float speedScale)
     {
         push = 0f;
         speedScale = 1f;
@@ -160,26 +237,56 @@ public class Pedestrian : MonoBehaviour
         foreach (Pedestrian other in all)
         {
             if (other == this || other.step != Step.Walking || other.rb == null) continue;
-            Vector2 rel = other.rb.position - position;
-            if (rel.sqrMagnitude > AvoidRange * AvoidRange) continue;
-            float ahead = Vector2.Dot(rel, dir);
-            if (ahead < -0.1f) continue;                        // 내 뒤에 있다
-            float side = Vector2.Dot(rel, right);
-            if (Mathf.Abs(side) > PersonalSpace) continue;      // 옆으로 충분히 떨어져 있다
+            AvoidOne(other.rb.position - position, other.heading, other.currentSpeed, dir, right, onCrosswalk, ref push, ref speedScale);
+        }
 
-            bool sameWay = Vector2.Dot(other.heading, dir) > 0.3f && other.currentSpeed > 0.05f;
-            if (!sameWay) push += 1f;                           // 마주 오거나 서 있는 사람: 오른쪽으로 비켜 지나간다
-            else if (speed > other.currentSpeed + 0.15f) push -= 1f; // 느린 앞사람: 왼쪽으로 앞지른다
-            else speedScale = Mathf.Min(speedScale, Mathf.Clamp01((ahead - 0.6f) / 0.6f)); // 뒤에서 따라간다
+        // 행인이 아닌 사람들 (플레이어, 거위, 차 손님): 물리 몸으로 찾는다
+        nearby.Clear();
+        Physics2D.OverlapCircle(position, AvoidRange, ContactFilter2D.noFilter, nearby);
+        foreach (Collider2D col in nearby)
+        {
+            if (col == null || col.isTrigger || !(col.CompareTag("Player") || col.CompareTag("NPC"))) continue;
+            if (col.attachedRigidbody == rb || col.GetComponentInParent<Pedestrian>() != null) continue;
+            Rigidbody2D body = col.attachedRigidbody;
+            Vector2 at = body != null ? body.position : (Vector2)col.bounds.center;
+            Vector2 velocity = body != null && body.bodyType == RigidbodyType2D.Dynamic ? body.linearVelocity : Vector2.zero;
+            float otherSpeed = velocity.magnitude;
+            AvoidOne(at - position, otherSpeed > 0.05f ? velocity / otherSpeed : dir, otherSpeed, dir, right, onCrosswalk, ref push, ref speedScale);
         }
     }
 
-    // path를 따라 한 걸음 걷는다. 끝에 닿으면 true. onRoute이면 바깥 길(도보·횡단보도)을 걷는 중이다:
-    // 다른 행인을 피해 옆으로 비켜서고, 횡단보도로 들어가는 점에 닿으면 멈춰서 다음에 다시 살핀다
-    private bool WalkPath(List<Vector2> path, ref int index, float dt, bool onRoute = false)
+    private void AvoidOne(Vector2 rel, Vector2 otherHeading, float otherSpeed, Vector2 dir, Vector2 right, bool onCrosswalk, ref float push, ref float speedScale)
+    {
+        if (rel.sqrMagnitude > AvoidRange * AvoidRange) return;
+        float ahead = Vector2.Dot(rel, dir);
+        if (ahead < -0.1f) return;                          // 내 뒤에 있다
+        float side = Vector2.Dot(rel, right);
+        if (Mathf.Abs(side) > PersonalSpace) return;        // 옆으로 충분히 떨어져 있다
+
+        bool moving = otherSpeed > 0.05f;
+        bool sameWay = moving && Vector2.Dot(otherHeading, dir) > 0.3f;
+        if (moving && !sameWay)
+        {
+            push += 1f;                                     // 마주 오는 사람: 오른쪽으로 비켜 지나간다
+        }
+        else if (!moving)
+        {
+            // 서 있는 사람: 그 사람이 없는 쪽으로 돈다. 거의 같은 자리에 겹쳐 있으면 정해 둔 쪽으로 비킨다
+            push += Mathf.Abs(side) < 0.05f ? tieBreak : (side > 0f ? -1f : 1f);
+            // 바로 앞에 서 있으면 그 뒤에 선다 (나란히 겹쳐 선 사람끼리는 서로 기다리지 않고 옆으로만 비킨다)
+            if (!onCrosswalk && ahead > 0.15f && Mathf.Abs(side) < 0.45f)
+                speedScale = Mathf.Min(speedScale, Mathf.Clamp01((ahead - 0.6f) / 0.5f));
+        }
+        else if (speed > otherSpeed + 0.15f) push -= 1f;   // 느린 앞사람: 왼쪽으로 앞지른다
+        else speedScale = Mathf.Min(speedScale, Mathf.Clamp01((ahead - 0.6f) / 0.6f)); // 뒤에서 따라간다
+    }
+
+    // path를 따라 한 걸음 걷는다 (maxTravel보다 멀리 가지 않는다). 끝에 닿으면 true.
+    // onRoute이면 바깥 길(도보·횡단보도)을 걷는 중이다: 다른 사람을 피해 옆으로 비켜서고, 서 있는 사람 뒤에서는 줄을 선다
+    private bool WalkPath(List<Vector2> path, ref int index, float dt, bool onRoute = false, float maxTravel = float.PositiveInfinity)
     {
         Vector2 position = rb.position;
-        float budget = speed * dt;
+        float budget = Mathf.Min(speed * dt, maxTravel);
         Vector2 right = Vector2.zero;
         if (onRoute && index < path.Count)
         {
@@ -187,16 +294,23 @@ public class Pedestrian : MonoBehaviour
             // 목표에 가까워질수록 그 방향이 돌아가 옆으로 옮긴 목표도 같이 돌고, 목표 주위를 계속 맴돌게 된다
             Vector2 segment = index > 0 ? path[index] - path[index - 1] : path[index] - position;
             Vector2 dir = segment.sqrMagnitude > 0.0001f ? segment.normalized : heading;
-            float push, speedScale;
-            Avoid(position, dir, out push, out speedScale);
             bool crossing = index < pointEdges.Count && pointEdges[index] != null && pointEdges[index].kind == WalkEdgeKind.Crosswalk;
+            float push, speedScale;
+            Avoid(position, dir, crossing, out push, out speedScale);
             float limit = crossing ? MaxDodge * 0.5f : MaxDodge;
             dodge = Mathf.MoveTowards(dodge, Mathf.Clamp(push, -1f, 1f) * limit, DodgeRate * dt);
             budget *= speedScale;
+            if (speedScale < 0.05f && waiting == Wait.None) waiting = Wait.Queue;
             right = new Vector2(dir.y, -dir.x);
+
+            // 서 있는 동안에도 옆으로는 비켜선다 (기다리는 사람끼리 한 자리에 겹치지 않게)
+            if (budget <= 0.0001f)
+            {
+                float lateral = Vector2.Dot(position - path[index], right);
+                position += right * (Mathf.MoveTowards(lateral, dodge, DodgeRate * dt) - lateral);
+            }
         }
         Vector2 start = position;
-        bool stopAtCrosswalk = onRoute;
         while (index < path.Count && budget > 0f)
         {
             Vector2 target = path[index] + right * dodge; // 비켜 선 만큼 옆으로 옮긴 점을 향해 걷는다
@@ -210,17 +324,24 @@ public class Pedestrian : MonoBehaviour
             position = target;
             budget -= distance;
             index++;
-            if (stopAtCrosswalk)
-            {
-                crossingCommitted = false;
-                if (index < pointEdges.Count && pointEdges[index] != null && pointEdges[index].kind == WalkEdgeKind.Crosswalk) break;
-            }
         }
         rb.MovePosition(position);
-        Vector2 moved = position - start;
+        Vector2 moved = position - start; // 옆으로만 비켜선 것은 걸음으로 치지 않는다 (서 있는 사람으로 보이게)
         currentSpeed = moved.magnitude / Mathf.Max(dt, 0.0001f);
         if (moved.sqrMagnitude > 0.000001f) heading = moved.normalized;
         return index >= path.Count;
+    }
+
+    private void OnDrawGizmos()
+    {
+        // 왜 서 있는지: 빨강 = 차가 횡단보도를 막고 있다, 노랑 = 앞사람 뒤에 줄을 섰다, 초록 = 횡단보도를 건너는 중
+        Color color;
+        if (waiting == Wait.Car) color = Color.red;
+        else if (waiting == Wait.Queue) color = Color.yellow;
+        else if (crossingCommitted) color = Color.green;
+        else return;
+        Gizmos.color = color;
+        Gizmos.DrawSphere(transform.position + new Vector3(0f, 1.7f, 0f), 0.15f);
     }
 
     // 길 끝에 닿았다: 손님이면 펍 정문으로 들어가고, 아니면 맵 끝에서 사라진다

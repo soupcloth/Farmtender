@@ -21,8 +21,10 @@ public partial class WalkGraph
             Vector2 a = nodes[edge.a].position, b = nodes[edge.b].position;
             if (edge.kind == WalkEdgeKind.Crosswalk)
             {
-                // 횡단보도: 점선으로, 폭도 함께 보여 준다
-                Gizmos.color = CrosswalkColor;
+                // 횡단보도: 점선으로, 폭도 함께 보여 준다. 사람이 건너려고 알린 횡단보도는 주황색 (차가 그 앞에서 선다)
+                bool claimed = registeredTraffic != null && edge.crosswalk >= 0 && edge.crosswalk < registeredTraffic.Crosswalks.Count
+                    && registeredTraffic.Crosswalks[edge.crosswalk].claims > 0;
+                Gizmos.color = claimed ? new Color(1f, 0.55f, 0.1f, 1f) : CrosswalkColor;
                 int dashes = Mathf.Max(2, Mathf.RoundToInt(Vector2.Distance(a, b) / 0.4f));
                 for (int i = 0; i < dashes; i += 2)
                     Gizmos.DrawLine(Vector2.Lerp(a, b, (float)i / dashes), Vector2.Lerp(a, b, (float)(i + 1) / dashes));

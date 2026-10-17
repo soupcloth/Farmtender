@@ -271,4 +271,109 @@ public class RoadTraffic
     }
 
     private static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
+
+    // ── 횡단보도: 언제나 사람이 우선 ──
+    // 사람(행인)은 횡단보도에 다가가면 그 횡단보도를 "건너겠다"고 알리고(Claim), 다 건너면 거둔다(Release).
+    // 차는 알림이 있는 횡단보도 앞에서 선다. 사람은 차가 몸으로 횡단보도를 막고 있거나, 너무 가까워 설 수 없는 차가 있을 때만 기다린다.
+    // 차가 사람 때문에 횡단보도 위에 서는 일이 없으므로, 사람과 차가 서로를 기다리며 멈추는 일이 생기지 않는다.
+    // 사람이 끊임없이 오면 차가 영영 못 가므로, 횡단보도 앞에서 오래 기다린 차에게는 차례를 준다 (RoadDriver.HasCrosswalkTurn):
+    // 그동안 아직 건너기 시작하지 않은 사람은 기다리고, 차는 이미 건너는 사람이 다 건너면 지나간다.
+
+    /// <summary>횡단보도 하나: a에서 b로 차도를 건너는 줄과, 줄에서 양옆으로의 폭(halfWidth).</summary>
+    public class Crosswalk
+    {
+        public Vector2 a, b;
+        public float halfWidth;
+        /// <summary>건너는 중이거나 건너려고 기다리는 사람 수.</summary>
+        public int claims;
+        /// <summary>그중 이미 건너기 시작한 사람 수.</summary>
+        public int crossing;
+    }
+
+    private readonly List<Crosswalk> crosswalks = new List<Crosswalk>();
+    public IReadOnlyList<Crosswalk> Crosswalks => crosswalks;
+
+    /// <summary>횡단보도를 더하고 번호를 돌려준다.</summary>
+    public int AddCrosswalk(Vector2 a, Vector2 b, float halfWidth)
+    {
+        crosswalks.Add(new Crosswalk { a = a, b = b, halfWidth = halfWidth });
+        return crosswalks.Count - 1;
+    }
+
+    /// <summary>사람이 이 횡단보도를 건너려 한다 (차는 그 앞에서 선다).</summary>
+    public void Claim(int id) { if (id >= 0 && id < crosswalks.Count) crosswalks[id].claims++; }
+
+    /// <summary>알린 사람이 건너기 시작했다.</summary>
+    public void Commit(int id) { if (id >= 0 && id < crosswalks.Count) crosswalks[id].crossing++; }
+
+    /// <summary>다 건넜다 (또는 건너지 않기로 했다). committed = 건너기 시작했던 사람인지.</summary>
+    public void Release(int id, bool committed)
+    {
+        if (id < 0 || id >= crosswalks.Count) return;
+        Crosswalk c = crosswalks[id];
+        c.claims = Mathf.Max(0, c.claims - 1);
+        if (committed) c.crossing = Mathf.Max(0, c.crossing - 1);
+    }
+
+    /// <summary>
+    /// 점이 횡단보도 안인지. lineMargin = 건너는 줄 방향(차도를 가로지르는 방향)으로 넓히는 거리,
+    /// widthMargin = 폭 방향(차가 달리는 방향)으로 넓히는 거리.
+    /// </summary>
+    public static bool Inside(Crosswalk c, Vector2 p, float lineMargin, float widthMargin)
+    {
+        Vector2 along = c.b - c.a;
+        float length = along.magnitude;
+        if (length < 0.0001f) return false;
+        along /= length;
+        Vector2 rel = p - c.a;
+        float u = Vector2.Dot(rel, along);
+        float w = rel.x * along.y - rel.y * along.x;
+        return u > -lineMargin && u < length + lineMargin && Mathf.Abs(w) < c.halfWidth + widthMargin;
+    }
+
+    /// <summary>
+    /// 차 몸이 이 횡단보도 위에 걸쳐 있는지 (차 몸의 앞뒤를 따라 몇 군데를 본다). shrink만큼 폭을 좁혀 본다
+    /// (사람은 가운데 줄 가까이로 걸으므로, 도는 차의 모서리가 횡단보도 가장자리를 스친 것은 길을 막은 것으로 보지 않는다).
+    /// </summary>
+    public static bool IsBodyOn(Crosswalk c, RoadDriver car, float shrink = 0f)
+    {
+        Vector2 forward = car.Forward, right = new Vector2(forward.y, -forward.x);
+        Vector2 along = c.b - c.a;
+        along /= Mathf.Max(0.0001f, along.magnitude);
+        Vector2 across = new Vector2(along.y, -along.x);
+        // 차 폭을 횡단보도의 두 방향으로 나눠 넓힌다 (차가 어느 쪽으로 서 있든 몸의 모서리까지 본다)
+        float lineMargin = car.HalfWidth * Mathf.Abs(Vector2.Dot(right, along));
+        float widthMargin = car.HalfWidth * Mathf.Abs(Vector2.Dot(right, across)) - shrink;
+        for (int i = 0; i <= 4; i++)
+        {
+            Vector2 p = car.Position + forward * (car.HalfLength * (i / 2f - 1f));
+            if (Inside(c, p, lineMargin, widthMargin)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 사람이 지금 건너기 시작해도 되는지: 차가 몸으로 횡단보도를 막고 있지 않고,
+    /// 세게 밟아도 횡단보도 앞에 설 수 없을 만큼 가까이 달려오는 차가 없으면 건넌다 (그 밖의 차는 사람을 보고 선다).
+    /// </summary>
+    public bool CanStartCrossing(int id)
+    {
+        if (id < 0 || id >= crosswalks.Count) return true;
+        Crosswalk c = crosswalks[id];
+        foreach (RoadDriver car in drivers)
+        {
+            if (car.Finished || car.Parked) continue;
+            if (car.HasCrosswalkTurn(c)) return false; // 오래 기다린 차의 차례
+            if (IsBodyOn(c, car, 0.4f)) return false;
+
+            float speed = Mathf.Abs(car.Speed);
+            if (speed < 0.3f) continue;
+            Vector2 heading = car.Speed >= 0f ? car.Forward : -car.Forward;
+            float reach = speed * speed / (2f * Mathf.Max(0.1f, car.MaxBraking)) + 0.5f;
+            Vector2 front = car.Position + heading * car.HalfLength;
+            for (float t = 0f; t <= reach; t += 0.25f)
+                if (Inside(c, front + heading * t, car.HalfWidth, 0f)) return false;
+        }
+        return true;
+    }
 }

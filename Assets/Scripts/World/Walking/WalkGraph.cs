@@ -28,6 +28,7 @@ public class WalkEdge
     public int a, b;
     public WalkEdgeKind kind;
     public float length;
+    [System.NonSerialized] public int crosswalk = -1; // 교통 관리에 등록된 횡단보도 번호 (횡단보도가 아니면 -1)
 }
 
 /// <summary>
@@ -41,10 +42,11 @@ public partial class WalkGraph : MonoBehaviour
 
     public List<WalkNode> nodes = new List<WalkNode>();
     public List<WalkEdge> edges = new List<WalkEdge>();
-    [Tooltip("횡단보도의 폭 절반 (사람이 건너는 방향과 직각). 차가 이 안에 있으면 건너지 않는다")]
+    [Tooltip("횡단보도의 폭 절반 (사람이 건너는 방향과 직각). 차는 사람이 건너려는 이 범위 앞에서 서고, 사람은 차 몸이 이 안에 있으면 기다린다")]
     public float crosswalkHalfWidth = 1.4f;
 
     private List<List<int>> adjacency; // 점마다 닿는 선 번호
+    private RoadTraffic registeredTraffic; // 횡단보도를 등록한 교통 관리
 
     private void Awake()
     {
@@ -164,41 +166,16 @@ public partial class WalkGraph : MonoBehaviour
     }
 
     /// <summary>
-    /// 지금 이 횡단보도(a → b)를 건너도 되는지. 사람이 우선이지만, 이미 횡단보도 안에 있는 차나
-    /// 편하게 서기에는 너무 가까이 달려오는 차가 있으면 기다린다 (그 밖의 차는 건너는 사람을 보고 선다).
+    /// 횡단보도 선들을 교통 관리(차들이 보는 곳)에 등록한다. 행인은 선의 crosswalk 번호로 건너겠다고 알리고(Claim),
+    /// 차는 알림이 있는 횡단보도 앞에서 선다. 같은 교통 관리에는 한 번만 등록한다.
     /// </summary>
-    public bool IsCrossingSafe(RoadTraffic traffic, Vector2 a, Vector2 b)
+    public void RegisterCrosswalks(RoadTraffic traffic)
     {
-        if (traffic == null) return true;
-        Vector2 along = b - a;
-        float length = along.magnitude;
-        if (length < 0.01f) return true;
-        along /= length;
-        Vector2 across = new Vector2(-along.y, along.x);
-
-        foreach (RoadDriver car in traffic.Drivers)
-        {
-            if (car.Finished || car.Parked) continue;
-
-            // 차 몸이 횡단보도 안(또는 바로 옆)에 있다
-            float carRadius = car.HalfLength;
-            Vector2 rel = car.Position - a;
-            float u = Vector2.Dot(rel, along), w = Vector2.Dot(rel, across);
-            if (u > -carRadius && u < length + carRadius && Mathf.Abs(w) < crosswalkHalfWidth + carRadius) return false;
-
-            // 달려오는 차: 앞 범퍼에서 횡단보도까지의 거리가 편하게 설 수 있는 거리보다 짧으면 기다린다
-            float speed = Mathf.Abs(car.Speed);
-            if (speed < 0.3f) continue;
-            Vector2 heading = car.Speed >= 0f ? car.Forward : -car.Forward; // 후진하는 차는 뒤쪽을 본다
-            float reach = speed * speed / (2f * 4f) + 3f; // 4칸/초² 로 줄여 사람 앞 여유를 두고 서는 거리
-            Vector2 front = car.Position + heading * car.HalfLength;
-            for (float t = 0f; t <= reach; t += 0.5f)
-            {
-                Vector2 p = front + heading * t - a;
-                float pu = Vector2.Dot(p, along), pw = Vector2.Dot(p, across);
-                if (pu > -car.HalfWidth && pu < length + car.HalfWidth && Mathf.Abs(pw) < crosswalkHalfWidth + car.HalfWidth) return false;
-            }
-        }
-        return true;
+        if (traffic == null || registeredTraffic == traffic) return;
+        registeredTraffic = traffic;
+        foreach (WalkEdge edge in edges)
+            edge.crosswalk = edge.kind == WalkEdgeKind.Crosswalk
+                ? traffic.AddCrosswalk(nodes[edge.a].position, nodes[edge.b].position, crosswalkHalfWidth)
+                : -1;
     }
 }

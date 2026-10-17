@@ -231,6 +231,13 @@ public partial class RoadDriver
         if (Mathf.Abs(bend) > 0.001f) limit = Mathf.Min(limit, Mathf.Max(0.8f, Mathf.Sqrt(settings.cornerAcceleration / Mathf.Abs(bend))));
         if (maneuverStopAtEnd) limit = Mathf.Min(limit, Mathf.Sqrt(2f * braking * Mathf.Max(0f, remaining - 0.02f)));
         limit = ApplyManeuverObstacles(limit, dt);
+        // 주차장 드나드는 길이 도보를 지나는 곳(횡단보도)에서도 사람이 우선이다 (뒤로 갈 때는 보지 않는다: 주차칸 안에서만 물러난다)
+        WaitingForCrosswalk = false;
+        if (!maneuverReverse)
+        {
+            float from = maneuverDistance;
+            limit = ApplyCrosswalks(limit, d => SampleManeuver(from + d), float.PositiveInfinity, 0f, dt);
+        }
         if (Hold) limit = 0f;
 
         float target = maneuverReverse ? -limit : limit;
