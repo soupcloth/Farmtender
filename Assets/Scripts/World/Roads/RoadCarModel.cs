@@ -29,6 +29,10 @@ public class RoadCarModel
     public Vector2[] rightIndicatorPoints;
     [Tooltip("그림마다 앞 범퍼 가운데 자리")]
     public Vector2[] frontBumperPoints;
+    [Tooltip("그림마다 왼쪽 전조등 자리 (json에 없으면 왼쪽 깜빡이 자리)")]
+    public Vector2[] leftHeadlightPoints;
+    [Tooltip("그림마다 오른쪽 전조등 자리 (json에 없으면 오른쪽 깜빡이 자리)")]
+    public Vector2[] rightHeadlightPoints;
 
     public bool HasSprites => directionSprites != null && directionSprites.Length > 0;
 }

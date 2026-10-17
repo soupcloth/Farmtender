@@ -31,6 +31,13 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [Tooltip("깜빡이가 켜질 때 함께 켜는 빛 (Light2D가 붙은 꺼 둔 오브젝트). 주변 차체와 땅을 물들여 잘 보이게 한다")]
     [SerializeField] private GameObject blinkerGlow;
 
+    [Header("Headlights")]
+    [Tooltip("바깥 밝기(DayNightCycle)가 이 값보다 어두우면 전조등을 켠다")]
+    [SerializeField] private float headlightsBelow = 0.7f;
+    [SerializeField] private Color headlightColor = new Color(1f, 0.97f, 0.85f, 1f);
+    [Tooltip("전조등 불빛 (Light2D가 붙은 꺼 둔 오브젝트). 차 앞 땅을 비춘다")]
+    [SerializeField] private GameObject headlightBeam;
+
     [Header("Debug Drawing")]
     [Tooltip("씬 화면에 남은 경로와 지금 따라가는 기준점을 그린다")]
     [SerializeField] private bool drawRoute = true;
@@ -54,6 +61,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [SerializeField] private bool trampleCrops = true;
 
     private GameObject blinkerLeft, blinkerRight, honkMark;
+    private readonly List<GameObject> headlights = new List<GameObject>(); // 전조등 조각들 (그림 위 불빛, 땅을 비추는 빛)
+    private bool headlightsOn;
     private float honkMarkUntil;
     private BoxCollider2D bodyCollider;
     private SpriteRenderer bodyRenderer; // 차 그림 (자식 오브젝트에 있을 수 있다)
@@ -163,6 +172,15 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         if (blinkerLeft != null) blinkerLeft.SetActive(lit && turn == RoadTurn.Left);
         if (blinkerRight != null) blinkerRight.SetActive(lit && turn == RoadTurn.Right);
 
+        // 전조등: 날이 어두워지면 켜고 밝아지면 끈다
+        bool lightsOn = DayNightCycle.OutdoorIntensity < headlightsBelow;
+        if (lightsOn && headlights.Count == 0) CreateHeadlights();
+        if (lightsOn != headlightsOn)
+        {
+            headlightsOn = lightsOn;
+            foreach (GameObject part in headlights) if (part != null) part.SetActive(lightsOn);
+        }
+
         // 경적 표시: 울린 직후 잠깐 차 앞에 흰 막대가 뜬다
         bool honking = Time.time < honkMarkUntil;
         if (honking && honkMark == null)
@@ -227,6 +245,38 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         sr.color = color;
         obj.SetActive(false);
         return obj;
+    }
+
+    // 전조등 두 개: 그림 속 앞 모서리의 밝은 점(가려지는 쪽은 숨김)과, 차 앞 땅을 비추는 빛(차와 함께 돈다)
+    private void CreateHeadlights()
+    {
+        Vector2 body = BodySize();
+        Vector3 scale = transform.lossyScale;
+        float sx = Mathf.Abs(scale.x) > 0.0001f ? Mathf.Abs(scale.x) : 1f;
+        float sy = Mathf.Abs(scale.y) > 0.0001f ? Mathf.Abs(scale.y) : 1f;
+
+        foreach (float side in new[] { 1f, -1f }) // 1 = 왼쪽, -1 = 오른쪽
+        {
+            if (carSprite != null)
+            {
+                GameObject lamp = CreateLamp(side > 0f ? "Headlight_Left" : "Headlight_Right", headlightColor);
+                lamp.transform.localScale = new Vector3(blinkerPixels, blinkerPixels, 1f) / 16f;
+                carSprite.AttachLamp(lamp.GetComponent<SpriteRenderer>(),
+                    side > 0f ? RoadCarSprite.Anchor.LeftHeadlight : RoadCarSprite.Anchor.RightHeadlight,
+                    blinkerForward, side * blinkerSide * 0.8f, blinkerHeight, false, Vector2.zero);
+                headlights.Add(lamp);
+            }
+
+            if (headlightBeam != null)
+            {
+                GameObject beam = Instantiate(headlightBeam, transform, false);
+                beam.name = side > 0f ? "Beam_Left" : "Beam_Right";
+                // 차 앞 범퍼 양쪽 (차의 앞은 +y, 왼쪽은 -x). 빛은 차 앞을 향한다
+                beam.transform.localPosition = new Vector3(-side * body.x * 0.3f / sx, body.y * 0.5f / sy, 0f);
+                beam.transform.localRotation = Quaternion.identity;
+                headlights.Add(beam);
+            }
+        }
     }
 
     // 깜빡이에 빛을 붙인다 (깜빡이와 함께 켜지고 꺼진다). 깜빡이의 작은 배율을 받지 않게 되돌려 둔다

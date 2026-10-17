@@ -41,6 +41,8 @@ public class CarSpriteImportProcessor : AssetPostprocessor
         public CarPoint left_indicator;
         public CarPoint right_indicator;
         public CarPoint front_bumper_center;
+        public CarPoint left_headlight;  // 없어도 된다 (없으면 깜빡이 자리를 쓴다)
+        public CarPoint right_headlight;
     }
 
     [System.Serializable]

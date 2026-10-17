@@ -96,6 +96,8 @@ public static partial class TestSceneSetupTool
             "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat");
         carSo.FindProperty("blinkerColor").colorValue = new Color(1f, 0.9f, 0.45f, 1f); // 아주 밝은 노란빛 (빛 번짐이 주황을 더한다)
         carSo.FindProperty("blinkerGlow").objectReferenceValue = CreateBlinkerGlow(template.transform);
+        // 전조등: 날이 어두우면(DayNightCycle 밝기 0.7 미만) 켠다
+        carSo.FindProperty("headlightBeam").objectReferenceValue = CreateHeadlightBeam(template.transform);
         carSo.ApplyModifiedProperties();
 
         RoadCarSpawner spawner = graphObj.AddComponent<RoadCarSpawner>();
@@ -234,10 +236,13 @@ public static partial class TestSceneSetupTool
         model.leftIndicatorPoints = new Vector2[0];
         model.rightIndicatorPoints = new Vector2[0];
         model.frontBumperPoints = new Vector2[0];
+        model.leftHeadlightPoints = new Vector2[0];
+        model.rightHeadlightPoints = new Vector2[0];
         if (positions == null) return;
 
         Vector2 ground = CarSpriteImportProcessor.GroundCenterPixels(positions);
         Vector2[] left = new Vector2[count], right = new Vector2[count], bumper = new Vector2[count];
+        Vector2[] leftLight = new Vector2[count], rightLight = new Vector2[count];
         bool[] filled = new bool[count];
         foreach (CarSpriteImportProcessor.CarFrame frame in positions.frames)
         {
@@ -250,6 +255,9 @@ public static partial class TestSceneSetupTool
             left[index] = ToPoint(frame.left_indicator, ground);
             right[index] = ToPoint(frame.right_indicator, ground);
             bumper[index] = ToPoint(frame.front_bumper_center, ground);
+            // 전조등 자리가 json에 없으면 깜빡이 자리를 쓴다 (둘 다 앞 모서리)
+            leftLight[index] = frame.left_headlight != null && frame.left_headlight.visible ? ToPoint(frame.left_headlight, ground) : left[index];
+            rightLight[index] = frame.right_headlight != null && frame.right_headlight.visible ? ToPoint(frame.right_headlight, ground) : right[index];
             filled[index] = true;
         }
 
@@ -262,11 +270,31 @@ public static partial class TestSceneSetupTool
         model.leftIndicatorPoints = left;
         model.rightIndicatorPoints = right;
         model.frontBumperPoints = bumper;
+        model.leftHeadlightPoints = leftLight;
+        model.rightHeadlightPoints = rightLight;
     }
 
     private static Vector2 ToPoint(CarSpriteImportProcessor.CarPoint point, Vector2 ground)
     {
         return new Vector2(point.bottom_left_x - ground.x, point.bottom_left_y - ground.y);
+    }
+
+    // 전조등 빛의 원본: 차 앞으로 퍼지는 부채꼴 빛 (꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 붙인다)
+    private static GameObject CreateHeadlightBeam(Transform parent)
+    {
+        GameObject beam = new GameObject("Headlight_Beam");
+        beam.transform.SetParent(parent, false);
+        UnityEngine.Rendering.Universal.Light2D light = beam.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+        light.color = new Color(1f, 0.93f, 0.75f);
+        light.intensity = 1.1f;
+        light.pointLightInnerRadius = 0.4f;
+        light.pointLightOuterRadius = 6f;
+        light.pointLightInnerAngle = 25f;  // 앞쪽(빛의 위쪽 방향)으로 좁게 밝고
+        light.pointLightOuterAngle = 70f;  // 가장자리로 갈수록 흐려진다
+        light.shadowsEnabled = false;
+        beam.SetActive(false);
+        return beam;
     }
 
     // 깜빡이 빛의 원본 (꺼 둔 상태로 차 원본 안에 둔다. 차가 깜빡이를 만들 때 복사해 붙인다)

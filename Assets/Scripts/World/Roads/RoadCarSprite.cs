@@ -33,7 +33,7 @@ public class RoadCarSprite : MonoBehaviour
     [SerializeField] private float bodyHeight = 18.4f;
 
     /// <summary>램프를 붙일 그림 속 자리. 프레임별 자리가 없으면 forward/left/height 비율로 계산한다</summary>
-    public enum Anchor { None, LeftIndicator, RightIndicator, FrontBumper }
+    public enum Anchor { None, LeftIndicator, RightIndicator, FrontBumper, LeftHeadlight, RightHeadlight }
 
     private SpriteRenderer spriteRenderer;
     private float shownHeading; // 지금 보여 주는 그림의 방향 (도, 오른쪽 기준 시계 반대 방향)
@@ -106,6 +106,8 @@ public class RoadCarSprite : MonoBehaviour
             case Anchor.LeftIndicator: return model.leftIndicatorPoints;
             case Anchor.RightIndicator: return model.rightIndicatorPoints;
             case Anchor.FrontBumper: return model.frontBumperPoints;
+            case Anchor.LeftHeadlight: return model.leftHeadlightPoints;
+            case Anchor.RightHeadlight: return model.rightHeadlightPoints;
             default: return null;
         }
     }
