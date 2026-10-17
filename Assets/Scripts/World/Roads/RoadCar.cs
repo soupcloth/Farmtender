@@ -274,6 +274,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
                 // 차 앞 범퍼 양쪽 (차의 앞은 +y, 왼쪽은 -x). 빛은 차 앞을 향한다
                 beam.transform.localPosition = new Vector3(-side * body.x * 0.3f / sx, body.y * 0.5f / sy, 0f);
                 beam.transform.localRotation = Quaternion.identity;
+                LightAllLayers(beam);
                 headlights.Add(beam);
             }
         }
@@ -288,7 +289,20 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         glow.transform.localPosition = Vector3.zero;
         Vector3 scale = lamp.transform.localScale;
         glow.transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, scale.x), 1f / Mathf.Max(0.0001f, scale.y), 1f);
+        LightAllLayers(glow);
         glow.SetActive(true);
+    }
+
+    // 복사한 빛이 비출 정렬 레이어가 비어 있으면 모든 레이어를 비추게 한다.
+    // (꺼 둔 차 원본 안에서 만든 Light2D는 이 목록이 빈 채로 저장되어, 그대로 복사하면 아무것도 비추지 않는다)
+    private static void LightAllLayers(GameObject obj)
+    {
+        UnityEngine.Rendering.Universal.Light2D light = obj.GetComponent<UnityEngine.Rendering.Universal.Light2D>();
+        if (light == null || (light.targetSortingLayers != null && light.targetSortingLayers.Length > 0)) return;
+        SortingLayer[] all = SortingLayer.layers;
+        int[] ids = new int[all.Length];
+        for (int i = 0; i < all.Length; i++) ids[i] = all[i].id;
+        light.targetSortingLayers = ids;
     }
 
     // 차 크기(충돌 상자)를 1로 본 위치와 크기로 놓는다. 차 오브젝트의 배율이 1이든 차 크기만큼이든 같은 자리에 온다

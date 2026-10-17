@@ -285,13 +285,11 @@ public static partial class TestSceneSetupTool
     /// </summary>
     private static void LightAllSortingLayers(UnityEngine.Rendering.Universal.Light2D light)
     {
-        SerializedObject so = new SerializedObject(light);
-        SerializedProperty layers = so.FindProperty("m_ApplyToSortingLayers");
-        if (layers == null) return;
         SortingLayer[] all = SortingLayer.layers;
-        layers.arraySize = all.Length;
-        for (int i = 0; i < all.Length; i++) layers.GetArrayElementAtIndex(i).intValue = all[i].id;
-        so.ApplyModifiedPropertiesWithoutUndo();
+        int[] ids = new int[all.Length];
+        for (int i = 0; i < all.Length; i++) ids[i] = all[i].id;
+        light.targetSortingLayers = ids;
+        EditorUtility.SetDirty(light);
     }
 
     // 전조등 빛의 원본: 차 앞으로 퍼지는 부채꼴 빛 (꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 붙인다)
