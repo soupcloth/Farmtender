@@ -228,8 +228,17 @@ public class RoadCarSprite : MonoBehaviour
             g.projector.localPosition = new Vector3(Mathf.Round(pixels.x) / ppu + groundOffset.x, Mathf.Round(pixels.y) / ppu + groundOffset.y, 0f);
             g.projector.localScale = Vector3.one; // 게임 세계(도로, 사람 위치)는 위에서 똑바로 본 좌표라 빛도 누르지 않는다
             beamOriginLocal = g.projector.localPosition;
-            g.light.localRotation = Quaternion.Euler(0f, 0f, shownHeading - 90f); // 빛의 위쪽(+y)이 그림 속 차의 앞
+            g.light.localRotation = Quaternion.Euler(0f, 0f, BeamHeading() - 90f); // 빛의 위쪽(+y)이 그림 속 차의 앞
         }
+    }
+
+    // 전조등 빛이 뻗는 방향 (도): 그림 속 차가 화면에서 향해 보이는 방향.
+    // 차 그림은 비스듬히 내려다본 모습이라 바닥 위 방향이 세로로 눌려(groundScaleY) 보인다. 실제 각도로 뻗으면
+    // 대각선일 때 빛이 차의 축에서 벗어나 비대칭 부채꼴처럼 보이므로, 눌린 방향을 써서 늘 차 축에 대칭이 되게 한다
+    private float BeamHeading()
+    {
+        float radians = shownHeading * Mathf.Deg2Rad;
+        return Mathf.Atan2(Mathf.Sin(radians) * groundScaleY, Mathf.Cos(radians)) * Mathf.Rad2Deg;
     }
 
     // 전조등 빛이 시작하는 자리 (차 바닥 중심에서 본 픽셀): 그림 속 앞 범퍼 밑 바닥.
@@ -249,7 +258,7 @@ public class RoadCarSprite : MonoBehaviour
     public bool TryGetBeam(out Vector2 origin, out Vector2 direction)
     {
         origin = transform.TransformPoint(beamOriginLocal);
-        float radians = shownHeading * Mathf.Deg2Rad; // 바닥 빛 그림과 같은 방향 (그림 방향 칸에 맞춘 각도)
+        float radians = BeamHeading() * Mathf.Deg2Rad; // 바닥 빛 그림과 같은 방향
         direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
         return groundLights.Count > 0;
     }
