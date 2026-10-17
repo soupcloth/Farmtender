@@ -77,10 +77,8 @@ public static partial class TestSceneSetupTool
         GameObject line = new GameObject("StopLine_PubExit_Line");
         line.transform.SetParent(root, false);
         line.transform.position = new Vector2(PubExteriorX - PubLotEnterOffsetX, PubParkingManager.ExitStopLineY - 0.2f);
-        line.transform.localScale = new Vector3(PubCorridorHalfWidth * 2f, 0.4f, 1f);
         SpriteRenderer lineSr = line.AddComponent<SpriteRenderer>();
-        lineSr.sprite = GetOrCreateSquareSprite();
-        lineSr.color = Color.white;
+        PaintRoadMarking(lineSr, new Vector2(PubCorridorHalfWidth * 2f, 0.4f));
         lineSr.sortingOrder = 1;
     }
 
@@ -103,11 +101,8 @@ public static partial class TestSceneSetupTool
             GameObject stripe = new GameObject("Stripe_" + i);
             stripe.transform.SetParent(walk, false);
             stripe.transform.localPosition = carsVertical ? new Vector3(along, 0f, 0f) : new Vector3(0f, along, 0f);
-            stripe.transform.localScale = carsVertical ? new Vector3(CrosswalkStripe, depth, 1f) : new Vector3(depth, CrosswalkStripe, 1f);
-
             SpriteRenderer sr = stripe.AddComponent<SpriteRenderer>();
-            sr.sprite = GetOrCreateSquareSprite();
-            sr.color = Color.white;
+            PaintRoadMarking(sr, carsVertical ? new Vector2(CrosswalkStripe, depth) : new Vector2(depth, CrosswalkStripe));
             sr.sortingOrder = 1; // 정지선과 같은 높이: 도로 위, 차 아래
         }
     }

@@ -314,14 +314,14 @@ public static partial class TestSceneSetupTool
     private const string HeadlightConePath = SpriteFolder + "/Headlight_Cone.png";
 
     /// <summary>
-    /// 전조등 빛 모양 그림 (32 PPU, 픽셀 그대로). 아래 가운데가 범퍼 밑 바닥이고 위쪽이 차의 앞이다.
+    /// 전조등 빛 모양 그림 (16 PPU, 픽셀 그대로. 다른 그림과 픽셀 크기가 같다). 아래 가운데가 범퍼 밑 바닥이고 위쪽이 차의 앞이다.
     /// 범퍼 폭(약 1.4칸)에서 시작해 5.5칸 앞에서 4칸 폭으로 넓어지고 끝은 둥글다. 밝기는 5단계로 끊어 픽셀풍으로 흐려진다.
     /// </summary>
     private static Sprite GetOrCreateHeadlightConeSprite()
     {
         EnsureFolder(SpriteFolder);
         // 모양은 HeadlightBeamShape에서 정한다 (사람이 빛 안에 있는지 보는 계산과 같은 모양)
-        const int ppu = 32;
+        const int ppu = 16; // 다른 그림과 같은 픽셀 크기 (16 PPU)
         int width = Mathf.CeilToInt(HeadlightBeamShape.FarWidth * ppu), height = Mathf.CeilToInt(HeadlightBeamShape.Length * ppu);
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
         Color32[] pixels = new Color32[width * height];

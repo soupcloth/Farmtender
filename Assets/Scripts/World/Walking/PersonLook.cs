@@ -53,6 +53,7 @@ public class PersonLook : MonoBehaviour
         body.transform.SetParent(owner, false);
         PersonLook look = body.AddComponent<PersonLook>();
         look.Init(art, sortingOrder);
+        owner.gameObject.AddComponent<FootShadow>().Init(12, sortingOrder - 1); // 발밑 그림자 (그림보다 아래)
         return look;
     }
 

@@ -375,6 +375,33 @@ public static partial class TestSceneSetupTool
         }
     }
 
+    // 도로 페인트 (횡단보도, 정지선, 주차선): 순수 흰색이 아닌 누런 회백색에 군데군데 벗겨진 픽셀 그림을 선 크기만큼 반복해 깐다.
+    // 그림을 늘리지 않으므로(배율 1, Tiled) 픽셀 크기가 다른 그림과 같다. 그림이 없으면 예전처럼 흰 네모를 늘린다
+    private const string RoadPaintPath = RoadSpriteFolder + "/RoadPaint.png";
+
+    private static void PaintRoadMarking(SpriteRenderer sr, Vector2 size)
+    {
+        Sprite paint = null;
+        if (System.IO.File.Exists(RoadPaintPath))
+        {
+            EnsurePixelTileImport(RoadPaintPath);
+            paint = AssetDatabase.LoadAssetAtPath<Sprite>(RoadPaintPath);
+        }
+        if (paint == null)
+        {
+            sr.sprite = GetOrCreateSquareSprite();
+            sr.color = new Color(0.86f, 0.84f, 0.78f);
+            sr.transform.localScale = new Vector3(size.x, size.y, 1f);
+            return;
+        }
+        sr.sprite = paint;
+        sr.color = Color.white;
+        sr.drawMode = SpriteDrawMode.Tiled;
+        sr.tileMode = SpriteTileMode.Continuous;
+        sr.size = size;
+        sr.transform.localScale = Vector3.one;
+    }
+
     // 그림 한 장짜리 타일 에셋 (색은 흰색 그대로)
     private static Tile GetOrCreateSpriteTile(string tileName, Sprite sprite)
     {
@@ -531,6 +558,7 @@ public static partial class TestSceneSetupTool
 
         // Y정렬 (선택): 컴포넌트는 붙여 두되 기본은 Custom Axis 방식이라 꺼져 있다
         player.AddComponent<YSortSprite>();
+        player.AddComponent<FootShadow>(); // 발밑 그림자 (그림보다 한 단계 아래)
         // 차 전조등 빛 안에 들어가면 몸이 밝아진다
         player.AddComponent<HeadlightReceiver>().Init(sr, HeadlightReceiveMaterial());
 
@@ -2121,9 +2149,8 @@ public static partial class TestSceneSetupTool
         GameObject line = CreateQuadSprite(name);
         line.transform.SetParent(parent, true);
         line.transform.position = new Vector3(center.x, center.y, 0f);
-        line.transform.localScale = horizontal ? new Vector3(size.x, Thickness, 1f) : new Vector3(Thickness, size.y, 1f);
         SpriteRenderer sr = line.GetComponent<SpriteRenderer>();
-        sr.color = Color.white;
+        PaintRoadMarking(sr, horizontal ? new Vector2(size.x, Thickness) : new Vector2(Thickness, size.y));
         sr.sortingOrder = -7; // 바닥 위
     }
 
@@ -2177,10 +2204,8 @@ public static partial class TestSceneSetupTool
             lineObj.transform.SetParent(intersectionMain.transform);
             lineObj.transform.position = pos;
             SpriteRenderer lineSr = lineObj.AddComponent<SpriteRenderer>();
-            lineSr.sprite = GetOrCreateSquareSprite();
-            lineSr.color = Color.white;
+            PaintRoadMarking(lineSr, size);
             lineSr.sortingOrder = 1; // 도로(타일맵) 위, 차량 아래
-            lineObj.transform.localScale = new Vector3(size.x, size.y, 1f);
         }
 
         // 교차로 중심 (0.5, 0.5)에서 도로 지도의 정지선 거리(RoadGraphBuilder.stopDistance)만큼 떨어진 곳에 정지선 배치

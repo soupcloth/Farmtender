@@ -95,6 +95,25 @@ for y in range(5, 11):                              # 땜질한 자리: 조금 �
 for x in range(4, 12): put(d, x, 4, AP[3])
 details['RoadDetail_02'] = d
 
+# ── 도로 페인트 (횡단보도, 정지선, 주차선): 순수 흰색이 아닌 누런 회백색, 군데군데 벗겨져 아스팔트가 보인다 ──
+# 32x32 이어지는 그림. 게임에서는 선 크기만큼 반복해서 깐다 (SpriteRenderer Tiled)
+def road_paint(seed):
+    r = random.Random(seed); n = noise(seed, 4)
+    PAINT = [(206, 200, 186), (220, 214, 200), (230, 225, 212)]
+    img = [[(0, 0, 0, 0)] * 32 for _ in range(32)]
+    for y in range(32):
+        for x in range(32):
+            v = n(x * 2, y * 2)
+            img[y][x] = PAINT[1 if v < 0.62 else 2 if v < 0.75 else 0] + (255,)
+    for _ in range(14):                                  # 벗겨진 자리: 1~3픽셀 덩어리 (투명)
+        x, y = r.randrange(32), r.randrange(32)
+        for dx, dy in [(0, 0)] + [(r.choice((-1, 0, 1)), r.choice((-1, 0, 1))) for _ in range(r.randint(0, 2))]:
+            img[(y + dy) % 32][(x + dx) % 32] = (0, 0, 0, 0)
+    for _ in range(20):                                  # 때 묻은 점
+        x, y = r.randrange(32), r.randrange(32)
+        if img[y][x][3]: img[y][x] = PAINT[0] + (255,)
+    return img
+
 if __name__ == '__main__':
     env = os.path.join(ROOT, 'Assets', 'Sprites', 'Environment')
     G = grass(7); A = asphalt(11)
@@ -103,6 +122,7 @@ if __name__ == '__main__':
         for rr in range(K):
             for c in range(K):
                 write(os.path.join(env, 'Grass' if name == 'Grass' else 'Road', '%s_%02d.png' % (name, rr * K + c)), 16, 16, [[p + (255,) for p in row] for row in tiles[rr][c]])
+    write(os.path.join(env, 'Road', 'RoadPaint.png'), 32, 32, road_paint(21))
     for name, img in details.items(): write(os.path.join(env, 'Grass' if name.startswith('Grass') else 'Road', name + '.png'), 16, 16, img)
 
     # 미리보기: 잔디 위에 도로, 꾸밈 몇 개, 너구리 (4배)
