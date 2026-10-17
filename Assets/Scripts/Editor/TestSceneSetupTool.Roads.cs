@@ -292,23 +292,71 @@ public static partial class TestSceneSetupTool
         EditorUtility.SetDirty(light);
     }
 
-    // 전조등 빛의 원본: 차 앞으로 퍼지는 노란 부채꼴 빛 (꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 붙인다)
+    // 전조등 빛의 원본: 범퍼 폭에서 시작해 앞으로 넓어지는 픽셀풍 사다리꼴 빛 (그림 모양 조명, 더하기 방식).
+    // 꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 차 그림의 앞 범퍼 자리에 붙인다
     private static GameObject CreateHeadlightBeam(Transform parent)
     {
         GameObject beam = new GameObject("Headlight_Beam");
         beam.transform.SetParent(parent, false);
         UnityEngine.Rendering.Universal.Light2D light = beam.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
-        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-        light.color = new Color(1f, 0.85f, 0.4f);
-        light.intensity = 1.3f;
-        light.pointLightInnerRadius = 0.5f;
-        light.pointLightOuterRadius = 5.5f;  // 5.5칸 앞까지
-        light.pointLightInnerAngle = 45f;    // 가운데 45도는 고르게 밝고
-        light.pointLightOuterAngle = 75f;    // 75도 바깥으로 흐려지는 부채꼴
+        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Sprite;
+        light.lightCookieSprite = GetOrCreateHeadlightConeSprite();
+        light.blendStyleIndex = 1;   // 더하기(Additive): 바닥 색과 상관없이 노란빛이 얹힌다 (Renderer2D의 두 번째 방식)
+        light.color = new Color(1f, 0.82f, 0.35f);
+        light.intensity = 0.55f;
         light.shadowsEnabled = false;
         LightAllSortingLayers(light);
         beam.SetActive(false);
         return beam;
+    }
+
+    private const string HeadlightConePath = SpriteFolder + "/Headlight_Cone.png";
+
+    /// <summary>
+    /// 전조등 빛 모양 그림 (16 PPU, 픽셀 그대로). 아래 가운데가 범퍼 자리이고 위쪽이 차의 앞이다.
+    /// 범퍼 폭(약 1.25칸)에서 시작해 5.5칸 앞에서 4칸 폭으로 넓어지고 끝은 둥글다. 밝기는 3단계로 끊는다 (픽셀풍).
+    /// </summary>
+    private static Sprite GetOrCreateHeadlightConeSprite()
+    {
+        EnsureFolder(SpriteFolder);
+        const int width = 64, height = 88, nearWidth = 20;
+        Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        Color32[] pixels = new Color32[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                float cx = x + 0.5f - width * 0.5f, cy = y + 0.5f;
+                float half = nearWidth * 0.5f + (width - nearWidth) * 0.5f * (cy / height); // 이 높이에서 빛의 반폭 (픽셀)
+                float r = Mathf.Sqrt(cx * cx * 0.81f + cy * cy) / height;                    // 범퍼 가운데에서의 거리 (끝을 둥글게)
+                byte level = 0;
+                if (Mathf.Abs(cx) <= half && r <= 1f)
+                {
+                    // 범퍼에서 멀어질수록 한 단계씩 어둡게, 옆 가장자리 3픽셀과 둥근 끝은 한 단계 더 어둡게
+                    int band = r < 0.45f ? 0 : (r < 0.75f ? 1 : 2);
+                    if (Mathf.Abs(cx) > half - 3f || r > 0.96f) band = Mathf.Min(2, band + 1);
+                    level = band == 0 ? (byte)255 : (band == 1 ? (byte)150 : (byte)70);
+                }
+                pixels[y * width + x] = new Color32(level, level, level, level);
+            }
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply();
+        SaveTextureAsSprite(tex, HeadlightConePath, 16);
+
+        // 피벗: 아래 가운데 (범퍼 자리에서 시작한다)
+        TextureImporter importer = AssetImporter.GetAtPath(HeadlightConePath) as TextureImporter;
+        if (importer != null)
+        {
+            TextureImporterSettings settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
+            settings.alphaIsTransparency = true;
+            importer.SetTextureSettings(settings);
+            importer.mipmapEnabled = false;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(HeadlightConePath);
     }
 
     // 깜빡이 빛의 원본 (꺼 둔 상태로 차 원본 안에 둔다. 차가 깜빡이를 만들 때 복사해 붙인다)

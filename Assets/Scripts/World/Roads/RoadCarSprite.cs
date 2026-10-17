@@ -51,6 +51,15 @@ public class RoadCarSprite : MonoBehaviour
     }
     private readonly List<Lamp> lamps = new List<Lamp>();
 
+    // 바닥에 깔리는 빛 (전조등): 그림의 앞 범퍼 자리에서 차가 향하는 쪽으로 뻗고, 바닥처럼 위아래로 눌려 보인다
+    private struct GroundLight
+    {
+        public Transform projector; // 앞 범퍼 자리. 위아래로 눌러(groundScaleY) 바닥에 깔린 모양으로 만든다
+        public Transform light;     // projector 안에서 차가 향하는 쪽으로 돈다
+    }
+    private readonly List<GroundLight> groundLights = new List<GroundLight>();
+    private float carHeading; // 차가 실제로 향하는 방향 (도, 오른쪽 기준 시계 반대 방향)
+
     private void Awake()
     {
         spriteRenderer = GetComponent<SpriteRenderer>();
@@ -98,6 +107,20 @@ public class RoadCarSprite : MonoBehaviour
         PlaceLamps();
     }
 
+    /// <summary>
+    /// 바닥에 깔리는 빛(전조등)을 그림의 앞 범퍼 자리에 붙인다. light는 위쪽(+y)이 빛이 뻗는 방향인 Light2D다.
+    /// </summary>
+    public void AttachGroundLight(Transform light)
+    {
+        if (light == null) return;
+        Transform projector = new GameObject(light.name + "_Ground").transform;
+        projector.SetParent(transform, false);
+        light.SetParent(projector, false);
+        light.localPosition = Vector3.zero;
+        groundLights.Add(new GroundLight { projector = projector, light = light });
+        PlaceLamps();
+    }
+
     private Vector2[] PointsFor(Anchor anchor)
     {
         if (model == null) return null;
@@ -121,6 +144,7 @@ public class RoadCarSprite : MonoBehaviour
 
         // 차의 앞은 transform.up이라 회전 0이 위(북쪽)를 본다. 오른쪽(동쪽) 기준 각도로 바꿔 가장 가까운 칸을 고른다
         float heading = car.eulerAngles.z + 90f;
+        carHeading = heading;
         if (model != null && model.HasSprites)
         {
             int count = model.directionSprites.Length;
@@ -167,35 +191,16 @@ public class RoadCarSprite : MonoBehaviour
     // 땅 위의 자리는 세로로 줄여(groundScaleY) 보이고, 높이는 그만큼 위로 올라가 보인다
     private void PlaceLamps()
     {
-        if (lamps.Count == 0) return;
+        if (lamps.Count == 0 && groundLights.Count == 0) return;
 
-        float radians = shownHeading * Mathf.Deg2Rad;
-        float cos = Mathf.Cos(radians), sin = Mathf.Sin(radians);
         float ppu = spritePixelsPerUnit > 0f ? spritePixelsPerUnit : 16f;
+        float radians = shownHeading * Mathf.Deg2Rad;
+        float sin = Mathf.Sin(radians), cos = Mathf.Cos(radians);
 
         foreach (Lamp lamp in lamps)
         {
             if (lamp.renderer == null) continue;
-
-            float x, y;
-            Vector2[] points = PointsFor(lamp.anchor);
-            if (points != null && shownIndex >= 0 && model != null && model.HasSprites && points.Length == model.directionSprites.Length)
-            {
-                // 렌더할 때 기록한 자리
-                x = points[shownIndex].x;
-                y = points[shownIndex].y;
-            }
-            else
-            {
-                float u = lamp.forward * footprintLength;
-                float v = lamp.left * footprintWidth;
-                float groundX = u * cos - v * sin;
-                float groundY = u * sin + v * cos;
-                x = groundX;
-                y = groundY * groundScaleY + lamp.height * bodyHeight;
-            }
-            x += lamp.extraPixels.x;
-            y += lamp.extraPixels.y;
+            Vector2 pixels = LampPixels(lamp.anchor, lamp.forward, lamp.left, lamp.height) + lamp.extraPixels;
 
             // 화면 아래(카메라 쪽)를 향한 면에 있는 램프만 보인다
             bool frontFacesCamera = lamp.forward > 0f && sin < -0.05f;
@@ -204,8 +209,34 @@ public class RoadCarSprite : MonoBehaviour
             bool visible = lamp.alwaysVisible || frontFacesCamera || backFacesCamera || sideFacesCamera;
 
             // 픽셀 격자에 맞춘다
-            lamp.renderer.transform.localPosition = new Vector3(Mathf.Round(x) / ppu + groundOffset.x, Mathf.Round(y) / ppu + groundOffset.y, 0f);
+            lamp.renderer.transform.localPosition = new Vector3(Mathf.Round(pixels.x) / ppu + groundOffset.x, Mathf.Round(pixels.y) / ppu + groundOffset.y, 0f);
             lamp.renderer.enabled = visible;
         }
+
+        // 바닥 빛: 앞 범퍼 자리에서, 차가 실제로 향하는 쪽으로 (그림처럼 위아래로 눌린 바닥 위에)
+        foreach (GroundLight g in groundLights)
+        {
+            if (g.projector == null || g.light == null) continue;
+            Vector2 pixels = LampPixels(Anchor.FrontBumper, 0.5f, 0f, 0.35f);
+            g.projector.localPosition = new Vector3(Mathf.Round(pixels.x) / ppu + groundOffset.x, Mathf.Round(pixels.y) / ppu + groundOffset.y, 0f);
+            g.projector.localScale = new Vector3(1f, groundScaleY, 1f);
+            g.light.localRotation = Quaternion.Euler(0f, 0f, carHeading - 90f); // 빛의 위쪽(+y)이 차의 앞
+        }
+    }
+
+    // 그림 속 램프 자리 (차 바닥 중심에서 본 픽셀). 렌더할 때 기록한 자리가 있으면 그것을, 없으면 그림 모양으로 계산한다
+    private Vector2 LampPixels(Anchor anchor, float forward, float left, float height)
+    {
+        Vector2[] points = PointsFor(anchor);
+        if (points != null && shownIndex >= 0 && model != null && model.HasSprites && points.Length == model.directionSprites.Length)
+            return points[shownIndex];
+
+        float radians = shownHeading * Mathf.Deg2Rad;
+        float cos = Mathf.Cos(radians), sin = Mathf.Sin(radians);
+        float u = forward * footprintLength;
+        float v = left * footprintWidth;
+        float groundX = u * cos - v * sin;
+        float groundY = u * sin + v * cos;
+        return new Vector2(groundX, groundY * groundScaleY + height * bodyHeight);
     }
 }

@@ -35,9 +35,9 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [Tooltip("바깥 밝기(DayNightCycle)가 이 값보다 어두우면 전조등을 켠다")]
     [SerializeField] private float headlightsBelow = 0.7f;
     [SerializeField] private Color headlightColor = new Color(1f, 0.88f, 0.45f, 1f);
-    [Tooltip("전조등 불빛 (Light2D가 붙은 꺼 둔 오브젝트). 차 앞으로 부채꼴로 퍼진다")]
+    [Tooltip("전조등 불빛 (그림 모양 Light2D가 붙은 꺼 둔 오브젝트). 범퍼 폭에서 시작해 차 앞으로 넓어진다")]
     [SerializeField] private GameObject headlightBeam;
-    [Tooltip("부채꼴 빛이 시작하는 자리가 앞 범퍼에서 얼마나 앞인지 (칸)")]
+    [Tooltip("네모 차(방향별 그림이 없는 차)에서 빛이 시작하는 자리가 앞 범퍼에서 얼마나 앞인지 (칸)")]
     [SerializeField] private float headlightPoolAhead = 0f;
 
     [Header("Debug Drawing")]
@@ -252,7 +252,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         return obj;
     }
 
-    // 전조등: 그림 속 앞 모서리의 밝은 점 두 개(가려지는 쪽은 숨김)와, 앞 범퍼 가운데에서 앞으로 퍼지는 부채꼴 빛 하나(차와 함께 돈다)
+    // 전조등: 그림 속 앞 모서리의 밝은 점 두 개(가려지는 쪽은 숨김)와, 앞 범퍼에서 앞으로 넓어지는 픽셀풍 빛 하나
     private void CreateHeadlights()
     {
         Vector2 body = BodySize();
@@ -276,13 +276,22 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
         if (headlightBeam != null)
         {
-            // 앞 범퍼 가운데에서 차 앞(+y)으로 퍼지는 부채꼴 빛
-            GameObject pool = Instantiate(headlightBeam, transform, false);
-            pool.name = "Headlight_Fan";
-            pool.transform.localPosition = new Vector3(0f, (body.y * 0.5f + headlightPoolAhead) / sy, 0f);
-            pool.transform.localRotation = Quaternion.identity;
-            LightAllLayers(pool);
-            headlights.Add(pool);
+            // 범퍼 폭에서 시작해 차 앞으로 넓어지는 빛
+            GameObject beam = Instantiate(headlightBeam, transform, false);
+            beam.name = "Headlight_Beam";
+            LightAllLayers(beam);
+            if (carSprite != null)
+            {
+                // 방향별 그림을 쓰는 차: 그림의 앞 범퍼 자리에 붙이고, 그림처럼 위아래로 눌린 바닥 위로 뻗게 한다
+                carSprite.AttachGroundLight(beam.transform);
+            }
+            else
+            {
+                // 네모 차: 차와 함께 도는 앞 범퍼 가운데
+                beam.transform.localPosition = new Vector3(0f, (body.y * 0.5f + headlightPoolAhead) / sy, 0f);
+                beam.transform.localRotation = Quaternion.identity;
+            }
+            headlights.Add(beam);
         }
     }
 
