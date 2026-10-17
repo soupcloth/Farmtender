@@ -182,8 +182,10 @@ public class Pedestrian : MonoBehaviour
         Vector2 right = Vector2.zero;
         if (onRoute && index < path.Count)
         {
-            Vector2 toTarget = path[index] - position;
-            Vector2 dir = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : heading;
+            // 비켜서는 방향은 지금 걷는 구간(앞 점 → 목표 점)의 방향으로 정한다. 내 위치에서 목표를 보는 방향으로 정하면
+            // 목표에 가까워질수록 그 방향이 돌아가 옆으로 옮긴 목표도 같이 돌고, 목표 주위를 계속 맴돌게 된다
+            Vector2 segment = index > 0 ? path[index] - path[index - 1] : path[index] - position;
+            Vector2 dir = segment.sqrMagnitude > 0.0001f ? segment.normalized : heading;
             float push, speedScale;
             Avoid(position, dir, out push, out speedScale);
             bool crossing = index < pointEdges.Count && pointEdges[index] != null && pointEdges[index].kind == WalkEdgeKind.Crosswalk;
