@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// 도로 지도를 따라 목적지까지 스스로 달리는 차. 주행 계산은 RoadDriver가 하고, 여기서는 그 결과를 차에 적용한다.
@@ -123,7 +124,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         bodyRenderer = GetComponentInChildren<SpriteRenderer>(true);
         // 빛을 받는 대상이 같은 빛 그림 재질·색으로 몸을 밝히도록 알려 준다
         SpriteRenderer beamLook = headlightBeam != null ? headlightBeam.GetComponent<SpriteRenderer>() : null;
-        if (beamLook != null) HeadlightReceiver.SetLook(beamLook.sharedMaterial, beamLook.color);
+        if (beamLook != null) HeadlightReceiver.SetColor(beamLook.color);
         carSprite = GetComponentInChildren<RoadCarSprite>(true);
         if (bodyRenderer != null) normalColor = bodyRenderer.color; // 원래 색 (손님 차는 만들어진 뒤에 다른 색으로 칠해진다)
 
@@ -288,9 +289,15 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
         if (headlightBeam != null)
         {
-            // 덧칠하는 빛 그림: 범퍼 조금 앞 바닥에서 차 앞으로 넓어진다. 차와 사람 위에 더하기로 그려져, 빛 안에 들어온 것은 저절로 밝아 보인다
+            // 바닥에 까는 빛 그림: 범퍼 앞 바닥에서 차 앞으로 넓어진다. 차와 사람보다 아래에 그려지고,
+            // 빛 안의 사람·차는 HeadlightReceiver가 빛이 닿는 픽셀만 밝힌다
             GameObject beam = Instantiate(headlightBeam, transform, false);
             beam.name = "Headlight_Beam";
+            // 차 그림이 SortingGroup으로 묶여도 빛은 그 안에 들지 않고 바닥 높이(정렬 2)에 따로 그려지게 한다
+            SpriteRenderer beamSr = beam.GetComponent<SpriteRenderer>();
+            SortingGroup beamGroup = beam.AddComponent<SortingGroup>();
+            beamGroup.sortAtRoot = true;
+            if (beamSr != null) { beamGroup.sortingLayerID = beamSr.sortingLayerID; beamGroup.sortingOrder = beamSr.sortingOrder; }
             if (carSprite != null)
             {
                 // 방향별 그림을 쓰는 차: 앞 범퍼 앞 바닥에 붙이고, 그림처럼 위아래로 눌린 바닥 위로 뻗게 한다
@@ -430,6 +437,44 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             best = Mathf.Max(best, HeadlightBeamShape.Level(forward, side));
         }
         return best;
+    }
+
+    /// <summary>이 차의 전조등이 켜져 있으면 빛이 시작하는 바닥 자리 (빛을 받는 대상이 자기 차 빛을 뺄 때 쓴다).</summary>
+    public bool TryGetHeadlightOrigin(out Vector2 origin)
+    {
+        origin = Vector2.zero;
+        if (!headlightsOn || carSprite == null) return false;
+        Vector2 direction;
+        return carSprite.TryGetBeam(out origin, out direction);
+    }
+
+    /// <summary>켜진 전조등 빛을 (시작 x, y, 방향 x, y)로 into에 담고 개수를 돌려준다 (셰이더에 넘길 때 쓴다).</summary>
+    public static int CollectHeadlightBeams(Vector4[] into)
+    {
+        int count = 0;
+        foreach (RoadCar car in litCars)
+        {
+            if (count >= into.Length) break;
+            if (car == null || car.carSprite == null) continue;
+            Vector2 origin, direction;
+            if (!car.carSprite.TryGetBeam(out origin, out direction)) continue;
+            into[count++] = new Vector4(origin.x, origin.y, direction.x, direction.y);
+        }
+        return count;
+    }
+
+    /// <summary>켜진 전조등 빛(ignore 차 빼고)이 이 그림 범위에 닿을 수 있을 만큼 가까운지 (빛 덧칠을 켤지 정할 때).</summary>
+    public static bool AnyHeadlightNear(Bounds bounds, RoadCar ignore)
+    {
+        float reach = HeadlightBeamShape.Length + 0.5f;
+        foreach (RoadCar car in litCars)
+        {
+            if (car == null || car == ignore || car.carSprite == null) continue;
+            Vector2 origin, direction;
+            if (!car.carSprite.TryGetBeam(out origin, out direction)) continue;
+            if (bounds.SqrDistance(new Vector3(origin.x, origin.y, bounds.center.z)) < reach * reach) return true;
+        }
+        return false;
     }
 
     /// <summary>펍에 갔던 손님이 차로 돌아와 탔다: 이제 출차할 수 있다.</summary>

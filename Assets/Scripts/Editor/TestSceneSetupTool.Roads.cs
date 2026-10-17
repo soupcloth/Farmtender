@@ -65,6 +65,8 @@ public static partial class TestSceneSetupTool
         SpriteRenderer sr = bodyObj.AddComponent<SpriteRenderer>();
         sr.sortingOrder = 5;
         sr.spriteSortPoint = SpriteSortPoint.Pivot; // 앞뒤 정렬은 차 바닥 중심(피벗)으로 (플레이어 발밑과 같은 방식)
+        // 다른 차의 전조등 빛이 닿는 픽셀만 밝아진다 (자기 빛은 받지 않는다)
+        bodyObj.AddComponent<HeadlightReceiver>().Init(sr, HeadlightReceiveMaterial());
 
         // 차 모델: Assets/Sprites/Cars 아래 폴더마다 하나. 원본에는 첫 모델을 넣어 두고, 생성기가 차마다 무작위로 바꾼다
         List<RoadCarModel> carModels = LoadCarModels();
@@ -368,5 +370,11 @@ public static partial class TestSceneSetupTool
         LightAllSortingLayers(light);
         glow.SetActive(false);
         return glow;
+    }
+
+    // 전조등 빛을 받는 대상의 덧칠 재질 (Farmtender/Sprite Headlight Receive: 빛이 닿는 픽셀만 밝힌다)
+    private static Material HeadlightReceiveMaterial()
+    {
+        return AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/HeadlightReceive.mat");
     }
 }

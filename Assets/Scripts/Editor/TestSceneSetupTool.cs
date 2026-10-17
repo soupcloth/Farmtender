@@ -419,7 +419,7 @@ public static partial class TestSceneSetupTool
         // Y정렬 (선택): 컴포넌트는 붙여 두되 기본은 Custom Axis 방식이라 꺼져 있다
         player.AddComponent<YSortSprite>();
         // 차 전조등 빛 안에 들어가면 몸이 밝아진다
-        player.AddComponent<HeadlightReceiver>().Init(sr);
+        player.AddComponent<HeadlightReceiver>().Init(sr, HeadlightReceiveMaterial());
 
         // PlayerController (RequireComponent가 Rigidbody2D를 요구하므로 이미 부착됨)
         player.AddComponent<PlayerController>();

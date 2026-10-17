@@ -58,7 +58,6 @@ public class RoadCarSprite : MonoBehaviour
         public Transform light;     // projector 안에서 차가 향하는 쪽으로 돈다
     }
     private readonly List<GroundLight> groundLights = new List<GroundLight>();
-    private float carHeading; // 차가 실제로 향하는 방향 (도, 오른쪽 기준 시계 반대 방향)
     private Vector2 beamOriginLocal;  // 전조등 빛이 시작하는 자리 (이 오브젝트 기준, 칸)
 
     private void Awake()
@@ -145,7 +144,6 @@ public class RoadCarSprite : MonoBehaviour
 
         // 차의 앞은 transform.up이라 회전 0이 위(북쪽)를 본다. 오른쪽(동쪽) 기준 각도로 바꿔 가장 가까운 칸을 고른다
         float heading = car.eulerAngles.z + 90f;
-        carHeading = heading;
         if (model != null && model.HasSprites)
         {
             int count = model.directionSprites.Length;
@@ -222,7 +220,7 @@ public class RoadCarSprite : MonoBehaviour
             lamp.renderer.enabled = visible;
         }
 
-        // 바닥 빛: 앞 범퍼 바로 밑 바닥에서, 차가 실제로 향하는 쪽으로 (그림처럼 위아래로 눌린 바닥 위에)
+        // 바닥 빛: 앞 범퍼 바로 밑 바닥에서, 보이는 그림이 향하는 쪽으로 (그림이 64방향이면 빛도 그 64방향으로만 돈다)
         foreach (GroundLight g in groundLights)
         {
             if (g.projector == null || g.light == null) continue;
@@ -230,7 +228,7 @@ public class RoadCarSprite : MonoBehaviour
             g.projector.localPosition = new Vector3(Mathf.Round(pixels.x) / ppu + groundOffset.x, Mathf.Round(pixels.y) / ppu + groundOffset.y, 0f);
             g.projector.localScale = Vector3.one; // 게임 세계(도로, 사람 위치)는 위에서 똑바로 본 좌표라 빛도 누르지 않는다
             beamOriginLocal = g.projector.localPosition;
-            g.light.localRotation = Quaternion.Euler(0f, 0f, carHeading - 90f); // 빛의 위쪽(+y)이 차의 앞
+            g.light.localRotation = Quaternion.Euler(0f, 0f, shownHeading - 90f); // 빛의 위쪽(+y)이 그림 속 차의 앞
         }
     }
 
@@ -251,7 +249,7 @@ public class RoadCarSprite : MonoBehaviour
     public bool TryGetBeam(out Vector2 origin, out Vector2 direction)
     {
         origin = transform.TransformPoint(beamOriginLocal);
-        float radians = carHeading * Mathf.Deg2Rad;
+        float radians = shownHeading * Mathf.Deg2Rad; // 바닥 빛 그림과 같은 방향 (그림 방향 칸에 맞춘 각도)
         direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
         return groundLights.Count > 0;
     }
