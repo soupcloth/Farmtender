@@ -344,10 +344,12 @@ public static partial class TestSceneSetupTool
         tex.Apply();
         SaveTextureAsSprite(tex, HeadlightConePath, 16);
 
-        // 피벗: 아래 가운데 (범퍼 자리에서 시작한다)
+        // 피벗: 아래 가운데 (범퍼 자리에서 시작한다). 한 장짜리 그림으로 가져와야 피벗이 적용된다
+        // (여러 장 묶음(Multiple)으로 가져오면 피벗이 그림 가운데가 되어 빛의 절반이 차 위로 덮인다)
         TextureImporter importer = AssetImporter.GetAtPath(HeadlightConePath) as TextureImporter;
         if (importer != null)
         {
+            importer.spriteImportMode = SpriteImportMode.Single;
             TextureImporterSettings settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);
             settings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
