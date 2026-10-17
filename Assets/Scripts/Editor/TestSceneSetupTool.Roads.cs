@@ -98,6 +98,7 @@ public static partial class TestSceneSetupTool
         carSo.FindProperty("blinkerGlow").objectReferenceValue = CreateBlinkerGlow(template.transform);
         // 전조등: 날이 어두우면(DayNightCycle 밝기 0.7 미만) 켠다
         carSo.FindProperty("headlightBeam").objectReferenceValue = CreateHeadlightBeam(template.transform);
+        carSo.FindProperty("headlightHit").objectReferenceValue = CreateHeadlightHit(template.transform);
         carSo.ApplyModifiedProperties();
 
         RoadCarSpawner spawner = graphObj.AddComponent<RoadCarSpawner>();
@@ -307,6 +308,23 @@ public static partial class TestSceneSetupTool
         sr.sortingOrder = 2; // 도로·횡단보도(1) 위, 차와 사람(5) 아래
         beam.SetActive(false);
         return beam;
+    }
+
+    // 전조등 빛이 닿은 사람·차를 비추는 작은 노란 조명의 원본 (꺼 둔 상태로 차 원본 안에 둔다)
+    private static GameObject CreateHeadlightHit(Transform parent)
+    {
+        GameObject hit = new GameObject("Headlight_Hit");
+        hit.transform.SetParent(parent, false);
+        UnityEngine.Rendering.Universal.Light2D light = hit.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
+        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
+        light.color = new Color(1f, 0.85f, 0.45f);
+        light.intensity = 0.9f;
+        light.pointLightInnerRadius = 0.2f;
+        light.pointLightOuterRadius = 1.3f;
+        light.shadowsEnabled = false;
+        LightAllSortingLayers(light);
+        hit.SetActive(false);
+        return hit;
     }
 
     private const string HeadlightConePath = SpriteFolder + "/Headlight_Cone.png";

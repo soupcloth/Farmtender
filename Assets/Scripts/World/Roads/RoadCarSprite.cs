@@ -110,6 +110,13 @@ public class RoadCarSprite : MonoBehaviour
     /// <summary>
     /// 바닥에 깔리는 빛(전조등)을 그림의 앞 범퍼 밑 바닥에 붙인다. light는 위쪽(+y)이 빛이 뻗는 방향인 빛 그림이다.
     /// </summary>
+    /// <summary>바닥 빛의 길이 비율 (1 = 전체). 앞에 사람이나 차가 있으면 거기서 빛이 끝나게 줄인다.</summary>
+    public void SetGroundLightLength(float fraction)
+    {
+        foreach (GroundLight g in groundLights)
+            if (g.light != null) g.light.localScale = new Vector3(1f, Mathf.Clamp(fraction, 0.05f, 1f), 1f);
+    }
+
     public void AttachGroundLight(Transform light)
     {
         if (light == null) return;
@@ -202,7 +209,15 @@ public class RoadCarSprite : MonoBehaviour
             if (lamp.renderer == null) continue;
             Vector2 pixels = LampPixels(lamp.anchor, lamp.forward, lamp.left, lamp.height) + lamp.extraPixels;
 
-            // 화면 아래(카메라 쪽)를 향한 면에 있는 램프만 보인다
+            // 화면 아래(카메라 쪽)를 향한 면에 있는 램프만 보인다.
+            // 전조등은 그림에서 앞 모서리 위쪽까지 그려져 보이므로, 차가 거의 뒤(화면 위쪽)를 볼 때만 숨긴다
+            bool headlight = lamp.anchor == Anchor.LeftHeadlight || lamp.anchor == Anchor.RightHeadlight;
+            if (headlight)
+            {
+                lamp.renderer.transform.localPosition = new Vector3(Mathf.Round(pixels.x) / ppu + groundOffset.x, Mathf.Round(pixels.y) / ppu + groundOffset.y, 0f);
+                lamp.renderer.enabled = sin < 0.5f;
+                continue;
+            }
             bool frontFacesCamera = lamp.forward > 0f && sin < -0.05f;
             bool backFacesCamera = lamp.forward < 0f && sin > 0.05f;
             bool sideFacesCamera = (lamp.left > 0f && cos < -0.05f) || (lamp.left < 0f && cos > 0.05f);

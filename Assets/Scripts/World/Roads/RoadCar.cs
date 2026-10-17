@@ -39,6 +39,10 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [SerializeField] private GameObject headlightBeam;
     [Tooltip("네모 차(방향별 그림이 없는 차)에서 빛이 시작하는 자리가 앞 범퍼에서 얼마나 앞인지 (칸)")]
     [SerializeField] private float headlightPoolAhead = 0f;
+    [Tooltip("전조등 빛이 닿는 사람·차를 비추는 작은 조명 (Light2D가 붙은 꺼 둔 오브젝트)")]
+    [SerializeField] private GameObject headlightHit;
+    [Tooltip("전조등 빛 그림의 길이 (칸). 앞에 무언가 있으면 거기까지만 그린다")]
+    [SerializeField] private float headlightReach = 5.5f;
 
     [Header("Debug Drawing")]
     [Tooltip("씬 화면에 남은 경로와 지금 따라가는 기준점을 그린다")]
@@ -65,6 +69,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private GameObject blinkerLeft, blinkerRight, honkMark;
     private readonly List<GameObject> headlights = new List<GameObject>(); // 전조등 조각들 (그림 위 불빛, 땅을 비추는 빛)
     private bool headlightsOn;
+    private GameObject headlightHitLight; // 빛이 닿은 사람·차를 비추는 조명 (닿은 것이 있을 때만 켠다)
+    private static readonly RaycastHit2D[] beamHits = new RaycastHit2D[8];
     private float honkMarkUntil;
     private BoxCollider2D bodyCollider;
     private SpriteRenderer bodyRenderer; // 차 그림 (자식 오브젝트에 있을 수 있다)
@@ -185,6 +191,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             headlightsOn = lightsOn;
             foreach (GameObject part in headlights) if (part != null) part.SetActive(lightsOn);
         }
+        if (headlightsOn) UpdateBeamReach();
+        else if (headlightHitLight != null && headlightHitLight.activeSelf) headlightHitLight.SetActive(false);
 
         // 경적 표시: 울린 직후 잠깐 차 앞에 흰 막대가 뜬다
         bool honking = Time.time < honkMarkUntil;
@@ -291,6 +299,44 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
                 beam.transform.localRotation = Quaternion.identity;
             }
             headlights.Add(beam);
+        }
+    }
+
+    /// <summary>
+    /// 전조등 빛을 앞에 처음 닿는 사람·차·벽까지만 그린다 (그 뒤 바닥은 가려진 것처럼 어둡게 남는다).
+    /// 닿은 것이 있으면 그 앞에 작은 조명을 켜서 실제로 비춰지게 한다.
+    /// </summary>
+    private void UpdateBeamReach()
+    {
+        Vector2 forward = transform.up;
+        Vector2 origin = (Vector2)transform.position + forward * (BodySize().y * 0.5f + 0.05f);
+        float nearest = headlightReach;
+        bool hitSomething = false;
+        int count = Physics2D.Raycast(origin, forward, ContactFilter2D.noFilter, beamHits, headlightReach);
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D col = beamHits[i].collider;
+            if (col == null || col.isTrigger || col.transform.IsChildOf(transform)) continue;
+            if (beamHits[i].distance < nearest) { nearest = beamHits[i].distance; hitSomething = true; }
+        }
+
+        if (carSprite != null) carSprite.SetGroundLightLength((nearest + 0.4f) / headlightReach); // 닿은 것의 발밑까지 조금 더
+
+        if (headlightHit == null) return;
+        if (hitSomething && headlightHitLight == null)
+        {
+            headlightHitLight = Instantiate(headlightHit, transform, false);
+            headlightHitLight.name = "Headlight_HitLight";
+            LightAllLayers(headlightHitLight);
+        }
+        if (headlightHitLight == null) return;
+        if (headlightHitLight.activeSelf != hitSomething) headlightHitLight.SetActive(hitSomething);
+        if (hitSomething)
+        {
+            // 닿은 자리 바로 앞, 몸통 높이쯤 (화면 위쪽으로 조금)
+            Vector2 at = origin + forward * Mathf.Max(0f, nearest - 0.2f) + Vector2.up * 0.5f;
+            headlightHitLight.transform.position = at;
+            headlightHitLight.transform.rotation = Quaternion.identity;
         }
     }
 
