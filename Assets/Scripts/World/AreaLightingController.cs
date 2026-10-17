@@ -56,6 +56,13 @@ public class AreaLightingController : MonoBehaviour
         bloomVolume = volume;
     }
 
+    /// <summary>낮/밤 시스템(DayNightCycle)이 야외 하늘빛(색과 밝기)을 바꿀 때 호출한다.</summary>
+    public void SetOutdoor(Color color, float intensity)
+    {
+        outdoorColor = color;
+        outdoorIntensity = Mathf.Clamp01(intensity);
+    }
+
     /// <summary>낮/밤 시스템이 야외 밝기를 바꿀 때 호출한다.</summary>
     public void SetOutdoorIntensity(float value)
     {

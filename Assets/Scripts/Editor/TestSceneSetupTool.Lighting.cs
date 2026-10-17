@@ -38,6 +38,9 @@ public static partial class TestSceneSetupTool
         AreaLightingController controller = globalLightObj.AddComponent<AreaLightingController>();
         controller.Setup(globalLight, OutdoorLightIntensity, Color.white, zones);
 
+        // 낮과 밤: 게임 시각에 따라 바깥 하늘빛을 바꾼다 (시간표는 DayNightCycle의 Inspector에서 고친다)
+        globalLightObj.AddComponent<DayNightCycle>();
+
         // Bloom 볼륨 + 카메라 후처리 (볼륨은 컨트롤러가 펍 안에서만 켠다)
         BarLightingSetupTool.SetupBloomVolume();
         BarLightingSetupTool.EnableCameraPostProcessing();
