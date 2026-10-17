@@ -68,6 +68,7 @@ public class Pedestrian : MonoBehaviour
         sr.sprite = bodySprite;
         sr.color = Colors[Random.Range(0, Colors.Length)];
         sr.sortingOrder = 5;
+        gameObject.AddComponent<HeadlightReceiver>().Init(sr); // 차 전조등 빛 안에 들어가면 몸이 밝아진다
 
         rb = GetComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;

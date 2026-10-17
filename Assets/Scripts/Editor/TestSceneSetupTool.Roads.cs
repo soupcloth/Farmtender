@@ -304,7 +304,7 @@ public static partial class TestSceneSetupTool
         // 밝은 노랑을 옅게 더한다 (진한 주황은 무거워 보이고, 파랑이 많으면 하얗게 바랜다)
         sr.color = new Color(1f, 0.86f, 0.5f, 0.28f);
         sr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/HeadlightAdditive.mat"); // Farmtender/Sprite Additive
-        sr.sortingOrder = 8; // 차와 사람(5), 깜빡이(6)보다 위
+        sr.sortingOrder = 2; // 바닥 높이: 도로·횡단보도(1) 위, 차와 사람(5) 아래. 차체에 덮이는 부분은 가려진다
         beam.SetActive(false);
         return beam;
     }
@@ -318,26 +318,17 @@ public static partial class TestSceneSetupTool
     private static Sprite GetOrCreateHeadlightConeSprite()
     {
         EnsureFolder(SpriteFolder);
-        const int ppu = 32, width = 128, height = 176, nearWidth = 45;
-        byte[] levels = { 190, 255, 180, 110, 50 }; // 범퍼 바로 앞은 조금 덜 밝게, 그 앞이 가장 밝고 멀수록 흐려진다
+        // 모양은 HeadlightBeamShape에서 정한다 (사람이 빛 안에 있는지 보는 계산과 같은 모양)
+        const int ppu = 32;
+        int width = Mathf.CeilToInt(HeadlightBeamShape.FarWidth * ppu), height = Mathf.CeilToInt(HeadlightBeamShape.Length * ppu);
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
         Color32[] pixels = new Color32[width * height];
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
-                float cx = x + 0.5f - width * 0.5f, cy = y + 0.5f;
-                float half = nearWidth * 0.5f + (width - nearWidth) * 0.5f * (cy / height); // 이 높이에서 빛의 반폭 (픽셀)
-                float r = Mathf.Sqrt(cx * cx * 0.72f + cy * cy) / height;                    // 범퍼에서의 거리 (끝을 둥글게)
-                byte level = 0;
-                if (Mathf.Abs(cx) <= half && r <= 1f)
-                {
-                    // 범퍼에서 멀어질수록 한 단계씩 어둡게, 옆 가장자리 4픽셀은 한 단계 더 어둡게, 끝은 가장 어둡게
-                    int band = Mathf.Min(4, (int)(r * 5f));
-                    if (Mathf.Abs(cx) > half - 4f) band = Mathf.Min(4, band + 1);
-                    if (r > 0.94f) band = 4;
-                    level = levels[band];
-                }
+                float side = (x + 0.5f - width * 0.5f) / ppu, forward = (y + 0.5f) / ppu;
+                byte level = (byte)Mathf.RoundToInt(HeadlightBeamShape.Level(forward, side) * 255f);
                 pixels[y * width + x] = new Color32(level, level, level, level);
             }
         }

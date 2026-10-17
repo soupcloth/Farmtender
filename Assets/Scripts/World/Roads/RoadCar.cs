@@ -67,6 +67,9 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private readonly List<GameObject> headlights = new List<GameObject>(); // 전조등 조각들 (그림 위 불빛, 땅을 비추는 빛)
     private bool headlightsOn;
 
+    // 전조등을 켠 차들 (빛을 받는 대상이 자기가 빛 안에 있는지 볼 때 쓴다)
+    private static readonly List<RoadCar> litCars = new List<RoadCar>();
+
     private float honkMarkUntil;
     private BoxCollider2D bodyCollider;
     private SpriteRenderer bodyRenderer; // 차 그림 (자식 오브젝트에 있을 수 있다)
@@ -118,6 +121,9 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private void Awake()
     {
         bodyRenderer = GetComponentInChildren<SpriteRenderer>(true);
+        // 빛을 받는 대상이 같은 빛 그림 재질·색으로 몸을 밝히도록 알려 준다
+        SpriteRenderer beamLook = headlightBeam != null ? headlightBeam.GetComponent<SpriteRenderer>() : null;
+        if (beamLook != null) HeadlightReceiver.SetLook(beamLook.sharedMaterial, beamLook.color);
         carSprite = GetComponentInChildren<RoadCarSprite>(true);
         if (bodyRenderer != null) normalColor = bodyRenderer.color; // 원래 색 (손님 차는 만들어진 뒤에 다른 색으로 칠해진다)
 
@@ -161,6 +167,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
     private void OnDestroy()
     {
+        litCars.Remove(this);
         if (pubVisit != null) pubVisit.Cancel(); // 맡아 둔 주차칸을 돌려준다
         driver.Dispose(); // 교통 관리에서 빠진다 (목적지에 도착하지 않고 사라지는 경우에도)
     }
@@ -186,6 +193,8 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         {
             headlightsOn = lightsOn;
             foreach (GameObject part in headlights) if (part != null) part.SetActive(lightsOn);
+            if (lightsOn) litCars.Add(this);
+            else litCars.Remove(this);
         }
 
 
@@ -401,6 +410,26 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             driving = false;
             Destroy(gameObject); // 목적지(맵 밖으로 나가는 곳)에 도착
         }
+    }
+
+    /// <summary>
+    /// 이 자리(월드, 발밑)가 켜진 전조등 빛 안에서 얼마나 밝은지 (0 ~ 1, 여러 빛이 겹치면 가장 밝은 것).
+    /// ignore 아래에 있는 차(자기 차)의 빛은 빼고 본다.
+    /// </summary>
+    public static float HeadlightLevelAt(Vector2 point, Transform ignore = null)
+    {
+        float best = 0f;
+        foreach (RoadCar car in litCars)
+        {
+            if (car == null || car.carSprite == null || (ignore != null && car.transform.IsChildOf(ignore))) continue;
+            Vector2 origin, direction;
+            if (!car.carSprite.TryGetBeam(out origin, out direction)) continue;
+            Vector2 rel = point - origin;
+            float forward = Vector2.Dot(rel, direction);
+            float side = rel.x * direction.y - rel.y * direction.x;
+            best = Mathf.Max(best, HeadlightBeamShape.Level(forward, side));
+        }
+        return best;
     }
 
     /// <summary>펍에 갔던 손님이 차로 돌아와 탔다: 이제 출차할 수 있다.</summary>
