@@ -4,11 +4,15 @@ using UnityEngine;
 /// <summary>
 /// 발밑 그림자: 발 아래 바닥에 깔리는 반투명한 작은 픽셀 타원 (사람이 바닥에 붙은 스티커처럼 보이지 않게).
 /// 그림은 코드로 만든다 (16 PPU, 폭 widthPixels, 높이 4px). 오브젝트 위치가 발밑(그림 피벗 아래 가운데)이라고 본다.
+/// 같은 오브젝트에 캐릭터 그림(SpriteRenderer)이 있으면 그 그림이 보일 때만 그림자도 보인다 (예: 플레이어가 차에 타면 그림이 숨으므로 그림자도 숨는다).
 /// </summary>
 public class FootShadow : MonoBehaviour
 {
     private const float PixelsPerUnit = 16f;
     private static readonly Dictionary<int, Sprite> sprites = new Dictionary<int, Sprite>();
+
+    private SpriteRenderer shadow;
+    private SpriteRenderer owner; // 그림자를 따라 보이고 숨을 캐릭터 그림 (없으면 늘 보인다)
 
     [Tooltip("그림자 폭 (픽셀)")]
     [SerializeField] private int widthPixels = 12;
@@ -31,10 +35,18 @@ public class FootShadow : MonoBehaviour
         GameObject obj = new GameObject("FootShadow");
         obj.transform.SetParent(transform, false);
         obj.transform.localPosition = new Vector3(0f, offsetY, 0f);
-        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
-        sr.sprite = SpriteFor(Mathf.Clamp(widthPixels, 4, 32));
-        sr.color = new Color(0.08f, 0.07f, 0.1f, opacity);
-        sr.sortingOrder = sortingOrder;
+        shadow = obj.AddComponent<SpriteRenderer>();
+        shadow.sprite = SpriteFor(Mathf.Clamp(widthPixels, 4, 32));
+        shadow.color = new Color(0.08f, 0.07f, 0.1f, opacity);
+        shadow.sortingOrder = sortingOrder;
+        owner = GetComponent<SpriteRenderer>();
+        LateUpdate();
+    }
+
+    private void LateUpdate()
+    {
+        if (shadow == null || owner == null) return;
+        if (shadow.enabled != owner.enabled) shadow.enabled = owner.enabled;
     }
 
     // 폭마다 한 장: 위아래 줄은 양 끝을 2픽셀씩 깎아 둥글게
