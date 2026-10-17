@@ -301,7 +301,8 @@ public static partial class TestSceneSetupTool
         beam.transform.SetParent(parent, false);
         SpriteRenderer sr = beam.AddComponent<SpriteRenderer>();
         sr.sprite = GetOrCreateHeadlightConeSprite();
-        sr.color = new Color(1f, 0.82f, 0.4f, 0.32f); // 노란빛, 밑에 있는 것에 이만큼 더한다
+        // 진한 주황빛 노랑. 더하기는 밑의 어두운 남색과 섞여 하얗게 바래 보이므로, 파랑을 거의 빼서 색이 살아 있게 한다
+        sr.color = new Color(1f, 0.62f, 0.12f, 0.38f);
         sr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/HeadlightAdditive.mat"); // Farmtender/Sprite Additive
         sr.sortingOrder = 8; // 차와 사람(5), 깜빡이(6)보다 위
         beam.SetActive(false);
