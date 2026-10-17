@@ -37,6 +37,8 @@ public class Pedestrian : MonoBehaviour
     private Wait waiting;             // 왜 서 있는지 (기즈모로 보여 준다)
     private float tieBreak;           // 같은 자리에 겹친 사람끼리 어느 쪽으로 비킬지 (+1 / -1)
     private static readonly List<Collider2D> nearby = new List<Collider2D>();
+    private const float MinSeparation = 0.6f; // 행인끼리 이보다 가까우면 서로 밀어낸다 (앞뒤 가리지 않고)
+    private Collider2D bodyCollider;
 
     // 다른 행인 피하기
     private const float AvoidRange = 1.6f;     // 이 거리 안의 사람만 본다
@@ -87,6 +89,7 @@ public class Pedestrian : MonoBehaviour
         BoxCollider2D col = gameObject.AddComponent<BoxCollider2D>();
         col.size = new Vector2(0.5f, 0.4f);
         col.offset = new Vector2(0f, 0.2f);
+        bodyCollider = col;
 
         SetRoute(route);
         Vector2 start = points.Count > 0 ? points[0] : graph.nodes[route[0]].position;
@@ -245,7 +248,17 @@ public class Pedestrian : MonoBehaviour
         Physics2D.OverlapCircle(position, AvoidRange, ContactFilter2D.noFilter, nearby);
         foreach (Collider2D col in nearby)
         {
-            if (col == null || col.isTrigger || !(col.CompareTag("Player") || col.CompareTag("NPC"))) continue;
+            if (col == null || col.isTrigger) continue;
+            if (col.GetComponentInParent<RoadCar>() != null)
+            {
+                // 차: 서 있는 물체처럼 그 차가 없는 쪽으로 비켜 간다 (멈춰 기다리지는 않는다: 차가 사람을 보고 서므로, 서로 기다리지 않게)
+                Vector2 near = col.ClosestPoint(position) - position;
+                float carAhead = Vector2.Dot(near, dir), carSide = Vector2.Dot(near, right);
+                if (carAhead > -0.1f && carAhead < 1.2f && Mathf.Abs(carSide) < 0.6f)
+                    push += Mathf.Abs(carSide) < 0.05f ? tieBreak * 2f : (carSide > 0f ? -2f : 2f);
+                continue;
+            }
+            if (!(col.CompareTag("Player") || col.CompareTag("NPC"))) continue;
             if (col.attachedRigidbody == rb || col.GetComponentInParent<Pedestrian>() != null) continue;
             Rigidbody2D body = col.attachedRigidbody;
             Vector2 at = body != null ? body.position : (Vector2)col.bounds.center;
@@ -325,11 +338,59 @@ public class Pedestrian : MonoBehaviour
             budget -= distance;
             index++;
         }
-        rb.MovePosition(position);
         Vector2 moved = position - start; // 옆으로만 비켜선 것은 걸음으로 치지 않는다 (서 있는 사람으로 보이게)
+        if (onRoute)
+        {
+            position = Separate(position, dt);                     // 다른 행인과 겹치지 않게 서로 밀어낸다
+            position = KeepClearOfCars(bodyCollider, position);    // 차와 겹치면 차가 사람을 밀어낸다
+        }
+        rb.MovePosition(position);
         currentSpeed = moved.magnitude / Mathf.Max(dt, 0.0001f);
         if (moved.sqrMagnitude > 0.000001f) heading = moved.normalized;
         return index >= path.Count;
+    }
+
+    // 다른 행인이 MinSeparation보다 가까우면 그만큼 떨어지도록 밀어낸다. 양쪽이 같은 계산을 하므로 서로 절반씩 물러난다
+    private Vector2 Separate(Vector2 position, float dt)
+    {
+        Vector2 offset = Vector2.zero;
+        foreach (Pedestrian other in all)
+        {
+            if (other == this || other.step != Step.Walking || other.rb == null) continue;
+            Vector2 d = position - other.rb.position;
+            float dist = d.magnitude;
+            if (dist >= MinSeparation) continue;
+            Vector2 away = dist > 0.001f ? d / dist : new Vector2(-heading.y, heading.x) * tieBreak; // 완전히 겹치면 정해 둔 옆으로
+            offset += away * (MinSeparation - dist) * 0.5f;
+        }
+        float max = 2f * dt; // 한 번에 너무 튀지 않게
+        if (offset.sqrMagnitude > max * max) offset = offset.normalized * max;
+        return position + offset;
+    }
+
+    private static readonly List<Collider2D> carHits = new List<Collider2D>();
+
+    /// <summary>
+    /// 사람 몸(me)이 차와 겹치면 차 밖으로 밀어낸 자리를 돌려준다 (사람은 차를 밀지 못하고, 차가 사람을 민다).
+    /// 사람과 차의 물리 충돌은 끈다: 플레이어가 모는 차(물리로 움직임)가 사람을 벽처럼 여겨 막히지 않게.
+    /// </summary>
+    public static Vector2 KeepClearOfCars(Collider2D me, Vector2 position)
+    {
+        if (me == null) return position;
+        carHits.Clear();
+        Physics2D.OverlapCircle(position, 3f, ContactFilter2D.noFilter, carHits);
+        foreach (Collider2D car in carHits)
+        {
+            if (car == null || car.isTrigger || car.GetComponentInParent<RoadCar>() == null) continue;
+            Physics2D.IgnoreCollision(me, car, true);
+            ColliderDistance2D cd = Physics2D.Distance(me, car);
+            if (!cd.isValid || !cd.isOverlapped) continue;
+            // 차 중심에서 멀어지는 쪽으로 겹친 만큼 (normal의 방향은 상황에 따라 다를 수 있어 차 중심을 보고 정한다)
+            Vector2 dir = cd.normal;
+            if (Vector2.Dot(dir, position - (Vector2)car.bounds.center) < 0f) dir = -dir;
+            position += dir * (Mathf.Abs(cd.distance) + 0.02f);
+        }
+        return position;
     }
 
     private void OnDrawGizmos()

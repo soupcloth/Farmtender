@@ -59,7 +59,10 @@ public class PubCustomer : MonoBehaviour
         BoxCollider2D col = gameObject.AddComponent<BoxCollider2D>();
         col.size = new Vector2(0.5f, 0.4f);
         col.offset = new Vector2(0f, 0.2f);
+        bodyCollider = col;
     }
+
+    private Collider2D bodyCollider;
 
     private void FixedUpdate()
     {
@@ -147,6 +150,7 @@ public class PubCustomer : MonoBehaviour
                 budget = 0f;
             }
         }
+        position = Pedestrian.KeepClearOfCars(bodyCollider, position); // 차와 겹치면 차가 사람을 밀어낸다
         rb.MovePosition(position);
         return pathIndex >= path.Count;
     }
