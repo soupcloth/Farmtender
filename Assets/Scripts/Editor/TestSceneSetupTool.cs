@@ -195,7 +195,14 @@ public static partial class TestSceneSetupTool
         groundObj.transform.SetParent(gridObj.transform, false);
         Tilemap groundTilemap = groundObj.AddComponent<Tilemap>();
         TilemapRenderer groundTr = groundObj.AddComponent<TilemapRenderer>();
-        groundTr.sortingOrder = -10; // 바닥 역할
+        groundTr.sortingOrder = -11; // 바닥 역할
+
+        // 바닥 꾸밈 (풀 포기, 꽃, 아스팔트 균열): 바닥 바로 위, 경작지(-9) 아래라 괭이질하면 흙에 덮인다
+        GameObject detailObj = new GameObject("Ground_Detail_Tilemap");
+        detailObj.transform.SetParent(gridObj.transform, false);
+        Tilemap detailTilemap = detailObj.AddComponent<Tilemap>();
+        TilemapRenderer detailTr = detailObj.AddComponent<TilemapRenderer>();
+        detailTr.sortingOrder = -10;
 
         // 3. Crop_Tilemap 생성
         GameObject cropObj = new GameObject("Crop_Tilemap");
@@ -205,10 +212,13 @@ public static partial class TestSceneSetupTool
         cropTr.sortingOrder = -9; // 바닥 바로 위 경작지 역할
 
         // 4. 타일 에셋 로드 및 페인팅
-        // 잔디 (경작가능): 16x16 픽셀아트 그림 여러 장을 자리마다 골라 깐다 (그림이 없으면 초록 네모 하나)
-        List<Tile> grassTiles = GetGrassTiles();
+        // 잔디 (경작가능)와 아스팔트 (차도, 펍 주차장): 16x16 픽셀아트. 이어지는 큰 그림(4x4칸)을 잘라 둔 것을 자리대로 깐다
+        // (그림이 없으면 예전 단색 네모 하나)
+        List<Tile> grassTiles = LoadGroundTiles(GrassSpriteFolder, "Grass", "GrassTile", new Color(0.3f, 0.7f, 0.3f));
+        List<Tile> asphaltTiles = LoadGroundTiles(RoadSpriteFolder, "Asphalt", "AsphaltTile", new Color(0.6f, 0.6f, 0.6f));
+        List<Tile> grassDetails = LoadGroundTiles(GrassSpriteFolder, "GrassDetail", "GrassDetailTile", Color.clear);
+        List<Tile> roadDetails = LoadGroundTiles(RoadSpriteFolder, "RoadDetail", "RoadDetailTile", Color.clear);
         Tile dirtTile = GetOrCreateTile("DirtTile", new Color(0.5f, 0.35f, 0.15f)); // 갈색 (경작결과)
-        Tile pathTile = GetOrCreateTile("PathTile", new Color(0.6f, 0.6f, 0.6f)); // 회색 (경작불가)
         Tile sidewalkTile = GetSidewalkTile(); // 밝은 회색 보행자 도보 (경작불가). 자리는 TestSceneSetupTool.Sidewalks.cs
 
         for (int x = -40; x <= 40; x++)
@@ -223,9 +233,11 @@ public static partial class TestSceneSetupTool
                 // (좌우 통로와 위쪽 통로가 각각 포장된 띠의 한가운데에 온다)
                 bool isPubArea = (x >= PubExteriorX - 10f && x <= PubExteriorX + 9f && y >= 2 && y <= 32);
 
+                Vector3Int cell = new Vector3Int(x, y, 0);
                 if (isMainPath)
                 {
-                    groundTilemap.SetTile(new Vector3Int(x, y, 0), pathTile);
+                    groundTilemap.SetTile(cell, GroundTileAt(asphaltTiles, x, y));
+                    PlaceGroundDetail(detailTilemap, roadDetails, cell, 25);
                 }
                 else if (IsSidewalkTile(x, y))
                 {
@@ -233,11 +245,13 @@ public static partial class TestSceneSetupTool
                 }
                 else if (isPubArea)
                 {
-                    groundTilemap.SetTile(new Vector3Int(x, y, 0), pathTile);
+                    groundTilemap.SetTile(cell, GroundTileAt(asphaltTiles, x, y)); // 펍 주차장도 아스팔트
+                    PlaceGroundDetail(detailTilemap, roadDetails, cell, 15);
                 }
                 else
                 {
-                    groundTilemap.SetTile(new Vector3Int(x, y, 0), GrassTileAt(grassTiles, x, y));
+                    groundTilemap.SetTile(cell, GroundTileAt(grassTiles, x, y));
+                    PlaceGroundDetail(detailTilemap, grassDetails, cell, 70);
                 }
             }
         }
@@ -281,74 +295,83 @@ public static partial class TestSceneSetupTool
         return indicator;
     }
 
-    // 잔디 그림: Assets/Sprites/Environment/Grass/Grass_00.png부터 번호 순서대로 (16x16, 16 PPU, 픽셀 그대로).
-    // 00~03 결만, 04~06 풀 포기, 07 큰 포기, 08~09 꽃. 자리마다 아래 비율로 고른다 (천분율, 그림 순서대로)
+    // 바닥 그림 (16x16 픽셀아트, 16 PPU, 점 필터, 압축 없음, 가운데 피벗, Full Rect).
+    // 바탕(Grass_00~15, Asphalt_00~15)은 이어지는 64x64 그림을 4x4로 자른 것이라 자리대로 깔면 이음매가 없다 (번호 = 위에서부터 줄 * 4 + 칸).
+    // 꾸밈(GrassDetail_, RoadDetail_)은 투명 바탕 위의 풀 포기·꽃·균열이고 꾸밈 타일맵에 드문드문 놓는다
     private const string GrassSpriteFolder = "Assets/Sprites/Environment/Grass";
-    private static readonly int[] GrassWeights = { 175, 175, 175, 175, 77, 77, 76, 45, 13, 12 };
+    private const string RoadSpriteFolder = "Assets/Sprites/Environment/Road";
 
-    private static List<Tile> GetGrassTiles()
+    // folder/prefix_00.png부터 번호 순서대로 읽어 타일로 만든다. 하나도 없으면 fallback 색의 네모 타일 하나 (fallback이 투명이면 빈 목록)
+    private static List<Tile> LoadGroundTiles(string folder, string prefix, string tilePrefix, Color fallback)
     {
         List<Tile> tiles = new List<Tile>();
         for (int i = 0; ; i++)
         {
-            string path = $"{GrassSpriteFolder}/Grass_{i:00}.png";
+            string path = $"{folder}/{prefix}_{i:00}.png";
             if (!System.IO.File.Exists(path)) break;
-
-            // 가져오기 설정: 픽셀 그대로(점 필터, 압축 없음), 16 PPU, 가운데 피벗, 타일 사이 틈이 없게 네모 그대로(Full Rect)
-            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
-            if (importer != null)
-            {
-                TextureImporterSettings settings = new TextureImporterSettings();
-                importer.ReadTextureSettings(settings);
-                bool wrong = importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single
-                    || importer.spritePixelsPerUnit != 16f || importer.filterMode != FilterMode.Point || importer.mipmapEnabled
-                    || importer.textureCompression != TextureImporterCompression.Uncompressed || settings.spriteMeshType != SpriteMeshType.FullRect
-                    || settings.spriteAlignment != (int)SpriteAlignment.Center;
-                if (wrong)
-                {
-                    importer.textureType = TextureImporterType.Sprite;
-                    importer.spriteImportMode = SpriteImportMode.Single;
-                    importer.spritePixelsPerUnit = 16f;
-                    importer.filterMode = FilterMode.Point;
-                    importer.mipmapEnabled = false;
-                    importer.textureCompression = TextureImporterCompression.Uncompressed;
-                    settings.spriteMeshType = SpriteMeshType.FullRect;
-                    settings.spriteAlignment = (int)SpriteAlignment.Center;
-                    importer.SetTextureSettings(settings);
-                    importer.SaveAndReimport();
-                }
-            }
-
+            EnsurePixelTileImport(path);
             Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             if (sprite == null) break;
-            tiles.Add(GetOrCreateSpriteTile(i == 0 ? "GrassTile" : $"GrassTile_{i:00}", sprite));
+            // 잔디 첫 장은 예전 타일 에셋 이름(GrassTile)을 그대로 쓴다
+            tiles.Add(GetOrCreateSpriteTile(i == 0 && tilePrefix == "GrassTile" ? "GrassTile" : $"{tilePrefix}_{i:00}", sprite));
         }
 
-        if (tiles.Count == 0)
+        if (tiles.Count == 0 && fallback.a > 0f)
         {
-            Debug.LogWarning($"[TestSceneSetupTool] 잔디 그림({GrassSpriteFolder}/Grass_00.png ...)이 없어 초록 네모를 씁니다.");
-            tiles.Add(GetOrCreateTile("GrassTile", new Color(0.3f, 0.7f, 0.3f)));
+            Debug.LogWarning($"[TestSceneSetupTool] 바닥 그림({folder}/{prefix}_00.png ...)이 없어 단색 네모를 씁니다.");
+            tiles.Add(GetOrCreateTile(tilePrefix == "GrassTile" ? "GrassTile" : "PathTile", fallback));
         }
         return tiles;
     }
 
-    // 자리(x, y)마다 늘 같은 잔디 변형을 고른다 (씬을 다시 만들어도 같은 모습). 이웃끼리 비슷해 보이지 않게 섞어서 고른다
-    private static Tile GrassTileAt(List<Tile> tiles, int x, int y)
+    // 가져오기 설정이 픽셀 타일에 맞지 않으면 고쳐서 다시 가져온다
+    private static void EnsurePixelTileImport(string path)
     {
-        if (tiles.Count == 1) return tiles[0];
+        TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null) return;
+        TextureImporterSettings settings = new TextureImporterSettings();
+        importer.ReadTextureSettings(settings);
+        bool wrong = importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single
+            || importer.spritePixelsPerUnit != 16f || importer.filterMode != FilterMode.Point || importer.mipmapEnabled
+            || importer.textureCompression != TextureImporterCompression.Uncompressed || settings.spriteMeshType != SpriteMeshType.FullRect
+            || settings.spriteAlignment != (int)SpriteAlignment.Center;
+        if (!wrong) return;
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.spritePixelsPerUnit = 16f;
+        importer.filterMode = FilterMode.Point;
+        importer.mipmapEnabled = false;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        settings.spriteMeshType = SpriteMeshType.FullRect;
+        settings.spriteAlignment = (int)SpriteAlignment.Center;
+        importer.SetTextureSettings(settings);
+        importer.SaveAndReimport();
+    }
+
+    // 자리(x, y)의 바탕 타일: 4x4 큰 그림에서 그 자리에 오는 조각 (그림의 위쪽 줄이 월드의 위쪽)
+    private static Tile GroundTileAt(List<Tile> tiles, int x, int y)
+    {
+        if (tiles.Count < 16) return tiles[0];
+        int col = ((x % 4) + 4) % 4;
+        int row = 3 - (((y % 4) + 4) % 4);
+        return tiles[row * 4 + col];
+    }
+
+    // 꾸밈을 천분율 chance로 놓는다. 자리마다 늘 같은 결과 (씬을 다시 만들어도 같은 모습)
+    private static void PlaceGroundDetail(Tilemap tilemap, List<Tile> details, Vector3Int cell, int chance)
+    {
+        if (details.Count == 0) return;
         unchecked
         {
-            int h = (x * 73856093) ^ (y * 19349663);
+            int h = (cell.x * 73856093) ^ (cell.y * 19349663);
             h ^= (int)((uint)h >> 13);
             h *= 1274126177;
-            int roll = (int)((uint)h % 1000u);
-            for (int i = 0; i < tiles.Count; i++)
-            {
-                int weight = i < GrassWeights.Length ? GrassWeights[i] : 10;
-                if (roll < weight) return tiles[i];
-                roll -= weight;
-            }
-            return tiles[(int)((uint)h % 4u) % tiles.Count];
+            uint roll = (uint)h % 1000u;
+            if (roll >= (uint)chance) return;
+            // 꽃(잔디 꾸밈의 뒤쪽 두 장)은 풀 포기보다 드물게
+            int index = (int)(((uint)h >> 10) % (uint)details.Count);
+            if (details.Count > 3 && index >= details.Count - 2 && ((uint)h >> 20) % 3u != 0u) index -= 2;
+            tilemap.SetTile(cell, details[index]);
         }
     }
 
