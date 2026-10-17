@@ -146,6 +146,7 @@ public static partial class TestSceneSetupTool
         PedestrianSpawner spawner = obj.AddComponent<PedestrianSpawner>();
         UnityEditor.SerializedObject so = new UnityEditor.SerializedObject(spawner);
         so.FindProperty("bodySprite").objectReferenceValue = GetOrCreateSquareSprite();
+        SetPersonArts(so.FindProperty("personArts"));
         so.ApplyModifiedProperties();
     }
 }

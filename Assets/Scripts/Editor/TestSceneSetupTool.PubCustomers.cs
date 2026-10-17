@@ -57,6 +57,7 @@ public static partial class TestSceneSetupTool
         for (int i = 0; i < approach.Count; i++) approachProp.GetArrayElementAtIndex(i).vector2Value = approach[i];
         so.FindProperty("insideAisleX").floatValue = pubInterior.position.x + PubAisleLocalX;
         so.FindProperty("bodySprite").objectReferenceValue = GetOrCreateSquareSprite();
+        SetPersonArts(so.FindProperty("personArts"));
         so.ApplyModifiedProperties();
     }
 
@@ -64,5 +65,39 @@ public static partial class TestSceneSetupTool
     {
         property.arraySize = values.Count;
         for (int i = 0; i < values.Count; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+    }
+
+    // 사람 그림: Assets/Sprites/Characters/People/Person{체형}_{층}.png (Tools/PixelArt/people.py로 만든다).
+    // 체형마다 PersonArt 하나. 그림이 없으면 빈 목록이 되어 행인·손님은 임시 네모로 나온다
+    private const string PeopleSpriteFolder = "Assets/Sprites/Characters/People";
+    private static readonly string[] PersonLayers = { "skin", "hair", "top", "bottom", "shoes", "shape" };
+
+    private static void SetPersonArts(SerializedProperty prop)
+    {
+        List<Texture2D[]> kinds = new List<Texture2D[]>();
+        for (int kind = 0; ; kind++)
+        {
+            Texture2D[] textures = new Texture2D[PersonLayers.Length];
+            bool any = false;
+            for (int l = 0; l < PersonLayers.Length; l++)
+            {
+                string path = $"{PeopleSpriteFolder}/Person{kind}_{PersonLayers[l]}.png";
+                if (!System.IO.File.Exists(path)) continue;
+                EnsurePixelTileImport(path); // 픽셀 그대로 (점 필터, 압축 없음, 16 PPU)
+                textures[l] = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                any |= textures[l] != null;
+            }
+            if (!any) break;
+            kinds.Add(textures);
+        }
+
+        prop.arraySize = kinds.Count;
+        for (int i = 0; i < kinds.Count; i++)
+        {
+            SerializedProperty element = prop.GetArrayElementAtIndex(i);
+            for (int l = 0; l < PersonLayers.Length; l++)
+                element.FindPropertyRelative(PersonLayers[l]).objectReferenceValue = kinds[i][l];
+        }
+        if (kinds.Count == 0) Debug.LogWarning($"[TestSceneSetupTool] 사람 그림({PeopleSpriteFolder}/Person0_skin.png ...)이 없어 임시 네모를 씁니다.");
     }
 }

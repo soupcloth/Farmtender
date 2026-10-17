@@ -30,8 +30,10 @@ public class PubCustomerManager : MonoBehaviour
     [SerializeField] private Transform[] standingSpots;
 
     [Header("Customer")]
-    [Tooltip("손님 모습 (임시 네모)")]
+    [Tooltip("손님 모습 (사람 그림이 없을 때 쓰는 임시 네모)")]
     [SerializeField] private Sprite bodySprite;
+    [Tooltip("사람 그림 (체형마다 하나, 손님마다 무작위로 고르고 색도 무작위로 칠한다)")]
+    [SerializeField] private PersonArt[] personArts;
     [Tooltip("걷는 속도 (칸/초)")]
     [SerializeField] private float walkSpeed = 2.2f;
     [Tooltip("펍 안에 머무는 시간 (초, 최소~최대)")]
@@ -68,7 +70,8 @@ public class PubCustomerManager : MonoBehaviour
         GameObject obj = new GameObject("PubCustomer_" + car.name);
         obj.tag = "NPC"; // 차들이 사람으로 알아보고 더 멀리 선다
         PubCustomer customer = obj.AddComponent<PubCustomer>();
-        customer.Init(this, car, carPosition, OutsidePath(carPosition), bodySprite);
+        PersonArt art = personArts != null && personArts.Length > 0 ? personArts[Random.Range(0, personArts.Length)] : null;
+        customer.Init(this, car, carPosition, OutsidePath(carPosition), bodySprite, art);
         return customer;
     }
 

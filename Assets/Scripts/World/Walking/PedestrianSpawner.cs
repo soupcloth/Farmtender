@@ -23,8 +23,10 @@ public class PedestrianSpawner : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] private float pubChance = 0.2f;
 
     [Header("Look")]
-    [Tooltip("행인 모습 (임시 네모)")]
+    [Tooltip("행인 모습 (사람 그림이 없을 때 쓰는 임시 네모)")]
     [SerializeField] private Sprite bodySprite;
+    [Tooltip("사람 그림 (체형마다 하나, 행인마다 무작위로 고르고 색도 무작위로 칠한다)")]
+    [SerializeField] private PersonArt[] personArts;
 
     private WalkGraph graph;
     private readonly Dictionary<int, float> nextSpawn = new Dictionary<int, float>();
@@ -73,6 +75,7 @@ public class PedestrianSpawner : MonoBehaviour
         GameObject obj = new GameObject(toPub ? "Pedestrian_Customer" : "Pedestrian");
         obj.tag = "NPC"; // 차들이 사람으로 알아보고 선다
         Pedestrian walker = obj.AddComponent<Pedestrian>();
-        walker.Init(graph, route, exit, toPub, bodySprite, Random.Range(walkSpeed.x, walkSpeed.y));
+        PersonArt art = personArts != null && personArts.Length > 0 ? personArts[Random.Range(0, personArts.Length)] : null;
+        walker.Init(graph, route, exit, toPub, bodySprite, Random.Range(walkSpeed.x, walkSpeed.y), art);
     }
 }

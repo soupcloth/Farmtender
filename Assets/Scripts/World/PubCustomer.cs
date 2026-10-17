@@ -29,7 +29,7 @@ public class PubCustomer : MonoBehaviour
         new Color(0.85f, 0.7f, 0.25f), new Color(0.6f, 0.4f, 0.75f), new Color(0.9f, 0.55f, 0.2f),
     };
 
-    public void Init(PubCustomerManager owner, RoadCar fromCar, Vector2 parkedAt, List<Vector2> outsidePath, Sprite bodySprite)
+    public void Init(PubCustomerManager owner, RoadCar fromCar, Vector2 parkedAt, List<Vector2> outsidePath, Sprite bodySprite, PersonArt art = null)
     {
         manager = owner;
         carCenter = parkedAt;
@@ -41,15 +41,24 @@ public class PubCustomer : MonoBehaviour
         transform.position = carPoint;
 
         // 몸: 발밑 기준으로 위로 서 있는 네모 (폭 0.7, 키 1.4)
-        GameObject body = new GameObject("Body");
-        body.transform.SetParent(transform, false);
-        body.transform.localPosition = new Vector3(0f, 0.7f, 0f);
-        body.transform.localScale = new Vector3(0.7f, 1.4f, 1f);
-        SpriteRenderer sr = body.AddComponent<SpriteRenderer>();
-        sr.sprite = bodySprite;
-        sr.color = ShirtColors[Random.Range(0, ShirtColors.Length)];
-        sr.sortingOrder = 5;
-        gameObject.AddComponent<HeadlightReceiver>().Init(sr); // 차 전조등 빛 안에 들어가면 몸이 밝아진다
+        look = PersonLook.Create(transform, art, 5);
+        if (look == null)
+        {
+            // 사람 그림이 없으면 예전 임시 네모
+            GameObject body = new GameObject("Body");
+            body.transform.SetParent(transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+            body.transform.localScale = new Vector3(0.7f, 1.4f, 1f);
+            SpriteRenderer sr = body.AddComponent<SpriteRenderer>();
+            sr.sprite = bodySprite;
+            sr.color = ShirtColors[Random.Range(0, ShirtColors.Length)];
+            sr.sortingOrder = 5;
+            gameObject.AddComponent<HeadlightReceiver>().Init(sr); // 차 전조등 빛 안에 들어가면 몸이 밝아진다
+        }
+        else
+        {
+            gameObject.AddComponent<HeadlightReceiver>().Init(look.ShapeRenderer); // 빛은 몸 전체 실루엣 모양으로 받는다
+        }
 
         rb = GetComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
@@ -63,6 +72,16 @@ public class PubCustomer : MonoBehaviour
     }
 
     private Collider2D bodyCollider;
+    private PersonLook look;          // 사람 그림 (없으면 임시 네모)
+    private Vector2 heading = Vector2.down;
+    private float currentSpeed;
+
+    private void Update()
+    {
+        if (look == null) return;
+        if (step == Step.Staying) look.Face(0); // 자리에 앉거나 서서 마시는 동안은 정면
+        else look.SetMotion(heading, currentSpeed, Time.deltaTime);
+    }
 
     private void FixedUpdate()
     {
@@ -133,6 +152,7 @@ public class PubCustomer : MonoBehaviour
         if (path == null || pathIndex >= path.Count) return true;
 
         Vector2 position = rb.position;
+        Vector2 start = position;
         float budget = manager.WalkSpeed * dt;
         while (pathIndex < path.Count && budget > 0f)
         {
@@ -150,6 +170,9 @@ public class PubCustomer : MonoBehaviour
                 budget = 0f;
             }
         }
+        Vector2 moved = position - start;
+        currentSpeed = moved.magnitude / Mathf.Max(dt, 0.0001f);
+        if (moved.sqrMagnitude > 0.000001f) heading = moved.normalized;
         position = Pedestrian.KeepClearOfCars(bodyCollider, position); // 차와 겹치면 차가 사람을 밀어낸다
         rb.MovePosition(position);
         return pathIndex >= path.Count;

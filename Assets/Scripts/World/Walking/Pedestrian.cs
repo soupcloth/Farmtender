@@ -39,6 +39,7 @@ public class Pedestrian : MonoBehaviour
     private static readonly List<Collider2D> nearby = new List<Collider2D>();
     private const float MinSeparation = 0.6f; // 행인끼리 이보다 가까우면 서로 밀어낸다 (앞뒤 가리지 않고)
     private Collider2D bodyCollider;
+    private PersonLook look; // 사람 그림 (없으면 임시 네모)
 
     // 다른 행인 피하기
     private const float AvoidRange = 1.6f;     // 이 거리 안의 사람만 본다
@@ -63,7 +64,7 @@ public class Pedestrian : MonoBehaviour
         new Color(0.45f, 0.6f, 0.5f), new Color(0.7f, 0.65f, 0.5f), new Color(0.5f, 0.4f, 0.6f),
     };
 
-    public void Init(WalkGraph walkGraph, List<int> route, int exitNode, bool toPub, Sprite bodySprite, float walkSpeed)
+    public void Init(WalkGraph walkGraph, List<int> route, int exitNode, bool toPub, Sprite bodySprite, float walkSpeed, PersonArt art = null)
     {
         graph = walkGraph;
         speed = walkSpeed;
@@ -73,15 +74,24 @@ public class Pedestrian : MonoBehaviour
         tieBreak = Random.value < 0.5f ? -1f : 1f;
         all.Add(this);
 
-        GameObject body = new GameObject("Body");
-        body.transform.SetParent(transform, false);
-        body.transform.localPosition = new Vector3(0f, 0.7f, 0f);
-        body.transform.localScale = new Vector3(0.7f, 1.4f, 1f);
-        SpriteRenderer sr = body.AddComponent<SpriteRenderer>();
-        sr.sprite = bodySprite;
-        sr.color = Colors[Random.Range(0, Colors.Length)];
-        sr.sortingOrder = 5;
-        gameObject.AddComponent<HeadlightReceiver>().Init(sr); // 차 전조등 빛 안에 들어가면 몸이 밝아진다
+        look = PersonLook.Create(transform, art, 5);
+        if (look == null)
+        {
+            // 사람 그림이 없으면 예전 임시 네모
+            GameObject body = new GameObject("Body");
+            body.transform.SetParent(transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+            body.transform.localScale = new Vector3(0.7f, 1.4f, 1f);
+            SpriteRenderer sr = body.AddComponent<SpriteRenderer>();
+            sr.sprite = bodySprite;
+            sr.color = Colors[Random.Range(0, Colors.Length)];
+            sr.sortingOrder = 5;
+            gameObject.AddComponent<HeadlightReceiver>().Init(sr); // 차 전조등 빛 안에 들어가면 몸이 밝아진다
+        }
+        else
+        {
+            gameObject.AddComponent<HeadlightReceiver>().Init(look.ShapeRenderer); // 빛은 몸 전체 실루엣 모양으로 받는다
+        }
 
         rb = GetComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
@@ -125,6 +135,14 @@ public class Pedestrian : MonoBehaviour
             points.Add(b + right);
             pointEdges.Add(edge);
         }
+    }
+
+    private void Update()
+    {
+        // 걷는 방향과 빠르기에 맞는 그림 (펍 안에 머무는 동안은 정면을 보고 서 있다)
+        if (look == null) return;
+        if (step == Step.PubStaying) look.Face(0);
+        else look.SetMotion(heading, currentSpeed, Time.deltaTime);
     }
 
     private void FixedUpdate()
