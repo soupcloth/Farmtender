@@ -279,6 +279,21 @@ public static partial class TestSceneSetupTool
         return new Vector2(point.bottom_left_x - ground.x, point.bottom_left_y - ground.y);
     }
 
+    /// <summary>
+    /// 빛이 모든 정렬 레이어의 그림을 비추게 한다. 꺼 둔 오브젝트(차 원본) 안에서 만든 Light2D는 Unity가 이 목록을 채우지 않아
+    /// 아무것도 비추지 않으므로 직접 채운다.
+    /// </summary>
+    private static void LightAllSortingLayers(UnityEngine.Rendering.Universal.Light2D light)
+    {
+        SerializedObject so = new SerializedObject(light);
+        SerializedProperty layers = so.FindProperty("m_ApplyToSortingLayers");
+        if (layers == null) return;
+        SortingLayer[] all = SortingLayer.layers;
+        layers.arraySize = all.Length;
+        for (int i = 0; i < all.Length; i++) layers.GetArrayElementAtIndex(i).intValue = all[i].id;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     // 전조등 빛의 원본: 차 앞으로 퍼지는 부채꼴 빛 (꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 붙인다)
     private static GameObject CreateHeadlightBeam(Transform parent)
     {
@@ -293,6 +308,7 @@ public static partial class TestSceneSetupTool
         light.pointLightInnerAngle = 25f;  // 앞쪽(빛의 위쪽 방향)으로 좁게 밝고
         light.pointLightOuterAngle = 70f;  // 가장자리로 갈수록 흐려진다
         light.shadowsEnabled = false;
+        LightAllSortingLayers(light);
         beam.SetActive(false);
         return beam;
     }
@@ -309,6 +325,7 @@ public static partial class TestSceneSetupTool
         light.pointLightInnerRadius = 0.5f;
         light.pointLightOuterRadius = 2.2f;
         light.shadowsEnabled = false;
+        LightAllSortingLayers(light);
         glow.SetActive(false);
         return glow;
     }
