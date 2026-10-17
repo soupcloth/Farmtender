@@ -98,7 +98,6 @@ public static partial class TestSceneSetupTool
         carSo.FindProperty("blinkerGlow").objectReferenceValue = CreateBlinkerGlow(template.transform);
         // 전조등: 날이 어두우면(DayNightCycle 밝기 0.7 미만) 켠다
         carSo.FindProperty("headlightBeam").objectReferenceValue = CreateHeadlightBeam(template.transform);
-        carSo.FindProperty("headlightHit").objectReferenceValue = CreateHeadlightHit(template.transform);
         carSo.ApplyModifiedProperties();
 
         RoadCarSpawner spawner = graphObj.AddComponent<RoadCarSpawner>();
@@ -293,38 +292,20 @@ public static partial class TestSceneSetupTool
         EditorUtility.SetDirty(light);
     }
 
-    // 전조등 빛의 원본: 바닥에 까는 노란 빛 그림. 조명(Light2D)이 아니라 그림이라, 도로 표시 바로 위·모든 차와 사람 아래에 그려진다.
-    // 차 그림이 위를 덮으므로 차체에 가려지는 부분은 어느 방향에서든 자연스럽게 가려진다 (조명은 위의 차 그림까지 비춰서 어색했다).
-    // 꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 차 그림의 앞 범퍼 밑 바닥에 붙인다
+    // 전조등 빛의 원본: 차와 사람 위에 더하기(Additive)로 덧칠하는 노란 빛 그림 (탑다운 게임에서 흔한 방식).
+    // 빛 안에 들어온 바닥·차·사람은 노란빛이 더해져 저절로 비춰진 것처럼 보이고, 가려짐 계산은 하지 않는다.
+    // 꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 차 그림의 앞 범퍼 조금 앞 바닥에 붙인다
     private static GameObject CreateHeadlightBeam(Transform parent)
     {
         GameObject beam = new GameObject("Headlight_Beam");
         beam.transform.SetParent(parent, false);
         SpriteRenderer sr = beam.AddComponent<SpriteRenderer>();
         sr.sprite = GetOrCreateHeadlightConeSprite();
-        sr.color = new Color(1f, 0.85f, 0.4f, 0.5f); // 노란빛, 밤 어둠 위에 반투명하게 얹힌다
-        sr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(
-            "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat"); // 밤 조명에 어두워지지 않게
-        sr.sortingOrder = 2; // 도로·횡단보도(1) 위, 차와 사람(5) 아래
+        sr.color = new Color(1f, 0.82f, 0.4f, 0.32f); // 노란빛, 밑에 있는 것에 이만큼 더한다
+        sr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/HeadlightAdditive.mat"); // Farmtender/Sprite Additive
+        sr.sortingOrder = 8; // 차와 사람(5), 깜빡이(6)보다 위
         beam.SetActive(false);
         return beam;
-    }
-
-    // 전조등 빛이 닿은 사람·차를 비추는 작은 노란 조명의 원본 (꺼 둔 상태로 차 원본 안에 둔다)
-    private static GameObject CreateHeadlightHit(Transform parent)
-    {
-        GameObject hit = new GameObject("Headlight_Hit");
-        hit.transform.SetParent(parent, false);
-        UnityEngine.Rendering.Universal.Light2D light = hit.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
-        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-        light.color = new Color(1f, 0.85f, 0.45f);
-        light.intensity = 0.9f;
-        light.pointLightInnerRadius = 0.2f;
-        light.pointLightOuterRadius = 1.3f;
-        light.shadowsEnabled = false;
-        LightAllSortingLayers(light);
-        hit.SetActive(false);
-        return hit;
     }
 
     private const string HeadlightConePath = SpriteFolder + "/Headlight_Cone.png";
@@ -337,7 +318,7 @@ public static partial class TestSceneSetupTool
     {
         EnsureFolder(SpriteFolder);
         const int ppu = 32, width = 128, height = 176, nearWidth = 45;
-        byte[] levels = { 255, 205, 155, 100, 55 };
+        byte[] levels = { 190, 255, 180, 110, 50 }; // 범퍼 바로 앞은 조금 덜 밝게, 그 앞이 가장 밝고 멀수록 흐려진다
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
         Color32[] pixels = new Color32[width * height];
         for (int y = 0; y < height; y++)

@@ -59,6 +59,7 @@ public class RoadCarSprite : MonoBehaviour
     }
     private readonly List<GroundLight> groundLights = new List<GroundLight>();
     private float carHeading; // 차가 실제로 향하는 방향 (도, 오른쪽 기준 시계 반대 방향)
+    private const float beamStartAhead = 0.3f; // 전조등 빛이 앞 범퍼에서 얼마나 앞에서 시작하는지 (칸)
 
     private void Awake()
     {
@@ -110,13 +111,6 @@ public class RoadCarSprite : MonoBehaviour
     /// <summary>
     /// 바닥에 깔리는 빛(전조등)을 그림의 앞 범퍼 밑 바닥에 붙인다. light는 위쪽(+y)이 빛이 뻗는 방향인 빛 그림이다.
     /// </summary>
-    /// <summary>바닥 빛의 길이 비율 (1 = 전체). 앞에 사람이나 차가 있으면 거기서 빛이 끝나게 줄인다.</summary>
-    public void SetGroundLightLength(float fraction)
-    {
-        foreach (GroundLight g in groundLights)
-            if (g.light != null) g.light.localScale = new Vector3(1f, Mathf.Clamp(fraction, 0.05f, 1f), 1f);
-    }
-
     public void AttachGroundLight(Transform light)
     {
         if (light == null) return;
@@ -239,13 +233,22 @@ public class RoadCarSprite : MonoBehaviour
         }
     }
 
-    // 앞 범퍼 밑 바닥 (차 바닥 중심에서 본 픽셀): 차 길이의 절반만큼 앞, 높이 0. 위아래는 바닥처럼 눌려 보인다
+    // 전조등 빛이 시작하는 자리 (차 바닥 중심에서 본 픽셀). 기본은 앞 범퍼 밑 바닥이다.
+    // 차가 화면 위쪽을 볼수록 비스듬히 본 차체가 그 앞 바닥을 덮으므로, 그림 속 범퍼 자리 쪽으로 옮겨 빛이 차 앞에서 나오게 한다.
+    // 어느 쪽이든 빛이 자기 차를 덮지 않게 차가 보는 쪽으로 beamStartAhead만큼 더 앞에서 시작한다
     private Vector2 GroundFrontPixels()
     {
         float ppu = spritePixelsPerUnit > 0f ? spritePixelsPerUnit : 16f;
         float halfLength = model != null && model.bodyLength > 0f ? model.bodyLength * 0.5f * ppu : footprintLength * 0.5f;
         float radians = shownHeading * Mathf.Deg2Rad;
-        return new Vector2(Mathf.Cos(radians) * halfLength, Mathf.Sin(radians) * halfLength * groundScaleY);
+        float cos = Mathf.Cos(radians), sin = Mathf.Sin(radians);
+
+        Vector2 ground = new Vector2(cos * halfLength, sin * halfLength * groundScaleY);
+        Vector2 bumper = LampPixels(Anchor.FrontBumper, 0.5f, 0f, 0.35f);
+        Vector2 start = Vector2.Lerp(ground, bumper, Mathf.Clamp01(sin));
+
+        Vector2 screenForward = new Vector2(cos, sin * groundScaleY).normalized;
+        return start + screenForward * (beamStartAhead * ppu);
     }
 
     // 그림 속 램프 자리 (차 바닥 중심에서 본 픽셀). 렌더할 때 기록한 자리가 있으면 그것을, 없으면 그림 모양으로 계산한다
