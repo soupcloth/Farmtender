@@ -304,7 +304,7 @@ public static partial class TestSceneSetupTool
         SpriteRenderer sr = beam.AddComponent<SpriteRenderer>();
         sr.sprite = GetOrCreateHeadlightConeSprite();
         // 밝은 노랑을 옅게 더한다 (진한 주황은 무거워 보이고, 파랑이 많으면 하얗게 바랜다)
-        sr.color = new Color(1f, 0.86f, 0.5f, 0.28f);
+        sr.color = new Color(1f, 0.86f, 0.5f, 0.2f);
         sr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/HeadlightAdditive.mat"); // Farmtender/Sprite Additive
         sr.sortingOrder = 2; // 바닥 높이: 도로·횡단보도(1) 위, 차와 사람(5) 아래. 차체에 덮이는 부분은 가려진다
         beam.SetActive(false);

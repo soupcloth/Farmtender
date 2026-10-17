@@ -12,7 +12,7 @@ public class HeadlightReceiver : MonoBehaviour
 {
     private const string ShaderName = "Farmtender/Sprite Headlight Receive";
     private static Material sharedMaterial;
-    private static Color glowColor = new Color(1f, 0.86f, 0.5f, 0.28f);
+    private static Color glowColor = new Color(1f, 0.86f, 0.5f, 0.2f);
     private static readonly Vector4[] beams = new Vector4[16]; // 셰이더의 MAX_HEADLIGHTS와 같은 개수
     private static int uploadedFrame = -1;
     private static readonly int BeamsId = Shader.PropertyToID("_HeadlightBeams");
