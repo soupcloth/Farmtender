@@ -108,7 +108,7 @@ public class RoadCarSprite : MonoBehaviour
     }
 
     /// <summary>
-    /// 바닥에 깔리는 빛(전조등)을 그림의 앞 범퍼 자리에 붙인다. light는 위쪽(+y)이 빛이 뻗는 방향인 Light2D다.
+    /// 바닥에 깔리는 빛(전조등)을 그림의 앞 범퍼 밑 바닥에 붙인다. light는 위쪽(+y)이 빛이 뻗는 방향인 빛 그림이다.
     /// </summary>
     public void AttachGroundLight(Transform light)
     {

@@ -35,7 +35,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     [Tooltip("바깥 밝기(DayNightCycle)가 이 값보다 어두우면 전조등을 켠다")]
     [SerializeField] private float headlightsBelow = 0.7f;
     [SerializeField] private Color headlightColor = new Color(1f, 0.88f, 0.45f, 1f);
-    [Tooltip("전조등 불빛 (그림 모양 Light2D가 붙은 꺼 둔 오브젝트). 범퍼 폭에서 시작해 차 앞으로 넓어진다")]
+    [Tooltip("전조등 불빛 (바닥에 까는 빛 그림, 꺼 둔 오브젝트). 범퍼 밑 바닥에서 시작해 차 앞으로 넓어진다")]
     [SerializeField] private GameObject headlightBeam;
     [Tooltip("네모 차(방향별 그림이 없는 차)에서 빛이 시작하는 자리가 앞 범퍼에서 얼마나 앞인지 (칸)")]
     [SerializeField] private float headlightPoolAhead = 0f;
@@ -276,13 +276,12 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
 
         if (headlightBeam != null)
         {
-            // 범퍼 폭에서 시작해 차 앞으로 넓어지는 빛
+            // 바닥에 까는 빛 그림: 범퍼 밑 바닥에서 차 앞으로 넓어진다 (차 그림 아래에 그려져 차체에 가려지는 부분은 숨는다)
             GameObject beam = Instantiate(headlightBeam, transform, false);
             beam.name = "Headlight_Beam";
-            LightAllLayers(beam);
             if (carSprite != null)
             {
-                // 방향별 그림을 쓰는 차: 그림의 앞 범퍼 자리에 붙이고, 그림처럼 위아래로 눌린 바닥 위로 뻗게 한다
+                // 방향별 그림을 쓰는 차: 앞 범퍼 밑 바닥에 붙이고, 그림처럼 위아래로 눌린 바닥 위로 뻗게 한다
                 carSprite.AttachGroundLight(beam.transform);
             }
             else

@@ -292,20 +292,19 @@ public static partial class TestSceneSetupTool
         EditorUtility.SetDirty(light);
     }
 
-    // 전조등 빛의 원본: 범퍼 폭에서 시작해 앞으로 넓어지는 픽셀풍 사다리꼴 빛 (그림 모양 조명, 더하기 방식).
-    // 꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 차 그림의 앞 범퍼 자리에 붙인다
+    // 전조등 빛의 원본: 바닥에 까는 노란 빛 그림. 조명(Light2D)이 아니라 그림이라, 도로 표시 바로 위·모든 차와 사람 아래에 그려진다.
+    // 차 그림이 위를 덮으므로 차체에 가려지는 부분은 어느 방향에서든 자연스럽게 가려진다 (조명은 위의 차 그림까지 비춰서 어색했다).
+    // 꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 차 그림의 앞 범퍼 밑 바닥에 붙인다
     private static GameObject CreateHeadlightBeam(Transform parent)
     {
         GameObject beam = new GameObject("Headlight_Beam");
         beam.transform.SetParent(parent, false);
-        UnityEngine.Rendering.Universal.Light2D light = beam.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
-        light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Sprite;
-        light.lightCookieSprite = GetOrCreateHeadlightConeSprite();
-        light.blendStyleIndex = 1;   // 더하기(Additive): 바닥 색과 상관없이 노란빛이 얹힌다 (Renderer2D의 두 번째 방식)
-        light.color = new Color(1f, 0.82f, 0.35f);
-        light.intensity = 0.4f;
-        light.shadowsEnabled = false;
-        LightAllSortingLayers(light);
+        SpriteRenderer sr = beam.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateHeadlightConeSprite();
+        sr.color = new Color(1f, 0.85f, 0.4f, 0.5f); // 노란빛, 밤 어둠 위에 반투명하게 얹힌다
+        sr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+            "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat"); // 밤 조명에 어두워지지 않게
+        sr.sortingOrder = 2; // 도로·횡단보도(1) 위, 차와 사람(5) 아래
         beam.SetActive(false);
         return beam;
     }
