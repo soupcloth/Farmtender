@@ -319,9 +319,9 @@ public static partial class TestSceneSetupTool
         UnityEngine.Rendering.Universal.Light2D light = glow.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
         light.color = new Color(1f, 0.65f, 0.15f);
-        light.intensity = 1f;
-        light.pointLightInnerRadius = 0.3f;
-        light.pointLightOuterRadius = 2.2f;
+        light.intensity = 0.35f;            // 밤에도 차체와 바로 옆 바닥만 은은하게 물들일 정도
+        light.pointLightInnerRadius = 0.2f;
+        light.pointLightOuterRadius = 1.4f;
         light.shadowsEnabled = false;
         LightAllSortingLayers(light);
         glow.SetActive(false);
