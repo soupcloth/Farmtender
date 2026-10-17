@@ -213,15 +213,24 @@ public class RoadCarSprite : MonoBehaviour
             lamp.renderer.enabled = visible;
         }
 
-        // 바닥 빛: 앞 범퍼 자리에서, 차가 실제로 향하는 쪽으로 (그림처럼 위아래로 눌린 바닥 위에)
+        // 바닥 빛: 앞 범퍼 바로 밑 바닥에서, 차가 실제로 향하는 쪽으로 (그림처럼 위아래로 눌린 바닥 위에)
         foreach (GroundLight g in groundLights)
         {
             if (g.projector == null || g.light == null) continue;
-            Vector2 pixels = LampPixels(Anchor.FrontBumper, 0.5f, 0f, 0.35f);
+            Vector2 pixels = GroundFrontPixels();
             g.projector.localPosition = new Vector3(Mathf.Round(pixels.x) / ppu + groundOffset.x, Mathf.Round(pixels.y) / ppu + groundOffset.y, 0f);
             g.projector.localScale = new Vector3(1f, groundScaleY, 1f);
             g.light.localRotation = Quaternion.Euler(0f, 0f, carHeading - 90f); // 빛의 위쪽(+y)이 차의 앞
         }
+    }
+
+    // 앞 범퍼 밑 바닥 (차 바닥 중심에서 본 픽셀): 차 길이의 절반만큼 앞, 높이 0. 위아래는 바닥처럼 눌려 보인다
+    private Vector2 GroundFrontPixels()
+    {
+        float ppu = spritePixelsPerUnit > 0f ? spritePixelsPerUnit : 16f;
+        float halfLength = model != null && model.bodyLength > 0f ? model.bodyLength * 0.5f * ppu : footprintLength * 0.5f;
+        float radians = shownHeading * Mathf.Deg2Rad;
+        return new Vector2(Mathf.Cos(radians) * halfLength, Mathf.Sin(radians) * halfLength * groundScaleY);
     }
 
     // 그림 속 램프 자리 (차 바닥 중심에서 본 픽셀). 렌더할 때 기록한 자리가 있으면 그것을, 없으면 그림 모양으로 계산한다

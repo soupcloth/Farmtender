@@ -303,7 +303,7 @@ public static partial class TestSceneSetupTool
         light.lightCookieSprite = GetOrCreateHeadlightConeSprite();
         light.blendStyleIndex = 1;   // 더하기(Additive): 바닥 색과 상관없이 노란빛이 얹힌다 (Renderer2D의 두 번째 방식)
         light.color = new Color(1f, 0.82f, 0.35f);
-        light.intensity = 0.55f;
+        light.intensity = 0.4f;
         light.shadowsEnabled = false;
         LightAllSortingLayers(light);
         beam.SetActive(false);
@@ -313,13 +313,14 @@ public static partial class TestSceneSetupTool
     private const string HeadlightConePath = SpriteFolder + "/Headlight_Cone.png";
 
     /// <summary>
-    /// 전조등 빛 모양 그림 (16 PPU, 픽셀 그대로). 아래 가운데가 범퍼 자리이고 위쪽이 차의 앞이다.
-    /// 범퍼 폭(약 1.25칸)에서 시작해 5.5칸 앞에서 4칸 폭으로 넓어지고 끝은 둥글다. 밝기는 3단계로 끊는다 (픽셀풍).
+    /// 전조등 빛 모양 그림 (32 PPU, 픽셀 그대로). 아래 가운데가 범퍼 밑 바닥이고 위쪽이 차의 앞이다.
+    /// 범퍼 폭(약 1.4칸)에서 시작해 5.5칸 앞에서 4칸 폭으로 넓어지고 끝은 둥글다. 밝기는 5단계로 끊어 픽셀풍으로 흐려진다.
     /// </summary>
     private static Sprite GetOrCreateHeadlightConeSprite()
     {
         EnsureFolder(SpriteFolder);
-        const int width = 64, height = 88, nearWidth = 20;
+        const int ppu = 32, width = 128, height = 176, nearWidth = 45;
+        byte[] levels = { 255, 205, 155, 100, 55 };
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
         Color32[] pixels = new Color32[width * height];
         for (int y = 0; y < height; y++)
@@ -328,21 +329,22 @@ public static partial class TestSceneSetupTool
             {
                 float cx = x + 0.5f - width * 0.5f, cy = y + 0.5f;
                 float half = nearWidth * 0.5f + (width - nearWidth) * 0.5f * (cy / height); // 이 높이에서 빛의 반폭 (픽셀)
-                float r = Mathf.Sqrt(cx * cx * 0.81f + cy * cy) / height;                    // 범퍼 가운데에서의 거리 (끝을 둥글게)
+                float r = Mathf.Sqrt(cx * cx * 0.72f + cy * cy) / height;                    // 범퍼에서의 거리 (끝을 둥글게)
                 byte level = 0;
                 if (Mathf.Abs(cx) <= half && r <= 1f)
                 {
-                    // 범퍼에서 멀어질수록 한 단계씩 어둡게, 옆 가장자리 3픽셀과 둥근 끝은 한 단계 더 어둡게
-                    int band = r < 0.45f ? 0 : (r < 0.75f ? 1 : 2);
-                    if (Mathf.Abs(cx) > half - 3f || r > 0.96f) band = Mathf.Min(2, band + 1);
-                    level = band == 0 ? (byte)255 : (band == 1 ? (byte)150 : (byte)70);
+                    // 범퍼에서 멀어질수록 한 단계씩 어둡게, 옆 가장자리 4픽셀은 한 단계 더 어둡게, 끝은 가장 어둡게
+                    int band = Mathf.Min(4, (int)(r * 5f));
+                    if (Mathf.Abs(cx) > half - 4f) band = Mathf.Min(4, band + 1);
+                    if (r > 0.94f) band = 4;
+                    level = levels[band];
                 }
                 pixels[y * width + x] = new Color32(level, level, level, level);
             }
         }
         tex.SetPixels32(pixels);
         tex.Apply();
-        SaveTextureAsSprite(tex, HeadlightConePath, 16);
+        SaveTextureAsSprite(tex, HeadlightConePath, ppu);
 
         // 피벗: 아래 가운데 (범퍼 자리에서 시작한다). 한 장짜리 그림으로 가져와야 피벗이 적용된다
         // (여러 장 묶음(Multiple)으로 가져오면 피벗이 그림 가운데가 되어 빛의 절반이 차 위로 덮인다)
