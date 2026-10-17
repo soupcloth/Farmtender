@@ -26,8 +26,8 @@ public class HeadlightReceiver : MonoBehaviour
     [SerializeField] private SpriteRenderer body;
     [Tooltip("덧칠 재질 (Farmtender/Sprite Headlight Receive). 비어 있으면 다른 대상의 재질이나 셰이더 이름으로 찾는다")]
     [SerializeField] private Material glowMaterial;
-    [Tooltip("몸에 얹는 빛의 세기 배율 (바닥 빛과 같은 세기면 1)")]
-    [SerializeField] private float strength = 1.3f;
+    [Tooltip("몸에 얹는 빛의 세기 배율 (바닥 빛과 같은 세기면 1). 사람은 너무 밝아 보이지 않게 낮게 둔다")]
+    [SerializeField] private float strength = 0.6f;
     [Tooltip("빛 경계를 맞출 픽셀 격자 (칸당 픽셀 수)")]
     [SerializeField] private float pixelsPerUnit = 16f;
 
@@ -41,11 +41,12 @@ public class HeadlightReceiver : MonoBehaviour
         glowColor = color;
     }
 
-    /// <summary>코드로 붙일 때 쓴다 (몸 그림과, 있으면 덧칠 재질을 알려 준다).</summary>
-    public void Init(SpriteRenderer target, Material material = null)
+    /// <summary>코드로 붙일 때 쓴다 (몸 그림과, 있으면 덧칠 재질·세기 배율을 알려 준다).</summary>
+    public void Init(SpriteRenderer target, Material material = null, float glowStrength = -1f)
     {
         body = target;
         if (material != null) glowMaterial = material;
+        if (glowStrength >= 0f) strength = glowStrength;
     }
 
     private void Start()
