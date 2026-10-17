@@ -75,6 +75,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
     private float nextReturnTry;
     private static readonly System.Random pubRandom = new System.Random();
     private Color normalColor = Color.white;
+    private bool passengerSent; // 이번 주차에서 손님을 펍에 내려 보냈는지
 
     public RoadDriver Driver => driver;
 
@@ -285,6 +286,13 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
         if (pubVisit != null)
         {
             pubVisit.Step(Time.fixedDeltaTime);
+
+            // 주차를 마치면 손님이 내려 펍으로 걸어간다. 손님이 돌아올 때까지 출차하지 않는다
+            if (pubVisit.State == PubVisit.Phase.Parked && !passengerSent && PubCustomerManager.Instance != null)
+            {
+                passengerSent = true;
+                pubVisit.PassengerAway = PubCustomerManager.Instance.SpawnFor(this, rb.position) != null;
+            }
             if (pubVisit.State == PubVisit.Phase.Done)
             {
                 // 들르지 못하고 지나가는 경우: 까닭을 콘솔에 남기고, 손님 차 색을 보통 차 색으로 되돌린다
@@ -312,6 +320,12 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
             driving = false;
             Destroy(gameObject); // 목적지(맵 밖으로 나가는 곳)에 도착
         }
+    }
+
+    /// <summary>펍에 갔던 손님이 차로 돌아와 탔다: 이제 출차할 수 있다.</summary>
+    public void OnPassengerReturned()
+    {
+        if (pubVisit != null) pubVisit.PassengerAway = false;
     }
 
     // ── 플레이어가 타고 내리기 (IDrivableCar) ──

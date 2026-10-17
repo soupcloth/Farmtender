@@ -27,7 +27,7 @@ Assets/Scripts/
 ├── Camera/       CameraController
 ├── Core/         인터페이스 (IHonkListener, IDrivableCar)
 ├── Editor/       TestSceneSetupTool (partial 파일 여러 개: Brewery, PubBar, PubWalls, PubNorthDoor,
-│                 KegDelivery, Lighting, Roads, Sidewalks, TabletHud, TabletApps)
+│                 KegDelivery, Lighting, Roads, Sidewalks, PubCustomers, TabletHud, TabletApps)
 ├── Farming/      FarmingManager, CropNode, TileIndicator
 ├── Interaction/  IInteractable, ISecondaryInteractable
 ├── Inventory/    InventoryManager, ItemData
@@ -35,7 +35,7 @@ Assets/Scripts/
 ├── Player/       PlayerController, PlayerInteraction, PlayerCarDriver
 ├── Save/         SaveManager, GameData (JSON, GameData.version으로 이전 저장 파일 호환)
 ├── UI/           HUD, 인벤토리, 일시정지, 태블릿(TabletUI, 상점 앱), 안내 문구
-└── World/        펍 주차장(PubParkingManager), 거위(CanadaGoose), 포탈(TeleportPortal)
+└── World/        펍 주차장(PubParkingManager), 펍 손님(PubCustomerManager, PubCustomer), 거위(CanadaGoose), 포탈(TeleportPortal)
     └── Roads/    차량 AI (아래 참고)
 ```
 
@@ -114,6 +114,9 @@ Space 괭이질, Shift 달리기. 차 안에서는 WASD 운전, Space 핸드브�
     폴더를 추가하면 씬을 만들 때 모델로 등록되고, 차가 생길 때마다 모델 중 하나가 무작위로 골라집니다 (비율은 `RoadCarSpawner`의 모델별 `spawnWeight`).
   - 차의 충돌 상자와 운전 계산(범퍼·바퀴 위치)은 모델마다 그림 크기에 맞춥니다 (`RoadCar.SetBodySize`, 씬을 만들 때 그림과 json에서 잼).
     차 크기를 바꾸면 교차로·주차장·합류가 영향을 받으므로 시뮬레이션으로 다시 확인합니다.
+- **펍 손님(NPC):** 지금은 차를 타고 오는 손님만 있다. 주차하면 손님이 내려 주차칸 사이 칸막이 선을 따라 북쪽 문(주차장 쪽)으로 들어가고,
+  실내에도 보인다 (바 의자에 앉고, 다 차면 홀에 선다). 다 마시면 같은 길로 차에 돌아와 타고, 그때 차가 출차한다. 모습은 아직 임시 네모.
+  횡단보도에서는 사람이 우선이다 (걸어 다니는 NPC를 만들 때 차가 횡단보도 앞에서 서게 한다).
 - **거위:** 도로 위에 머물지 않고, 차가 오면 미리 비키며, 도로는 차가 없을 때만 건넙니다. 무리는 함께 움직입니다.
 - **펍:** 조명은 은은한 펍 분위기 (클럽처럼 번쩍이지 않게). 북쪽(주차장 쪽) 문은 바깥과 실내의 북쪽 벽에서 같은 비율 위치이고 양쪽으로 열리는 문입니다.
 - **태블릿:** R 또는 오른쪽 위 태블릿 클릭으로 열고, 그 태블릿이 커지며 패드가 됩니다. 열려 있는 동안 게임 시간이 멈춥니다.

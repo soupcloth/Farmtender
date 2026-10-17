@@ -1803,6 +1803,9 @@ public static partial class TestSceneSetupTool
         // 북쪽(주차장 쪽) 출입구: 바깥 건물과 실내의 북쪽 벽, 왼쪽 위 모서리 쪽 같은 자리. 코드는 TestSceneSetupTool.PubNorthDoor.cs
         BuildPubNorthDoors(pubExterior.transform, pubInterior.transform);
 
+        // 펍 손님: 주차한 차에서 내려 북쪽 문으로 들어가 의자에 앉았다가 돌아간다 (TestSceneSetupTool.PubCustomers.cs)
+        BuildPubCustomers(pubExterior.transform, pubInterior.transform);
+
         // ==========================================
         // 3. 지하 양조장 (Brewery_Basement) 생성
         // ==========================================

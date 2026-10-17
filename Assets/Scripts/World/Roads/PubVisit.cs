@@ -80,6 +80,9 @@ public class PubVisit
     private bool mergeChosen;
     private float stallTime; // 칸으로 가는 길에 서 있은 시간
 
+    /// <summary>손님이 차에서 내려 펍에 가 있는 동안 true. 이 동안에는 주차 시간이 지나도 출차하지 않는다.</summary>
+    public bool PassengerAway;
+
     /// <summary>가던 통로가 막혀서 다른 통로 쪽의 칸으로 바꾼 횟수.</summary>
     public int LaneSwitches { get; private set; }
     private bool setApproach;
@@ -199,7 +202,7 @@ public class PubVisit
 
             case Phase.Parked:
                 timer -= dt;
-                if (timer <= 0f && CanBackOut()) BeginBackOut();
+                if (timer <= 0f && !PassengerAway && CanBackOut()) BeginBackOut();
                 break;
 
             case Phase.BackingOut:

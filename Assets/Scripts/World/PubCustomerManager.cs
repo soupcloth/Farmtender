@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 펍 손님(NPC) 관리. 손님 차가 주차하면 손님 한 명을 내려 보내고(PubCustomer), 손님이 걸을 길을 정해 준다.
+/// 바깥: 차 옆 → 주차칸 사이 칸막이 선을 따라 아래쪽 통로 앞 → 북쪽 문 앞 → (문으로 들어감)
+/// 실내: 북쪽 문 안쪽 → 벽을 따라 바 왼쪽 통로 → 빈 의자. 의자가 다 차 있으면 홀의 빈 자리에 선다.
+/// 손님이 차로 돌아오면 그 차가 출차한다 (RoadCar.OnPassengerReturned).
+/// </summary>
+public class PubCustomerManager : MonoBehaviour
+{
+    public static PubCustomerManager Instance { get; private set; }
+
+    [Header("Doors")]
+    [Tooltip("주차장 쪽 북쪽 문 앞 (손님이 문으로 들어가고 나오는 자리)")]
+    [SerializeField] private Transform lotDoorPoint;
+    [Tooltip("펍 실내 북쪽 문 앞 (실내에 나타나는 자리)")]
+    [SerializeField] private Transform insideDoorPoint;
+
+    [Header("Inside")]
+    [Tooltip("손님이 앉을 의자들")]
+    [SerializeField] private Transform[] seats;
+    [Tooltip("의자마다 다가가는 방향 (의자에서 손님이 걸어오는 쪽으로의 거리)")]
+    [SerializeField] private Vector2[] seatApproach;
+    [Tooltip("실내에서 의자로 가는 세로 통로의 x (월드 좌표). 바 카운터의 왼쪽")]
+    [SerializeField] private float insideAisleX;
+    [Tooltip("의자가 다 찼을 때 서서 마실 자리들")]
+    [SerializeField] private Transform[] standingSpots;
+
+    [Header("Customer")]
+    [Tooltip("손님 모습 (임시 네모)")]
+    [SerializeField] private Sprite bodySprite;
+    [Tooltip("걷는 속도 (칸/초)")]
+    [SerializeField] private float walkSpeed = 2.2f;
+    [Tooltip("펍 안에 머무는 시간 (초, 최소~최대)")]
+    [SerializeField] private Vector2 staySeconds = new Vector2(25f, 50f);
+
+    private bool[] seatTaken;
+    private bool[] spotTaken;
+
+    public float WalkSpeed => walkSpeed;
+    public Vector2 LotDoor => lotDoorPoint != null ? (Vector2)lotDoorPoint.position : Vector2.zero;
+    public Vector2 InsideDoor => insideDoorPoint != null ? (Vector2)insideDoorPoint.position : Vector2.zero;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(this); return; }
+        Instance = this;
+        seatTaken = new bool[seats != null ? seats.Length : 0];
+        spotTaken = new bool[standingSpots != null ? standingSpots.Length : 0];
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    /// <summary>
+    /// 주차한 차에서 손님 한 명을 내린다. carPosition = 차 중심 (주차칸 중심). 문 정보가 없으면 null.
+    /// </summary>
+    public PubCustomer SpawnFor(RoadCar car, Vector2 carPosition)
+    {
+        if (lotDoorPoint == null || insideDoorPoint == null) return null;
+
+        GameObject obj = new GameObject("PubCustomer_" + car.name);
+        obj.tag = "NPC"; // 차들이 사람으로 알아보고 더 멀리 선다
+        PubCustomer customer = obj.AddComponent<PubCustomer>();
+        customer.Init(this, car, carPosition, OutsidePath(carPosition), bodySprite);
+        return customer;
+    }
+
+    /// <summary>
+    /// 차 옆에서 북쪽 문 앞까지의 길. 주차칸 사이의 칸막이 선(차와 차 사이 빈 자리)을 따라 아래쪽 통로 앞까지 내려간 뒤
+    /// 문 쪽으로 간다. 칸막이 선은 문이 있는 쪽을 고른다 (입구·출구 통로 옆으로 걷지 않게).
+    /// </summary>
+    public List<Vector2> OutsidePath(Vector2 carPosition)
+    {
+        Vector2 door = LotDoor;
+        float dividerX = carPosition.x + (carPosition.x > door.x ? -1.5f : 1.5f);
+        return new List<Vector2>
+        {
+            new Vector2(dividerX, carPosition.y),
+            new Vector2(dividerX, door.y),
+            door,
+        };
+    }
+
+    /// <summary>빈 의자를 잡는다 (없으면 서서 마실 자리). 잡은 자리와 실내 길을 돌려준다. 자리가 없으면 false.</summary>
+    public bool TakePlace(out int place, out bool seated, out List<Vector2> path)
+    {
+        path = null;
+        seated = false;
+        place = PickFree(seatTaken);
+        if (place >= 0)
+        {
+            seatTaken[place] = true;
+            seated = true;
+            Vector2 seat = seats[place].position;
+            Vector2 approach = seat + (seatApproach != null && place < seatApproach.Length ? seatApproach[place] : Vector2.zero);
+            path = InsidePath(approach);
+            path.Add(seat);
+            return true;
+        }
+
+        place = PickFree(spotTaken);
+        if (place < 0) return false;
+        spotTaken[place] = true;
+        path = InsidePath(standingSpots[place].position);
+        return true;
+    }
+
+    public void ReleasePlace(int place, bool seated)
+    {
+        bool[] taken = seated ? seatTaken : spotTaken;
+        if (taken != null && place >= 0 && place < taken.Length) taken[place] = false;
+    }
+
+    // 실내 북쪽 문에서 target까지: 문 앞에서 통로 x로 옆으로 간 뒤, 통로를 따라 target 높이까지 내려가서 target으로
+    private List<Vector2> InsidePath(Vector2 target)
+    {
+        Vector2 door = InsideDoor;
+        return new List<Vector2>
+        {
+            new Vector2(insideAisleX, door.y),
+            new Vector2(insideAisleX, target.y),
+            target,
+        };
+    }
+
+    public float RandomStay()
+    {
+        return Random.Range(staySeconds.x, staySeconds.y);
+    }
+
+    // 비어 있는 자리 중 하나를 무작위로 고른다 (없으면 -1)
+    private static int PickFree(bool[] taken)
+    {
+        if (taken == null || taken.Length == 0) return -1;
+        int start = Random.Range(0, taken.Length);
+        for (int i = 0; i < taken.Length; i++)
+        {
+            int k = (start + i) % taken.Length;
+            if (!taken[k]) return k;
+        }
+        return -1;
+    }
+}
