@@ -14,6 +14,7 @@ public class RoadTraffic
         public int connector;    // 지나가려는 교차로 안의 길
         public int arrival;      // 정지선에 선 순서
         public bool exitBlocked; // 건너편에 들어갈 자리가 없어서 못 가는 중인지
+        public bool crosswalkHeld; // 횡단보도의 사람을 기다리느라 아직 못 가는 중인지 (순서는 지키되 다른 차를 막지 않는다)
     }
 
     private class Occupant
@@ -51,6 +52,46 @@ public class RoadTraffic
     {
         drivers.Remove(driver);
         LeaveIntersections(driver);
+    }
+
+    /// <summary>
+    /// 정지선에서 횡단보도의 사람을 기다리는 중: 교차로 순서(먼저 온 차)는 지키되, 그동안 다른 차들은 이 차를 기다리지 않는다.
+    /// 사람이 다 건너면 이 차가 다시 차례를 요청하고, 그때는 먼저 온 순서대로 들어간다.
+    /// </summary>
+    public void HoldForCrosswalk(RoadDriver me, int intersection, int connector)
+    {
+        List<Waiting> queue = GetList(waiting, intersection);
+        Waiting mine = queue.Find(w => w.driver == me);
+        if (mine == null)
+        {
+            mine = new Waiting { driver = me, arrival = arrivalCounter++ };
+            queue.Add(mine);
+        }
+        mine.connector = connector;
+        mine.crosswalkHeld = true;
+    }
+
+    /// <summary>
+    /// 이 차가 횡단보도 차례를 쓸 수 있는 자리에 있는지: 교차로 앞에서 가장 먼저 온 차(건너편이 막혀 못 가는 차는 빼고)이거나,
+    /// 이미 교차로 안에 들어간 차이거나, 교차로 순서를 아직 요청하지 않았지만 자기 차선 맨 앞에 선 차(정지선에 닿기 전에 횡단보도 앞에서 선 차).
+    /// 여러 차가 저마다 다른 횡단보도의 차례를 쥐고 서로 상대의 횡단보도를 막지 않게 한다.
+    /// </summary>
+    public bool MayUseCrosswalkTurn(RoadDriver me)
+    {
+        foreach (List<Waiting> queue in waiting.Values)
+        {
+            Waiting mine = queue.Find(w => w.driver == me);
+            if (mine == null) continue;
+            if (mine.exitBlocked) return false;
+            foreach (Waiting other in queue)
+                if (other != mine && !other.exitBlocked && other.arrival < mine.arrival) return false;
+            return true;
+        }
+        foreach (List<Occupant> inside in occupants.Values)
+            if (inside.Exists(o => o.driver == me)) return true;
+        // 아직 교차로 순서를 요청하지 않았다: 자기 차선 맨 앞(바로 앞에 차가 없음)일 때만
+        float gap, leadSpeed;
+        return !FindLead(me, 8f, out gap, out leadSpeed);
     }
 
     /// <summary>교차로에 들어가겠다고 요청해 둔 것을 물린다 (아직 들어가지 않은 차가 당분간 들어갈 생각이 없을 때).</summary>
@@ -199,6 +240,7 @@ public class RoadTraffic
             queue.Add(mine);
         }
         mine.connector = connector;
+        mine.crosswalkHeld = false;
 
         // 건너편이 막혀 있으면 교차로 한가운데에 서게 되므로 들어가지 않는다
         mine.exitBlocked = !IsLaneStartClear(exitLane, exitSpaceNeeded, me);
@@ -211,7 +253,7 @@ public class RoadTraffic
         // 먼저 온 차에게 양보한다. 단, 건너편이 막혀서 어차피 못 가는 차는 기다려 주지 않는다
         foreach (Waiting other in queue)
         {
-            if (other == mine || other.exitBlocked || other.arrival > mine.arrival) continue;
+            if (other == mine || other.exitBlocked || other.crosswalkHeld || other.arrival > mine.arrival) continue;
             if (Conflicts(other.connector, connector)) return false;
         }
 
@@ -364,7 +406,9 @@ public class RoadTraffic
         {
             if (car.Finished || car.Parked) continue;
             if (car.HasCrosswalkTurn(c)) return false; // 오래 기다린 차의 차례
-            if (IsBodyOn(c, car, 0.4f)) return false;
+            // 횡단보도를 몸으로 막은 차는 비킬 때까지 기다린다. 단, 오래 서 있는 차(버려진 차 등)는 비켜 돌아서 건넌다
+            bool parkedThere = car.Abandoned || car.StillTime > 3f;
+            if (!parkedThere && IsBodyOn(c, car, 0.4f)) return false;
 
             float speed = Mathf.Abs(car.Speed);
             if (speed < 0.3f) continue;
@@ -375,5 +419,69 @@ public class RoadTraffic
                 if (Inside(c, front + heading * t, car.HalfWidth, 0f)) return false;
         }
         return true;
+    }
+
+    // ── 오른쪽으로 도는 차가 지나가는 자리 ──
+    // 오른쪽으로 도는 차의 몸은 교차로 모퉁이의 도보 위로 조금 지나간다. 건너는 중이 아닌 사람이 그 자리에 서 있으면
+    // 도는 차가 사람을 보고 횡단보도 위에서 서고, 사람은 그 차 때문에 못 건너 서로 기다리게 된다. 그래서 사람은 그 띠 밖에 선다.
+    private List<List<Vector2>> rightTurnPaths;
+
+    /// <summary>p가 오른쪽으로 도는 길(중심선)에서 clearance보다 가까우면 그만큼 떨어지도록 밀어낸 자리 (한 번에 maxStep까지).</summary>
+    public Vector2 KeepOutOfTurns(Vector2 p, float clearance, float maxStep)
+    {
+        if (rightTurnPaths == null)
+        {
+            rightTurnPaths = new List<List<Vector2>>();
+            foreach (RoadLane lane in graph.lanes)
+                if (lane.kind == RoadLaneKind.Connector && lane.turn == RoadTurn.Right && lane.points.Count >= 2) rightTurnPaths.Add(lane.points);
+        }
+        foreach (List<Vector2> path in rightTurnPaths)
+        {
+            float best = float.MaxValue;
+            Vector2 nearest = p;
+            for (int i = 1; i < path.Count; i++)
+            {
+                Vector2 a = path[i - 1], ab = path[i] - a;
+                float len2 = ab.sqrMagnitude;
+                float t = len2 > 0.000001f ? Mathf.Clamp(Vector2.Dot(p - a, ab) / len2, 0f, 1f) : 0f;
+                Vector2 q = a + ab * t;
+                float d2 = (p - q).sqrMagnitude;
+                if (d2 < best) { best = d2; nearest = q; }
+            }
+            float dist = Mathf.Sqrt(best);
+            if (dist >= clearance || dist < 0.0001f) continue;
+            p += (p - nearest) * (Mathf.Min(clearance - dist, maxStep) / dist);
+        }
+        return p;
+    }
+
+    // ── 차도 위인지 ──
+    private List<List<Vector2>> roadPaths;
+
+    /// <summary>
+    /// p가 차도 위인지: 차선(교차로 안의 곧은 길·왼쪽으로 도는 길 포함) 중심선에서 1.3칸 안. 오른쪽으로 도는 길은 모퉁이 도보 위로
+    /// 조금 지나가므로 넣지 않는다 (그 자리는 도보다). 차는 도로를 달리는 동안 도보에 선 사람 때문에 서지 않는다.
+    /// </summary>
+    public bool IsOnRoad(Vector2 p)
+    {
+        if (roadPaths == null)
+        {
+            roadPaths = new List<List<Vector2>>();
+            foreach (RoadLane lane in graph.lanes)
+                if (lane.points.Count >= 2 && (lane.kind == RoadLaneKind.Road || (lane.kind == RoadLaneKind.Connector && lane.turn != RoadTurn.Right)))
+                    roadPaths.Add(lane.points);
+        }
+        const float HalfLane = 1.3f;
+        foreach (List<Vector2> path in roadPaths)
+        {
+            for (int i = 1; i < path.Count; i++)
+            {
+                Vector2 a = path[i - 1], ab = path[i] - a;
+                float len2 = ab.sqrMagnitude;
+                float t = len2 > 0.000001f ? Mathf.Clamp(Vector2.Dot(p - a, ab) / len2, 0f, 1f) : 0f;
+                if ((p - (a + ab * t)).sqrMagnitude < HalfLane * HalfLane) return true;
+            }
+        }
+        return false;
     }
 }

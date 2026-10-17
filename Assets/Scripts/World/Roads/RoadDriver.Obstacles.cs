@@ -35,6 +35,17 @@ public partial class RoadDriver
 {
     /// <summary>차의 눈 (없으면 장애물을 보지 않는다).</summary>
     public IRoadSensor Sensor;
+
+    /// <summary>
+    /// 이 자리의 사람 때문에 설지: 차선을 따라 도로를 달리는 동안은 차도 위의 사람만 본다 (도보에 선 사람 때문에 서면
+    /// 모퉁이를 도는 차가 횡단보도 위에서 서고, 그 횡단보도의 사람들은 차를 기다리게 된다).
+    /// 차선을 벗어나 움직일 때(주차장, 돌아가기, 돌아오기)는 모든 사람을 본다.
+    /// </summary>
+    public bool CaresAboutPerson(Vector2 position)
+    {
+        if (traffic == null || Maneuvering || Detouring || Rejoining || PlayerControlled) return true;
+        return traffic.IsOnRoad(position);
+    }
     /// <summary>경적을 울릴 때 불린다.</summary>
     public Action<RoadDriver> OnHonk;
 
@@ -195,7 +206,10 @@ public partial class RoadDriver
             }
 
             float patience = Detouring ? 2f : settings.honkWait + settings.detourPatience;
-            if (settings.allowDetour && honks > 0 && blockedTime >= patience && clock >= nextPlanTime)
+            // 횡단보도를 건너는 사람 때문이면 돌아가거나 물러나지 않고 기다린다 (사람이 우선, 곧 지나간다).
+            // 그래도 사람이 한참(8초) 비키지 않으면(횡단보도 한가운데 서 있는 플레이어 등) 평소처럼 돌아간다
+            bool crossingPerson = ObstacleIsCrossingPerson() && blockedTime < CrossingPersonPatience;
+            if (settings.allowDetour && honks > 0 && blockedTime >= patience && clock >= nextPlanTime && !crossingPerson)
             {
                 nextPlanTime = clock + 1f;
                 // 돌아갈 길이 안 나오면 뒤로 물러나 옆으로 빠질 공간을 만든 뒤 다시 찾는다
@@ -447,13 +461,48 @@ public partial class RoadDriver
     // 차가 그 횡단보도를 다 지나가면 빠진다
     private readonly List<RoadTraffic.Crosswalk> crosswalkTurns = new List<RoadTraffic.Crosswalk>();
 
-    // 정지선에서 교차로 순서를 기다리는 중 (그동안은 횡단보도 차례를 쓰지 않는다)
-    private bool heldByIntersection;
+    // 지금 이 차를 세우고 있는 횡단보도 (없으면 null)
+    private RoadTraffic.Crosswalk holdingCrosswalk;
+    // 사람 때문이 아니라 앞차가 막혀 횡단보도 앞에서 서 있는 중 (그동안은 횡단보도 차례를 쓰지 않는다: 어차피 못 간다)
+    private bool keepClearHold;
 
-    /// <summary>이 차가 그 횡단보도의 차례를 받아 지금 지나가려는 중인지 (사람은 그동안 건너기 시작하지 않는다).</summary>
-    public bool HasCrosswalkTurn(RoadTraffic.Crosswalk c) { return !heldByIntersection && crosswalkTurns.Contains(c); }
+    /// <summary>
+    /// 이 차가 그 횡단보도의 차례를 받아 지금 지나가려는 중인지 (사람은 그동안 건너기 시작하지 않는다).
+    /// 교차로 앞에서 가장 먼저 온 차와 교차로 안의 차만 쓰고, 다른 곳의 사람이나 물체에 막혀 실제로 갈 수 없는 동안은 쓰지 않는다:
+    /// 차례를 쥐고 서 있기만 하면 그 횡단보도의 사람들이 영영 기다리게 된다.
+    /// </summary>
+    public bool HasCrosswalkTurn(RoadTraffic.Crosswalk c)
+    {
+        if (Reversing || Detouring || keepClearHold || !crosswalkTurns.Contains(c)) return false;
+        // 교차로 앞에서 가장 먼저 온 차와 교차로 안의 차만 차례를 쓴다 (여러 차가 서로 상대의 횡단보도를 막고 기다리지 않게).
+        // 주차장을 드나드는 차(차선 밖)는 교차로와 상관없이 쓴다
+        if (traffic != null && !Maneuvering && !traffic.MayUseCrosswalkTurn(this)) return false;
+        if (BlockedByObstacle && !ObstacleOnTurnCrosswalk()) return false;
+        return true;
+    }
 
-    private bool HoldsAnyCrosswalkTurn => crosswalkTurns.Count > 0;
+    // 지금 막고 있는 것이 차례를 받은 횡단보도 위의 사람인지 (그 사람이 건너가면 갈 수 있다)
+    private bool ObstacleOnTurnCrosswalk()
+    {
+        if (!obstacle.isPerson) return false;
+        Vector2 center = (obstacle.min + obstacle.max) * 0.5f;
+        foreach (RoadTraffic.Crosswalk c in crosswalkTurns)
+            if (RoadTraffic.Inside(c, center, 0f, 0.6f)) return true;
+        return false;
+    }
+
+    private const float CrossingPersonPatience = 8f;
+
+    // 지금 막고 있는 것이 횡단보도(차도 위 띠) 안의 사람인지
+    private bool ObstacleIsCrossingPerson()
+    {
+        if (!obstacle.isPerson || traffic == null) return false;
+        Vector2 center = (obstacle.min + obstacle.max) * 0.5f;
+        foreach (RoadTraffic.Crosswalk c in traffic.Crosswalks)
+            if (RoadTraffic.Inside(c, center, 0.3f, 0.6f)) return true;
+        return false;
+    }
+
 
     /// <summary>
     /// 앞 경로의 횡단보도를 보고 속도를 줄인다. sample(d) = 뒷바퀴 축에서 경로를 따라 d만큼 앞선 자리.
@@ -471,19 +520,27 @@ public partial class RoadDriver
         return Mathf.Min(limit, Mathf.Sqrt(2f * braking * Mathf.Max(0f, stopAt - 0.4f)));
     }
 
-    /// <summary>정지선에 선 지금, 바로 앞 횡단보도 때문에 기다려야 하는지 (교차로 차례를 요청하기 전에 본다).</summary>
+    /// <summary>
+    /// 정지선에 선 지금, 횡단보도 때문에 기다려야 하는지 (교차로 차례를 요청하기 전에 본다).
+    /// 바로 앞 횡단보도뿐 아니라 교차로를 지나 나가는 쪽 횡단보도도 본다: 들어갔다가 교차로 안에서 사람을 기다리면 다른 차들이 못 들어간다.
+    /// </summary>
     private bool CrosswalkHoldsStopLine(System.Func<float, Vector2> sample, float dt)
     {
-        float stopAt = CrosswalkStop(sample, float.PositiveInfinity, 0f, dt);
-        return stopAt >= 0f && stopAt < 1.5f;
+        float stopAt = CrosswalkStop(sample, float.PositiveInfinity, 0f, dt, StopLineLookAhead);
+        return stopAt >= 0f && stopAt < StopLineLookAhead;
     }
 
+    // 정지선에서 볼 거리 (앞 범퍼에서): 교차로를 곧게 지나는 길(11칸)과 나가는 쪽 횡단보도까지
+    private const float StopLineLookAhead = 15f;
+
     // 서야 할 자리 (앞 범퍼에서 경로를 따라 간 거리). 설 필요가 없으면 -1
-    private float CrosswalkStop(System.Func<float, Vector2> sample, float leadGap, float leadSpeed, float dt)
+    private float CrosswalkStop(System.Func<float, Vector2> sample, float leadGap, float leadSpeed, float dt, float atStopLine = 0f)
     {
+        holdingCrosswalk = null;
+        keepClearHold = false;
         if (traffic == null || traffic.Crosswalks.Count == 0) { crosswalkTurns.Clear(); return -1f; }
         float front = FrontFromAxle;
-        float horizon = Speed * Speed / (2f * Mathf.Max(0.1f, settings.comfortBraking)) + 8f;
+        float horizon = Mathf.Max(Speed * Speed / (2f * Mathf.Max(0.1f, settings.comfortBraking)) + 8f, atStopLine);
         const float Step = 0.25f;
 
         // 앞 범퍼가 아직 들어가지 않은 앞의 횡단보도들 (가까운 순서)
@@ -525,18 +582,20 @@ public partial class RoadDriver
             while (first > 0 && crosswalksAhead[first - 1].exit + carLength + 0.3f > crosswalksAhead[first].entry) first--;
             float stopAt = crosswalksAhead[first].entry;
 
-            // 사람 때문에 설 자리에 서서 오래 기다렸으면 그 덩어리의 차례를 받는다
-            if (people && stopAt < 1.5f && Mathf.Abs(Speed) < 0.1f)
+            // 사람 때문에 설 자리(또는 정지선)에 서서 오래 기다렸으면 그 덩어리의 차례를 받는다
+            if (people && (stopAt < 1.5f || stopAt < atStopLine) && Mathf.Abs(Speed) < 0.1f)
             {
                 crosswalkWait += dt;
                 if (crosswalkWait >= CrosswalkPatience)
                     for (int k = first; k <= i; k++)
                         if (!crosswalkTurns.Contains(crosswalksAhead[k].c)) crosswalkTurns.Add(crosswalksAhead[k].c);
             }
-            else if (!people) crosswalkWait = 0f;
+            else if (!people && Mathf.Abs(Speed) > 0.5f) crosswalkWait = 0f;
+            holdingCrosswalk = z.c;
+            keepClearHold = !people;
             return stopAt;
         }
-        crosswalkWait = 0f;
+        if (Mathf.Abs(Speed) > 0.5f) crosswalkWait = 0f; // 정지선에 선 채로는 기다린 시간을 이어 간다 (교차로 순서를 기다리는 사이에 끊기지 않게)
         return -1f;
     }
 }

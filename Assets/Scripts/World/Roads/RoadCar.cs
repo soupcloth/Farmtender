@@ -661,6 +661,7 @@ public class RoadCar : MonoBehaviour, IRoadSensor, IDrivableCar
                 if (!IsObstacle(hit, includeLaneCars)) continue;
                 if (IsPerson(hit))
                 {
+                    if (!me.CaresAboutPerson(hit.bounds.center)) continue; // 도로를 달리는 중에 도보에 선 사람은 보지 않는다
                     obstacle = new RoadObstacle { min = hit.bounds.min, max = hit.bounds.max, isPerson = true };
                     return i;
                 }

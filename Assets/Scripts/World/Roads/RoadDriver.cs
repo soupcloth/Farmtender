@@ -63,8 +63,8 @@ public partial class RoadDriver
         public float personGap = 2.4f;
         [Tooltip("물체 옆을 지날 때 차 옆으로 두는 여유")]
         public float sideMargin = 0.1f;
-        [Tooltip("사람 옆을 지날 때 두는 여유")]
-        public float personMargin = 0.3f;
+        [Tooltip("사람 옆을 지날 때 두는 여유. 크면 도보 모퉁이에 서 있는 사람 때문에 도는 차가 횡단보도 위에서 선다")]
+        public float personMargin = 0.1f;
         [Tooltip("앞을 살피는 간격(초)")]
         public float probeInterval = 0.1f;
 
@@ -246,9 +246,13 @@ public partial class RoadDriver
         traffic = null;
     }
 
+    /// <summary>서 있은 시간 (초). 움직이면 0.</summary>
+    public float StillTime { get; private set; }
+
     /// <summary>dt초만큼 주행한다.</summary>
     public void Step(float dt)
     {
+        StillTime = Mathf.Abs(Speed) < 0.05f ? StillTime + dt : 0f;
         if (Finished || dt <= 0f || PlayerControlled) return;
         if (Parked)
         {
@@ -321,7 +325,6 @@ public partial class RoadDriver
     private float TargetSpeed(float dt)
     {
         WaitingForCrosswalk = false;
-        heldByIntersection = false;
         float limit = settings.maxSpeed;
         float braking = Mathf.Max(0.1f, settings.comfortBraking);
 
@@ -363,15 +366,13 @@ public partial class RoadDriver
                 if (CrosswalkHoldsStopLine(SampleReference, dt))
                 {
                     WaitingForCrosswalk = true;
-                    // 횡단보도 차례를 받은 차는 곧 갈 것이라 교차로 순서를 지킨다 (물리면 다시 맨 뒤가 되어 영영 못 갈 수 있다)
-                    if (traffic != null && !HoldsAnyCrosswalkTurn) traffic.WithdrawRequest(this);
+                    // 횡단보도 때문에 서 있는 동안: 교차로 순서는 지키되 다른 차들이 이 차를 기다리지 않게 한다
+                    // (순서를 물리면 사람이 다 건널 때마다 맨 뒤로 밀려 오래 못 가고, 순서를 쥐고 서 있으면 다른 차들이 못 간다)
+                    if (traffic != null && RouteIndex + 1 < route.Count && graph.lanes[route[RouteIndex + 1]].kind == RoadLaneKind.Connector)
+                        traffic.HoldForCrosswalk(this, graph.lanes[route[RouteIndex + 1]].intersection, route[RouteIndex + 1]);
                     return 0f;
                 }
-                if (!MayEnterIntersection(dt))
-                {
-                    heldByIntersection = true; // 교차로 순서를 기다리는 동안은 횡단보도 차례를 쓰지 않는다 (사람이 건너도 된다)
-                    return 0f; // 순서가 아니거나 건너편에 자리가 없다
-                }
+                if (!MayEnterIntersection(dt)) return 0f; // 순서가 아니거나 건너편에 자리가 없다
                 releasedStopNode = lane.to;
                 stopTimer = 0f;
             }
