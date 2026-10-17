@@ -4,15 +4,19 @@
     80
   ],
   "frame_count": 64,
-  "outline_color": "#293544",
+  "outline_color": "#1A222B",
   "outline_mode": "automatic",
-  "palette_quantization": false,
-  "png_rgb_preserved": true,
+  "palette_quantization": true,
+  "geometry_internal_edges": true,
+  "internal_line_width": 1.0,
+  "internal_line_color": "#25232D",
+  "palette_colors": 32,
+  "png_rgb_preserved": false,
   "coordinate_origin": "top_left (x right, y down)",
   "note": "front_bumper_center is midpoint of indicator origins (approximate)",
   "frames": [
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_00.png",
       "angle_degrees": 0.0,
       "ground_center": {
@@ -52,7 +56,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_01.png",
       "angle_degrees": 5.625,
       "ground_center": {
@@ -92,7 +96,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_02.png",
       "angle_degrees": 11.25,
       "ground_center": {
@@ -132,7 +136,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_03.png",
       "angle_degrees": 16.875,
       "ground_center": {
@@ -172,7 +176,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_04.png",
       "angle_degrees": 22.5,
       "ground_center": {
@@ -212,7 +216,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_05.png",
       "angle_degrees": 28.125,
       "ground_center": {
@@ -252,7 +256,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_06.png",
       "angle_degrees": 33.75,
       "ground_center": {
@@ -292,7 +296,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_07.png",
       "angle_degrees": 39.375,
       "ground_center": {
@@ -332,7 +336,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_08.png",
       "angle_degrees": 45.0,
       "ground_center": {
@@ -372,7 +376,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_09.png",
       "angle_degrees": 50.625,
       "ground_center": {
@@ -412,7 +416,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_10.png",
       "angle_degrees": 56.25,
       "ground_center": {
@@ -452,7 +456,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_11.png",
       "angle_degrees": 61.875,
       "ground_center": {
@@ -492,7 +496,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_12.png",
       "angle_degrees": 67.5,
       "ground_center": {
@@ -532,7 +536,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_13.png",
       "angle_degrees": 73.125,
       "ground_center": {
@@ -572,7 +576,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_14.png",
       "angle_degrees": 78.75,
       "ground_center": {
@@ -612,7 +616,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_15.png",
       "angle_degrees": 84.375,
       "ground_center": {
@@ -652,7 +656,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_16.png",
       "angle_degrees": 90.0,
       "ground_center": {
@@ -692,7 +696,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_17.png",
       "angle_degrees": 95.625,
       "ground_center": {
@@ -732,7 +736,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_18.png",
       "angle_degrees": 101.25,
       "ground_center": {
@@ -772,7 +776,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_19.png",
       "angle_degrees": 106.875,
       "ground_center": {
@@ -812,7 +816,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_20.png",
       "angle_degrees": 112.5,
       "ground_center": {
@@ -852,7 +856,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_21.png",
       "angle_degrees": 118.125,
       "ground_center": {
@@ -892,7 +896,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_22.png",
       "angle_degrees": 123.75,
       "ground_center": {
@@ -932,7 +936,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_23.png",
       "angle_degrees": 129.375,
       "ground_center": {
@@ -972,7 +976,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_24.png",
       "angle_degrees": 135.0,
       "ground_center": {
@@ -1012,7 +1016,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_25.png",
       "angle_degrees": 140.625,
       "ground_center": {
@@ -1052,7 +1056,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_26.png",
       "angle_degrees": 146.25,
       "ground_center": {
@@ -1092,7 +1096,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_27.png",
       "angle_degrees": 151.875,
       "ground_center": {
@@ -1132,7 +1136,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_28.png",
       "angle_degrees": 157.5,
       "ground_center": {
@@ -1172,7 +1176,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_29.png",
       "angle_degrees": 163.125,
       "ground_center": {
@@ -1212,7 +1216,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_30.png",
       "angle_degrees": 168.75,
       "ground_center": {
@@ -1252,7 +1256,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_31.png",
       "angle_degrees": 174.375,
       "ground_center": {
@@ -1292,7 +1296,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_32.png",
       "angle_degrees": 180.0,
       "ground_center": {
@@ -1332,7 +1336,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_33.png",
       "angle_degrees": 185.625,
       "ground_center": {
@@ -1372,7 +1376,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_34.png",
       "angle_degrees": 191.25,
       "ground_center": {
@@ -1412,7 +1416,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_35.png",
       "angle_degrees": 196.875,
       "ground_center": {
@@ -1452,7 +1456,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_36.png",
       "angle_degrees": 202.5,
       "ground_center": {
@@ -1492,7 +1496,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_37.png",
       "angle_degrees": 208.125,
       "ground_center": {
@@ -1532,7 +1536,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_38.png",
       "angle_degrees": 213.75,
       "ground_center": {
@@ -1572,7 +1576,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_39.png",
       "angle_degrees": 219.375,
       "ground_center": {
@@ -1612,7 +1616,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_40.png",
       "angle_degrees": 225.0,
       "ground_center": {
@@ -1652,7 +1656,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_41.png",
       "angle_degrees": 230.625,
       "ground_center": {
@@ -1692,7 +1696,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_42.png",
       "angle_degrees": 236.25,
       "ground_center": {
@@ -1732,7 +1736,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_43.png",
       "angle_degrees": 241.875,
       "ground_center": {
@@ -1772,7 +1776,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_44.png",
       "angle_degrees": 247.5,
       "ground_center": {
@@ -1812,7 +1816,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_45.png",
       "angle_degrees": 253.125,
       "ground_center": {
@@ -1852,7 +1856,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_46.png",
       "angle_degrees": 258.75,
       "ground_center": {
@@ -1892,7 +1896,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_47.png",
       "angle_degrees": 264.375,
       "ground_center": {
@@ -1932,7 +1936,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_48.png",
       "angle_degrees": 270.0,
       "ground_center": {
@@ -1972,7 +1976,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_49.png",
       "angle_degrees": 275.625,
       "ground_center": {
@@ -2012,7 +2016,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_50.png",
       "angle_degrees": 281.25,
       "ground_center": {
@@ -2052,7 +2056,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_51.png",
       "angle_degrees": 286.875,
       "ground_center": {
@@ -2092,7 +2096,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_52.png",
       "angle_degrees": 292.5,
       "ground_center": {
@@ -2132,7 +2136,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_53.png",
       "angle_degrees": 298.125,
       "ground_center": {
@@ -2172,7 +2176,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_54.png",
       "angle_degrees": 303.75,
       "ground_center": {
@@ -2212,7 +2216,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_55.png",
       "angle_degrees": 309.375,
       "ground_center": {
@@ -2252,7 +2256,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_56.png",
       "angle_degrees": 315.0,
       "ground_center": {
@@ -2292,7 +2296,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_57.png",
       "angle_degrees": 320.625,
       "ground_center": {
@@ -2332,7 +2336,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_58.png",
       "angle_degrees": 326.25,
       "ground_center": {
@@ -2372,7 +2376,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_59.png",
       "angle_degrees": 331.875,
       "ground_center": {
@@ -2412,7 +2416,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_60.png",
       "angle_degrees": 337.5,
       "ground_center": {
@@ -2452,7 +2456,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_61.png",
       "angle_degrees": 343.125,
       "ground_center": {
@@ -2492,7 +2496,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_62.png",
       "angle_degrees": 348.75,
       "ground_center": {
@@ -2532,7 +2536,7 @@
       }
     },
     {
-      "outline_color": "#293544",
+      "outline_color": "#1A222B",
       "file": "car_63.png",
       "angle_degrees": 354.375,
       "ground_center": {
@@ -2571,5 +2575,39 @@
         "visible": true
       }
     }
+  ],
+  "palette_hex": [
+    "#909AAD",
+    "#C5F9FF",
+    "#4C647F",
+    "#60748B",
+    "#7792B1",
+    "#82AAD7",
+    "#667F9C",
+    "#8791A3",
+    "#9BCAFB",
+    "#AADEFF",
+    "#B9E1F3",
+    "#B7ECFF",
+    "#DADCDE",
+    "#DBFFFF",
+    "#DBDBDB",
+    "#DBEDFF",
+    "#DBDDE0",
+    "#DCFFFF",
+    "#DDFFFF",
+    "#DDDDDF",
+    "#DDDDDD",
+    "#354455",
+    "#455366",
+    "#DEFFFF",
+    "#2B2D32",
+    "#373A3F",
+    "#95A6B8",
+    "#9CC3E2",
+    "#DFFFFF",
+    "#DFF6FF",
+    "#E0FFFF",
+    "#F9FFFF"
   ]
 }
