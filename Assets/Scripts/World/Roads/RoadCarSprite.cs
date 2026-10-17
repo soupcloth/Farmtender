@@ -232,11 +232,13 @@ public class RoadCarSprite : MonoBehaviour
         }
     }
 
-    // 전조등 빛이 뻗는 방향 (도): 그림 속 차가 화면에서 향해 보이는 방향.
-    // 차 그림은 비스듬히 내려다본 모습이라 바닥 위 방향이 세로로 눌려(groundScaleY) 보인다. 실제 각도로 뻗으면
-    // 대각선일 때 빛이 차의 축에서 벗어나 비대칭 부채꼴처럼 보이므로, 눌린 방향을 써서 늘 차 축에 대칭이 되게 한다
+    // 전조등 빛이 뻗는 방향 (도): 그림 속 차의 중심축 (바닥 중심 → 앞 범퍼 밑 바닥)을 그대로 연장한 방향.
+    // car_positions.json이 있으면 그림마다 기록된 범퍼 자리로 정확히 맞추고, 없으면 바닥을 세로로 눌러(groundScaleY) 어림한다.
+    // 실제 각도로 뻗으면 대각선일 때 빛이 차의 축에서 벗어나 비대칭 부채꼴처럼 보인다
     private float BeamHeading()
     {
+        Vector2 front;
+        if (TryRecordedFrontGround(out front)) return Mathf.Atan2(front.y, front.x) * Mathf.Rad2Deg;
         float radians = shownHeading * Mathf.Deg2Rad;
         return Mathf.Atan2(Mathf.Sin(radians) * groundScaleY, Mathf.Cos(radians)) * Mathf.Rad2Deg;
     }
@@ -245,10 +247,28 @@ public class RoadCarSprite : MonoBehaviour
     // 빛은 바닥 높이(차·사람 아래)에 그려지므로, 차체에 덮이는 부분은 그대로 가려진다
     private Vector2 GroundFrontPixels()
     {
+        Vector2 front;
+        if (TryRecordedFrontGround(out front)) return front;
         float ppu = spritePixelsPerUnit > 0f ? spritePixelsPerUnit : 16f;
         float halfLength = model != null && model.bodyLength > 0f ? model.bodyLength * 0.5f * ppu : footprintLength * 0.5f;
         float radians = shownHeading * Mathf.Deg2Rad;
         return new Vector2(Mathf.Cos(radians) * halfLength, Mathf.Sin(radians) * halfLength * groundScaleY);
+    }
+
+    // car_positions.json에 기록된 앞 범퍼 자리(전조등 높이)에서 범퍼 높이만큼 내려 범퍼 밑 바닥 자리를 구한다 (차 바닥 중심에서 본 픽셀).
+    // 정면으로 옆을 보는 그림(0번: 오른쪽, 절반 번호: 왼쪽)은 범퍼 밑 바닥이 바닥 중심과 같은 높이라, 그 그림의 범퍼 y가 곧 범퍼 높이다.
+    // 비스듬히 내려다본 그림이라 높이는 어느 방향에서나 화면 위로 같은 만큼 올라가 보인다
+    private bool TryRecordedFrontGround(out Vector2 pixels)
+    {
+        pixels = Vector2.zero;
+        if (model == null || !model.HasSprites || shownIndex < 0) return false;
+        Vector2[] points = model.frontBumperPoints;
+        int count = model.directionSprites.Length;
+        if (points == null || points.Length != count || count < 2) return false;
+
+        float height = (points[0].y + points[count / 2].y) * 0.5f;
+        pixels = points[shownIndex] - new Vector2(0f, height);
+        return pixels.sqrMagnitude > 0.01f;
     }
 
     /// <summary>
