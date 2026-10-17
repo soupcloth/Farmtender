@@ -292,19 +292,19 @@ public static partial class TestSceneSetupTool
         EditorUtility.SetDirty(light);
     }
 
-    // 전조등 빛의 원본: 차 앞으로 퍼지는 부채꼴 빛 (꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 붙인다)
+    // 전조등 빛의 원본: 차 앞 바닥에 지는 노란 둥근 빛 (꺼 둔 상태로 차 원본 안에 둔다. 차가 전조등을 켤 때 복사해 붙인다)
     private static GameObject CreateHeadlightBeam(Transform parent)
     {
         GameObject beam = new GameObject("Headlight_Beam");
         beam.transform.SetParent(parent, false);
         UnityEngine.Rendering.Universal.Light2D light = beam.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-        light.color = new Color(1f, 0.93f, 0.75f);
-        light.intensity = 1.1f;
-        light.pointLightInnerRadius = 0.4f;
-        light.pointLightOuterRadius = 6f;
-        light.pointLightInnerAngle = 25f;  // 앞쪽(빛의 위쪽 방향)으로 좁게 밝고
-        light.pointLightOuterAngle = 70f;  // 가장자리로 갈수록 흐려진다
+        light.color = new Color(1f, 0.85f, 0.4f);
+        light.intensity = 1.4f;
+        light.pointLightInnerRadius = 0.8f;  // 가운데는 고르게 밝고
+        light.pointLightOuterRadius = 2.2f;  // 가장자리는 부드럽게 흐려지는 둥근 빛
+        light.pointLightInnerAngle = 360f;
+        light.pointLightOuterAngle = 360f;
         light.shadowsEnabled = false;
         LightAllSortingLayers(light);
         beam.SetActive(false);
@@ -319,8 +319,8 @@ public static partial class TestSceneSetupTool
         UnityEngine.Rendering.Universal.Light2D light = glow.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
         light.color = new Color(1f, 0.65f, 0.15f);
-        light.intensity = 10f;
-        light.pointLightInnerRadius = 0.5f;
+        light.intensity = 3f;
+        light.pointLightInnerRadius = 0.3f;
         light.pointLightOuterRadius = 2.2f;
         light.shadowsEnabled = false;
         LightAllSortingLayers(light);
