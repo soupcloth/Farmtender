@@ -28,6 +28,15 @@ public class Pedestrian : MonoBehaviour
     private int pointIndex;
     private bool crossingCommitted;   // 횡단보도를 건너기 시작했는지
 
+    // 다른 행인 피하기
+    private const float AvoidRange = 1.6f;     // 이 거리 안의 사람만 본다
+    private const float PersonalSpace = 0.75f; // 옆으로 이만큼 떨어져 있으면 그냥 지나친다
+    private const float MaxDodge = 0.6f;       // 도보에서 옆으로 비켜서는 최대 거리 (횡단보도에서는 절반)
+    private const float DodgeRate = 1.6f;      // 옆으로 비켜서는 빠르기 (칸/초)
+    private float dodge;                        // 지금 비켜 선 거리 (+면 진행 방향 오른쪽)
+    private Vector2 heading = Vector2.right;    // 지금 걷는 방향 (다른 행인이 마주 오는지 보려고)
+    private float currentSpeed;                 // 지금 걷는 속도
+
     // 펍 안
     private List<Vector2> pubPath;
     private int pubIndex;
@@ -126,21 +135,68 @@ public class Pedestrian : MonoBehaviour
         {
             RoadGraph roads = RoadGraph.Instance;
             Vector2 a = points[pointIndex - 1], b = points[pointIndex];
-            if (roads != null && !graph.IsCrossingSafe(roads.Traffic, a, b)) return;
+            if (roads != null && !graph.IsCrossingSafe(roads.Traffic, a, b))
+            {
+                currentSpeed = 0f; // 서서 기다린다 (뒤에 오는 사람은 옆으로 비켜 선다)
+                return;
+            }
             crossingCommitted = true;
         }
 
         if (WalkPath(points, ref pointIndex, dt, true)) Arrive();
     }
 
-    // path를 따라 한 걸음 걷는다. 끝에 닿으면 true. stopAtCrosswalk이면 횡단보도로 들어가는 점에 닿을 때 멈춰서 다음에 다시 살핀다
-    private bool WalkPath(List<Vector2> path, ref int index, float dt, bool stopAtCrosswalk = false)
+    /// <summary>
+    /// 앞에 있는 다른 행인을 보고, 옆으로 비켜설 쪽(+ 오른쪽, - 왼쪽)과 속도 배율을 정한다.
+    /// 마주 오는 사람은 서로 자기 오른쪽으로 비켜 지나가고, 같은 쪽으로 가는 앞사람은 내가 더 빠르면 왼쪽으로 앞지르고
+    /// 아니면 그 뒤에서 속도를 맞춘다.
+    /// </summary>
+    private void Avoid(Vector2 position, Vector2 dir, out float push, out float speedScale)
+    {
+        push = 0f;
+        speedScale = 1f;
+        Vector2 right = new Vector2(dir.y, -dir.x);
+        foreach (Pedestrian other in all)
+        {
+            if (other == this || other.step != Step.Walking || other.rb == null) continue;
+            Vector2 rel = other.rb.position - position;
+            if (rel.sqrMagnitude > AvoidRange * AvoidRange) continue;
+            float ahead = Vector2.Dot(rel, dir);
+            if (ahead < -0.1f) continue;                        // 내 뒤에 있다
+            float side = Vector2.Dot(rel, right);
+            if (Mathf.Abs(side) > PersonalSpace) continue;      // 옆으로 충분히 떨어져 있다
+
+            bool sameWay = Vector2.Dot(other.heading, dir) > 0.3f && other.currentSpeed > 0.05f;
+            if (!sameWay) push += 1f;                           // 마주 오거나 서 있는 사람: 오른쪽으로 비켜 지나간다
+            else if (speed > other.currentSpeed + 0.15f) push -= 1f; // 느린 앞사람: 왼쪽으로 앞지른다
+            else speedScale = Mathf.Min(speedScale, Mathf.Clamp01((ahead - 0.6f) / 0.6f)); // 뒤에서 따라간다
+        }
+    }
+
+    // path를 따라 한 걸음 걷는다. 끝에 닿으면 true. onRoute이면 바깥 길(도보·횡단보도)을 걷는 중이다:
+    // 다른 행인을 피해 옆으로 비켜서고, 횡단보도로 들어가는 점에 닿으면 멈춰서 다음에 다시 살핀다
+    private bool WalkPath(List<Vector2> path, ref int index, float dt, bool onRoute = false)
     {
         Vector2 position = rb.position;
         float budget = speed * dt;
+        Vector2 right = Vector2.zero;
+        if (onRoute && index < path.Count)
+        {
+            Vector2 toTarget = path[index] - position;
+            Vector2 dir = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : heading;
+            float push, speedScale;
+            Avoid(position, dir, out push, out speedScale);
+            bool crossing = index < pointEdges.Count && pointEdges[index] != null && pointEdges[index].kind == WalkEdgeKind.Crosswalk;
+            float limit = crossing ? MaxDodge * 0.5f : MaxDodge;
+            dodge = Mathf.MoveTowards(dodge, Mathf.Clamp(push, -1f, 1f) * limit, DodgeRate * dt);
+            budget *= speedScale;
+            right = new Vector2(dir.y, -dir.x);
+        }
+        Vector2 start = position;
+        bool stopAtCrosswalk = onRoute;
         while (index < path.Count && budget > 0f)
         {
-            Vector2 target = path[index];
+            Vector2 target = path[index] + right * dodge; // 비켜 선 만큼 옆으로 옮긴 점을 향해 걷는다
             float distance = Vector2.Distance(position, target);
             if (distance > budget)
             {
@@ -158,6 +214,9 @@ public class Pedestrian : MonoBehaviour
             }
         }
         rb.MovePosition(position);
+        Vector2 moved = position - start;
+        currentSpeed = moved.magnitude / Mathf.Max(dt, 0.0001f);
+        if (moved.sqrMagnitude > 0.000001f) heading = moved.normalized;
         return index >= path.Count;
     }
 
