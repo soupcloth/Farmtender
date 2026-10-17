@@ -112,3 +112,40 @@ public static partial class TestSceneSetupTool
         }
     }
 }
+
+public static partial class TestSceneSetupTool
+{
+    /// <summary>
+    /// 보행 지도(Walk_Graph)와 행인 생성기를 만든다. 도보 가운데 줄, 횡단보도(교차로·펍 주차장 통로), 맵 끝, 펍 정문 길.
+    /// 씬 화면에서 Walk_Graph 오브젝트의 기즈모로 볼 수 있다.
+    /// </summary>
+    private static void BuildWalkGraph(Transform parent)
+    {
+        GameObject obj = new GameObject("Walk_Graph");
+        obj.transform.SetParent(parent);
+        WalkGraph graph = obj.AddComponent<WalkGraph>();
+
+        const float center = 0.5f;                                  // 도로 중심선 (RoadCenter)
+        float lineOffset = SidewalkOffset - 0.5f + SidewalkWidth * 0.5f; // 도로 중심선에서 도보 띠 가운데까지 (4칸)
+        WalkGraphBuilder builder = new WalkGraphBuilder { sidewalkOffset = lineOffset, roadHalfWidth = 2.5f };
+        builder.AddRoad(new Vector2(center, -RoadEnd), new Vector2(center, RoadEnd));
+        builder.AddRoad(new Vector2(-RoadEnd, center), new Vector2(RoadEnd, center));
+
+        // 펍 앞 도보가 주차장 입구·출구 통로를 지나는 곳 (차가 지나가는 자리라 횡단보도로 다룬다)
+        float frontY = center + lineOffset;
+        builder.AddCrosswalk(new Vector2(PubExteriorX + PubLotEnterOffsetX, frontY), PubCorridorHalfWidth);
+        builder.AddCrosswalk(new Vector2(PubExteriorX - PubLotEnterOffsetX, frontY), PubCorridorHalfWidth);
+
+        // 펍 정문: 건물 아래쪽(도보 바로 위) 가운데
+        builder.AddPubDoor(new Vector2(PubExteriorX, frontY), new Vector2(PubExteriorX, SidewalkOffset + SidewalkWidth - 0.2f));
+        builder.BuildInto(graph);
+        graph.crosswalkHalfWidth = 1.4f; // 교차로 횡단보도 폭(2.8)의 절반
+
+        Debug.Log($"보행 지도를 만들었습니다. 점 {graph.nodes.Count}개, 선 {graph.edges.Count}개, 맵 끝 {graph.NodesOfKind(WalkNodeKind.End).Count}곳");
+
+        PedestrianSpawner spawner = obj.AddComponent<PedestrianSpawner>();
+        UnityEditor.SerializedObject so = new UnityEditor.SerializedObject(spawner);
+        so.FindProperty("bodySprite").objectReferenceValue = GetOrCreateSquareSprite();
+        so.ApplyModifiedProperties();
+    }
+}

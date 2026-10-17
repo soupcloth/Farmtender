@@ -16,6 +16,8 @@ public class PubCustomerManager : MonoBehaviour
     [SerializeField] private Transform lotDoorPoint;
     [Tooltip("펍 실내 북쪽 문 앞 (실내에 나타나는 자리)")]
     [SerializeField] private Transform insideDoorPoint;
+    [Tooltip("펍 실내 정문(남쪽) 앞 (걸어서 온 손님이 실내에 나타나는 자리)")]
+    [SerializeField] private Transform frontInsideDoorPoint;
 
     [Header("Inside")]
     [Tooltip("손님이 앉을 의자들")]
@@ -41,6 +43,7 @@ public class PubCustomerManager : MonoBehaviour
     public float WalkSpeed => walkSpeed;
     public Vector2 LotDoor => lotDoorPoint != null ? (Vector2)lotDoorPoint.position : Vector2.zero;
     public Vector2 InsideDoor => insideDoorPoint != null ? (Vector2)insideDoorPoint.position : Vector2.zero;
+    public Vector2 FrontInsideDoor => frontInsideDoorPoint != null ? (Vector2)frontInsideDoorPoint.position : InsideDoor;
 
     private void Awake()
     {
@@ -85,8 +88,14 @@ public class PubCustomerManager : MonoBehaviour
         };
     }
 
-    /// <summary>빈 의자를 잡는다 (없으면 서서 마실 자리). 잡은 자리와 실내 길을 돌려준다. 자리가 없으면 false.</summary>
+    /// <summary>빈 의자를 잡는다 (없으면 서서 마실 자리). 북쪽 문에서 가는 실내 길을 돌려준다. 자리가 없으면 false.</summary>
     public bool TakePlace(out int place, out bool seated, out List<Vector2> path)
+    {
+        return TakePlace(InsideDoor, out place, out seated, out path);
+    }
+
+    /// <summary>빈 의자를 잡는다 (없으면 서서 마실 자리). door(실내의 문 앞)에서 가는 실내 길을 돌려준다. 자리가 없으면 false.</summary>
+    public bool TakePlace(Vector2 door, out int place, out bool seated, out List<Vector2> path)
     {
         path = null;
         seated = false;
@@ -97,7 +106,7 @@ public class PubCustomerManager : MonoBehaviour
             seated = true;
             Vector2 seat = seats[place].position;
             Vector2 approach = seat + (seatApproach != null && place < seatApproach.Length ? seatApproach[place] : Vector2.zero);
-            path = InsidePath(approach);
+            path = InsidePath(door, approach);
             path.Add(seat);
             return true;
         }
@@ -105,7 +114,7 @@ public class PubCustomerManager : MonoBehaviour
         place = PickFree(spotTaken);
         if (place < 0) return false;
         spotTaken[place] = true;
-        path = InsidePath(standingSpots[place].position);
+        path = InsidePath(door, standingSpots[place].position);
         return true;
     }
 
@@ -115,10 +124,9 @@ public class PubCustomerManager : MonoBehaviour
         if (taken != null && place >= 0 && place < taken.Length) taken[place] = false;
     }
 
-    // 실내 북쪽 문에서 target까지: 문 앞에서 통로 x로 옆으로 간 뒤, 통로를 따라 target 높이까지 내려가서 target으로
-    private List<Vector2> InsidePath(Vector2 target)
+    // 실내 문 앞에서 target까지: 문 앞에서 통로 x로 옆으로 간 뒤, 통로를 따라 target 높이까지 가서 target으로
+    private List<Vector2> InsidePath(Vector2 door, Vector2 target)
     {
-        Vector2 door = InsideDoor;
         return new List<Vector2>
         {
             new Vector2(insideAisleX, door.y),

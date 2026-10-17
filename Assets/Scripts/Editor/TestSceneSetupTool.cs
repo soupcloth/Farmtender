@@ -2080,6 +2080,9 @@ public static partial class TestSceneSetupTool
 
         // 2. 도로 지도(차가 따라갈 차선과 교차로 연결)와 차 생성기. 코드는 TestSceneSetupTool.Roads.cs
         BuildRoadGraph(carSystem.transform);
+
+        // 3. 보행 지도와 행인 생성기. 코드는 TestSceneSetupTool.Sidewalks.cs
+        BuildWalkGraph(carSystem.transform);
         
         // --- 캐나다 구스 생성 (대장 + 아기 구스 1~2마리) ---
         GameObject geeseFlock = new GameObject("CanadaGeese_Flock");

@@ -49,6 +49,7 @@ public static partial class TestSceneSetupTool
         SerializedObject so = new SerializedObject(manager);
         so.FindProperty("lotDoorPoint").objectReferenceValue = lotDoor;
         so.FindProperty("insideDoorPoint").objectReferenceValue = insideDoor;
+        so.FindProperty("frontInsideDoorPoint").objectReferenceValue = pubInterior.Find("Spawn_PubInterior"); // 걸어서 온 손님은 정문으로
         SetObjectArray(so.FindProperty("seats"), seats);
         SetObjectArray(so.FindProperty("standingSpots"), standing);
         SerializedProperty approachProp = so.FindProperty("seatApproach");
