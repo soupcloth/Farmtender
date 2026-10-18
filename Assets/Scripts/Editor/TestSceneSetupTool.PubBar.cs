@@ -55,28 +55,33 @@ public static partial class TestSceneSetupTool
         // 현대식 펜던트 조명을 바를 따라 촘촘하게 단다
         BuildBarPendantLights(bar);
 
-        // 의자: 세로 부분 왼쪽 6개, 가로 부분 아래 6개
+        // 의자: 세로 부분 왼쪽 5개, 가로 부분 아래 5개. ㄴ자 모서리 양쪽 자리는 비워 둔다 (모서리 의자는 서빙하기 불편하다, 사용자가 정함)
         Transform stools = new GameObject("Stools").transform;
         stools.SetParent(bar, false);
 
         float leftStoolX = horizontalLeft - 1.2f;
-        for (int i = 0; i < 6; i++)
-            CreateBarStool(stools, $"Stool_Left_{i + 1}", new Vector2(leftStoolX, 10.4f - 1.6f * i));
+        for (int i = 0; i < BarStoolsPerSide; i++)
+            CreateBarStool(stools, $"Stool_Left_{i + 1}", new Vector2(leftStoolX, LeftStoolY(i)));
 
         float bottomStoolY = BarHorizontalY - BarThickness * 0.5f - 1.2f;
-        for (int i = 0; i < 6; i++)
-            CreateBarStool(stools, $"Stool_Bottom_{i + 1}", new Vector2(1.4f + 1.8f * i, bottomStoolY));
+        for (int i = 0; i < BarStoolsPerSide; i++)
+            CreateBarStool(stools, $"Stool_Bottom_{i + 1}", new Vector2(BottomStoolX(i), bottomStoolY));
 
         // 의자마다 그 앞 바 윗면에 음식·술을 놓는 자리 (흰 네모 테두리). 손님이 앉아 있는 동안만 보인다 (PubCustomerManager)
         // 세로 부분 의자는 윗면 서쪽 가장자리 가까이, 가로 부분 의자는 윗면 앞 가장자리 가까이에 놓는다
         Transform spots = new GameObject("ServeSpots").transform;
         spots.SetParent(bar, false);
         float surfaceBottom = BarHorizontalY - BarThickness * 0.5f + 0.8f; // 윗면 시작 높이 (BuildBarVisuals와 같다)
-        for (int i = 0; i < 6; i++)
-            CreateServeSpot(spots, $"ServeSpot_Left_{i + 1}", new Vector2(horizontalLeft + 0.75f, 10.4f - 1.6f * i));
-        for (int i = 0; i < 6; i++)
-            CreateServeSpot(spots, $"ServeSpot_Bottom_{i + 1}", new Vector2(1.4f + 1.8f * i, surfaceBottom + 0.5f));
+        for (int i = 0; i < BarStoolsPerSide; i++)
+            CreateServeSpot(spots, $"ServeSpot_Left_{i + 1}", new Vector2(horizontalLeft + 0.75f, LeftStoolY(i)));
+        for (int i = 0; i < BarStoolsPerSide; i++)
+            CreateServeSpot(spots, $"ServeSpot_Bottom_{i + 1}", new Vector2(BottomStoolX(i), surfaceBottom + 0.5f));
     }
+
+    // 바 의자 자리: 세로 부분은 위에서부터 1.6칸 간격, 가로 부분은 모서리 다음 자리(예전 2번째 자리)부터 1.8칸 간격
+    private const int BarStoolsPerSide = 5;
+    private static float LeftStoolY(int i) { return 10.4f - 1.6f * i; }
+    private static float BottomStoolX(int i) { return 1.4f + 1.8f * (i + 1); }
 
     private const float ServeSpotSize = 0.55f;
 
