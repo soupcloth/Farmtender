@@ -52,8 +52,6 @@ public static partial class TestSceneSetupTool
         // 가장자리에 아주 약한 고정 색 조명 (핑크/보라/시안)
         BuildAccentLights(bar);
 
-        // 현대식 펜던트 조명을 바를 따라 촘촘하게 단다
-        BuildBarPendantLights(bar);
 
         // 의자: 세로 부분 왼쪽 5개, 가로 부분 아래 5개. ㄴ자 모서리 양쪽 자리는 비워 둔다 (모서리 의자는 서빙하기 불편하다, 사용자가 정함)
         Transform stools = new GameObject("Stools").transform;
@@ -76,6 +74,9 @@ public static partial class TestSceneSetupTool
             CreateServeSpot(spots, $"ServeSpot_Left_{i + 1}", new Vector2(horizontalLeft + 0.75f, LeftStoolY(i)));
         for (int i = 0; i < BarStoolsPerSide; i++)
             CreateServeSpot(spots, $"ServeSpot_Bottom_{i + 1}", new Vector2(BottomStoolX(i), surfaceBottom + 0.5f));
+
+        // 바 윗면의 랜턴: 놓는 자리 사이사이와 양 끝 (천장 조명은 놓는 자리를 가려서 두지 않는다, 사용자가 정함)
+        BuildBarLanterns(bar, horizontalLeft + 0.75f, surfaceBottom + 0.5f);
     }
 
     // 바 의자 자리: 세로 부분은 위에서부터 1.6칸 간격, 가로 부분은 모서리 다음 자리(예전 2번째 자리)부터 1.8칸 간격
@@ -275,118 +276,70 @@ public static partial class TestSceneSetupTool
         }
     }
 
-    // 펜던트 조명 설정
-    private const float PendantSpacing = 1.6f;          // 세로 부분 조명 간격 (촘촘하게)
-    private const int HorizontalPendantCount = 5;       // 가로 부분 조명 개수
-    private const float PendantLightIntensity = 1.0f;
-    private const float PendantLightRadius = 3.8f;
-    // 아래(화면의 -y 방향)를 향하는 원뿔 조명. 갓이 위쪽과 옆을 가려서 빛이 테이블과 그 아래 주변에만 떨어진다.
-    private const float PendantConeInnerAngle = 70f;    // 이 각도 안은 가장 밝음
-    private const float PendantConeOuterAngle = 125f;   // 이 각도까지 서서히 약해짐
-    // 2D 조명 원뿔은 오브젝트의 위쪽(+Y)을 향한다. 180도 돌려 아래를 향하게 한다. (방향이 반대로 보이면 0으로 바꾼다)
-    private const float PendantAimRotationZ = 180f;
+    // 바 랜턴 설정: 은은하게 (펍 조명 규칙: 클럽처럼 번쩍이지 않게)
+    private const float LanternLightIntensity = 0.7f;
+    private const float LanternLightRadius = 2.6f;
+    private static readonly Color LanternLightColor = new Color(1f, 0.78f, 0.45f);
 
     /// <summary>
-    /// 바를 따라 천장에서 늘어뜨린 현대식 펜던트 조명. 공중에 떠 보이지 않도록 세 가지를 함께 그린다:
-    ///  1) 천장 레일: ㄴ자 바를 따라 이어진 어두운 금속 레일. 모든 줄이 이 레일에서 내려온다.
-    ///  2) 줄과 고정판: 각 조명의 줄이 레일의 고정판까지 이어진다.
-    ///  3) 카운터 위 빛 자국: 각 조명 바로 아래 카운터 윗면에 따뜻한 빛이 떨어진 자국을 깔아 조명과 바를 이어 준다.
-    /// 조명은 플레이어보다 위에 그려지고, 그림자는 켜지 않는다(카운터 바로 위라 자기 그림자가 생기기 때문).
+    /// 바 윗면에 놓인 작은 랜턴들. 놓는 자리(의자 앞) 사이사이와 양 끝에 놓아, 놓는 자리가 랜턴 사이에 오게 한다.
+    /// leftColumnX = 세로 부분 놓는 자리의 x, frontRowY = 가로 부분 놓는 자리의 y.
     /// </summary>
-    private static void BuildBarPendantLights(Transform bar)
+    private static void BuildBarLanterns(Transform bar, float leftColumnX, float frontRowY)
     {
-        Transform lights = new GameObject("Pendant_Lights").transform;
-        lights.SetParent(bar, false);
-
-        float joinY = BarHorizontalY + BarThickness * 0.5f;
-        const float RailThickness = 0.12f;
-        Color railColor = new Color(0.10f, 0.10f, 0.12f);
-
-        // 천장 레일 (가로: 카운터 위쪽 / 세로: 바 세로 부분 중심선을 따라)
-        float horizontalRailY = BarHorizontalY + 2.8f;
-        float railLeft = BarVerticalX;
-        float railRight = BarRightEndX - 0.5f;
-        float verticalRailTop = PubRoomHalfHeight - 0.2f;
-        CreateFrontPiece(lights, "Rail_Horizontal",
-            new Vector2((railLeft + railRight) * 0.5f, horizontalRailY),
-            new Vector2(railRight - railLeft + RailThickness, RailThickness), railColor, 8);
-        CreateFrontPiece(lights, "Rail_Vertical",
-            new Vector2(BarVerticalX, (horizontalRailY + verticalRailTop) * 0.5f),
-            new Vector2(RailThickness, verticalRailTop - horizontalRailY + RailThickness), railColor, 8);
-
-        // 가로 부분: 카운터 중심선(y 2.4) 위쪽에 매달린 조명. 줄은 위의 가로 레일까지
+        Transform lanterns = new GameObject("Lanterns").transform;
+        lanterns.SetParent(bar, false);
         int index = 1;
-        const float LampHeightAboveCounter = 1.2f;   // 조명이 카운터에서 떠 있는 높이(화면상 위쪽으로 밀려 보임)
-        float counterMidY = BarHorizontalY + 0.4f;   // 윗면(y 1.8~3.0)의 가운데
-        // 가로 부분: 카운터 길이에 걸쳐 같은 간격으로 HorizontalPendantCount개 (첫 조명 x=1.8, 마지막 x=BarRightEndX-0.9)
-        float firstX = 1.8f;
-        float lastX = BarRightEndX - 0.9f;
-        for (int i = 0; i < HorizontalPendantCount; i++)
+
+        // 세로 부분: 맨 위 의자 위쪽, 의자 사이, 맨 아래 의자 아래쪽
+        float spacingY = LeftStoolY(0) - LeftStoolY(1);
+        for (int i = 0; i <= BarStoolsPerSide; i++)
         {
-            float x = HorizontalPendantCount > 1 ? Mathf.Lerp(firstX, lastX, i / (float)(HorizontalPendantCount - 1)) : firstX;
-            Vector2 lamp = new Vector2(x, counterMidY + LampHeightAboveCounter);
-            CreatePendantLight(lights, $"Pendant_{index++:00}", lamp, horizontalRailY - (lamp.y + 0.2f));
+            float y = LeftStoolY(0) + spacingY * 0.5f - spacingY * i;
+            if (y > PubRoomHalfHeight - 0.4f) continue; // 벽에 닿는 자리는 건너뛴다
+            CreateBarLantern(lanterns, $"Lantern_{index++:00}", new Vector2(leftColumnX, y - 0.27f)); // 랜턴 높이(0.55)의 가운데가 의자 사이에 오게
         }
 
-        // 세로 부분: 위쪽 벽까지 같은 간격. 줄은 세로 레일에 닿는 짧은 길이
-        for (float counterY = joinY + 1.4f; counterY + LampHeightAboveCounter <= PubRoomHalfHeight - 0.8f; counterY += PendantSpacing)
+        // 가로 부분: 맨 왼쪽 의자 왼쪽, 의자 사이, 맨 오른쪽 의자 오른쪽
+        float spacingX = BottomStoolX(1) - BottomStoolX(0);
+        for (int i = 0; i <= BarStoolsPerSide; i++)
         {
-            Vector2 lamp = new Vector2(BarVerticalX, counterY + LampHeightAboveCounter);
-            CreatePendantLight(lights, $"Pendant_{index++:00}", lamp, 0.45f);
+            float x = BottomStoolX(0) - spacingX * 0.5f + spacingX * i;
+            if (x > BarRightEndX - 0.4f) continue;
+            CreateBarLantern(lanterns, $"Lantern_{index++:00}", new Vector2(x, frontRowY));
         }
     }
 
     /// <summary>
-    /// 펜던트 조명 하나. cordLength는 갓 위쪽에서 레일까지의 줄 길이. 빛은 Light2D가 만들고, 타원형 장식(빛무리/빛 자국)은 그리지 않는다.
+    /// 랜턴 하나: 어두운 받침과 뚜껑 사이에 따뜻한 빛의 유리, 위에 고리. 작은 점 조명이 바 윗면과 앉은 손님을 은은하게 비춘다.
+    /// position은 랜턴이 바에 닿는 바닥 가운데.
     /// </summary>
-    private static void CreatePendantLight(Transform parent, string name, Vector2 position, float cordLength)
+    private static void CreateBarLantern(Transform parent, string name, Vector2 position)
     {
-        GameObject lamp = new GameObject(name);
-        lamp.transform.SetParent(parent, false);
-        lamp.transform.localPosition = new Vector3(position.x, position.y, 0f);
+        GameObject lantern = new GameObject(name);
+        lantern.transform.SetParent(parent, false);
+        lantern.transform.localPosition = new Vector3(position.x, position.y, 0f);
 
-        const int Order = 9; // 천장에 매달린 조명: 플레이어(5)와 벽 윗면(8)보다 위
+        const int Order = 5; // 바 윗면(2~3)과 놓는 자리(4) 위
+        Color metal = new Color(0.16f, 0.12f, 0.10f);
+        Color glass = new Color(1f, 0.82f, 0.48f);
+        CreateFrontPiece(lantern.transform, "Base", new Vector2(0f, 0.04f), new Vector2(0.34f, 0.08f), metal, Order);
+        CreateFrontPiece(lantern.transform, "Glass", new Vector2(0f, 0.24f), new Vector2(0.24f, 0.32f), glass, Order);
+        CreateFrontPiece(lantern.transform, "Glass_Shade", new Vector2(0.08f, 0.24f), new Vector2(0.06f, 0.32f), new Color(0.9f, 0.62f, 0.3f), Order + 1); // 오른쪽은 살짝 어둡게 (빛은 왼쪽 위)
+        CreateFrontPiece(lantern.transform, "Frame_Left", new Vector2(-0.13f, 0.24f), new Vector2(0.03f, 0.34f), metal, Order + 1);
+        CreateFrontPiece(lantern.transform, "Frame_Right", new Vector2(0.13f, 0.24f), new Vector2(0.03f, 0.34f), metal, Order + 1);
+        CreateFrontPiece(lantern.transform, "Cap", new Vector2(0f, 0.44f), new Vector2(0.32f, 0.08f), metal, Order + 1);
+        CreateFrontPiece(lantern.transform, "Handle", new Vector2(0f, 0.52f), new Vector2(0.12f, 0.06f), metal, Order + 1);
 
-        // 줄: 갓 꼭대기에서 위의 레일까지
-        float cordTop = 0.2f + cordLength;
-        CreateFrontPiece(lamp.transform, "Cord", new Vector2(0f, (0.2f + cordTop) * 0.5f), new Vector2(0.04f, cordLength), new Color(0.08f, 0.08f, 0.09f), Order);
-        // 레일의 고정판 (줄이 레일에 달려 있다는 것을 보여 준다)
-        CreateFrontPiece(lamp.transform, "Canopy", new Vector2(0f, cordTop), new Vector2(0.22f, 0.09f), new Color(0.2f, 0.2f, 0.23f), Order);
-
-        // 전구는 갓 안쪽에 숨긴다: 전구 위에 더 큰 갓을 덮어 빛의 광원이 직접 보이지 않게 한다
-        GameObject bulb = CreateCircleSprite("Bulb");
-        bulb.transform.SetParent(lamp.transform, false);
-        bulb.transform.localPosition = new Vector3(0f, 0.0f, 0f);
-        bulb.transform.localScale = new Vector3(0.26f, 0.14f, 1f);
-        SpriteRenderer bulbSr = bulb.GetComponent<SpriteRenderer>();
-        bulbSr.color = new Color(1f, 0.93f, 0.7f);
-        bulbSr.sortingOrder = Order;
-
-        // 어두운 금속 갓 (둥근 돔): 전구와 광원 위를 덮는다
-        GameObject shade = CreateCircleSprite("Shade");
-        shade.transform.SetParent(lamp.transform, false);
-        shade.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-        shade.transform.localScale = new Vector3(0.72f, 0.5f, 1f);
-        SpriteRenderer shadeSr = shade.GetComponent<SpriteRenderer>();
-        shadeSr.color = new Color(0.12f, 0.12f, 0.14f);
-        shadeSr.sortingOrder = Order + 1;
-
-        // 갓 아래 가장자리로 새어 나오는 얇은 빛 줄 (빛이 갓 아래로 나온다는 것만 암시)
-        CreateFrontPiece(lamp.transform, "GlowRim", new Vector2(0f, -0.13f), new Vector2(0.44f, 0.05f), new Color(1f, 0.88f, 0.6f), Order + 2);
-
-        // 실제 조명: 아래를 향하는 원뿔. 회전은 조명 전용 자식 오브젝트에만 줘서 스프라이트는 돌아가지 않게 한다
         GameObject lightObj = new GameObject("Light");
-        lightObj.transform.SetParent(lamp.transform, false);
-        lightObj.transform.localRotation = Quaternion.Euler(0f, 0f, PendantAimRotationZ);
-
+        lightObj.transform.SetParent(lantern.transform, false);
+        lightObj.transform.localPosition = new Vector3(0f, 0.24f, 0f);
         UnityEngine.Rendering.Universal.Light2D light = lightObj.AddComponent<UnityEngine.Rendering.Universal.Light2D>();
         light.lightType = UnityEngine.Rendering.Universal.Light2D.LightType.Point;
-        light.color = new Color(1f, 0.85f, 0.6f);
-        light.intensity = PendantLightIntensity;
-        light.pointLightOuterRadius = PendantLightRadius;
-        light.pointLightInnerRadius = 0f;                  // 광원 주변이 하얗게 뭉치지 않게
-        light.pointLightInnerAngle = PendantConeInnerAngle;
-        light.pointLightOuterAngle = PendantConeOuterAngle;
+        light.color = LanternLightColor;
+        light.intensity = LanternLightIntensity;
+        light.pointLightOuterRadius = LanternLightRadius;
+        light.pointLightInnerRadius = 0f; // 광원 주변이 하얗게 뭉치지 않게
         light.shadowsEnabled = false;
     }
 
