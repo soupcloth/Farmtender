@@ -100,6 +100,20 @@ public partial class LocalizationManager
         Add("tablet_close_hint", "R : 닫기   ESC : 뒤로", "R : CLOSE   ESC : BACK");
         Add("tablet_home", "< 홈", "< HOME");
         Add("tablet_app_store", "상점", "STORE");
+        Add("tablet_app_kegs", "술 관리", "KEGS"); // 태블릿 술 관리 앱
+        Add("kegs_section_ready", "숙성 완료 (지하)", "READY (BASEMENT)");
+        Add("kegs_section_shelf", "바 선반", "BAR SHELF");
+        Add("kegs_ready_line", "{0}  {1} · {2}잔", "{0}  {1} · {2} POURS");
+        Add("kegs_none_ready", "숙성이 끝난 통이 없습니다.", "NO TANKS READY.");
+        Add("kegs_raise", "올리기", "SEND UP");
+        Add("kegs_lower", "내리기", "SEND DOWN");
+        Add("kegs_shelf_full", "선반 가득", "SHELF FULL");
+        Add("kegs_shelf_line", "{0}번  {1} {2}/{3}잔", "#{0}  {1} {2}/{3}");
+        Add("kegs_shelf_line_empty_tank", "{0}번  빈 통", "#{0}  EMPTY TANK");
+        Add("kegs_shelf_line_moving", "{0}번  옮기는 중", "#{0}  MOVING");
+        Add("kegs_shelf_line_free", "{0}번  비어 있음", "#{0}  FREE");
+        Add("kegs_busy", "운반 중입니다. 패드를 닫으면 움직입니다.", "DELIVERY IN PROGRESS. CLOSE THE PAD TO CONTINUE.");
+        Add("kegs_hint", "한 번에 한 통씩 옮깁니다. 패드를 닫으면 운반이 시작됩니다.", "ONE TANK AT A TIME. DELIVERY STARTS WHEN THE PAD IS CLOSED.");
         Add("store_tab_new", "신품", "NEW");
         Add("store_tab_used", "중고", "USED");
         Add("store_empty_new", "아직 판매 중인 신품이 없습니다.", "NO NEW ITEMS FOR SALE YET.");

@@ -8,6 +8,7 @@ using UnityEngine.UI;
 public static partial class TestSceneSetupTool
 {
     private static readonly Color TabletStoreColor = new Color(0.98f, 0.62f, 0.20f, 1f); // 상점 아이콘 바탕 (주황)
+    private static readonly Color TabletKegColor = new Color(0.55f, 0.33f, 0.18f, 1f);   // 술 관리 아이콘 바탕 (나무색)
 
     /// <summary>
     /// 패드의 내용 자리(content) 안에 홈 화면과 앱 화면들을 만들고, 홈 화면을 돌려준다.
@@ -33,6 +34,18 @@ public static partial class TestSceneSetupTool
         Image bag = CreateTabletImage("Bag_Body", storeTile.transform, Color.white);
         RoundTablet(bag, rounded, 9f);
         PlaceTablet(bag.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(62f, 50f));
+
+        // ── 술 관리 아이콘: 나무색 바탕에 술통 (둥근 몸통 + 테 두 줄) ──
+        GameObject kegs = BuildTabletKegApp(content, font, rounded);
+        Image kegTile = CreateTabletAppIcon(home.transform, font, rounded, "Kegs", "술 관리", "tablet_app_kegs", TabletKegColor, 1, kegs);
+        Image barrel = CreateTabletImage("Barrel", kegTile.transform, new Color(0.93f, 0.80f, 0.60f));
+        RoundTablet(barrel, rounded, 18f);
+        PlaceTablet(barrel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56f, 66f));
+        foreach (float y in new[] { 16f, -16f })
+        {
+            Image band = CreateTabletImage("Band", kegTile.transform, TabletKegColor);
+            PlaceTablet(band.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(60f, 6f));
+        }
 
         return home;
     }
@@ -92,6 +105,105 @@ public static partial class TestSceneSetupTool
         navigation.mode = Navigation.Mode.None;
         button.navigation = navigation;
         return button;
+    }
+
+    /// <summary>
+    /// 술 관리 앱 화면을 만든다 (처음에는 꺼 둔다): 위쪽 줄에 홈 버튼과 앱 이름, 그 아래 왼쪽에 "숙성 완료(지하)", 오른쪽에 "바 선반" 목록,
+    /// 맨 아래에 안내 문구. 목록의 줄은 TabletKegApp이 상태에 맞춰 그린다 (숙성된 통 올리기, 선반의 통 내리기만 한다).
+    /// </summary>
+    private static GameObject BuildTabletKegApp(RectTransform content, TMP_FontAsset font, Sprite rounded)
+    {
+        const float Padding = 28f;
+        const float BarHeight = 56f;
+        const float HeaderHeight = 44f;
+        const float StatusHeight = 40f;
+
+        GameObject app = new GameObject("App_Kegs", typeof(RectTransform));
+        app.transform.SetParent(content, false);
+        StretchTablet((RectTransform)app.transform, 0f, 0f, 0f, 0f);
+
+        // ── 위쪽 줄: 홈 버튼과 앱 이름 ──
+        GameObject bar = new GameObject("Top_Bar", typeof(RectTransform));
+        bar.transform.SetParent(app.transform, false);
+        RectTransform barRt = (RectTransform)bar.transform;
+        barRt.anchorMin = new Vector2(0f, 1f);
+        barRt.anchorMax = new Vector2(1f, 1f);
+        barRt.pivot = new Vector2(0.5f, 1f);
+        barRt.offsetMin = new Vector2(Padding, -Padding - BarHeight);
+        barRt.offsetMax = new Vector2(-Padding, -Padding);
+
+        Image back = CreateTabletImage("Back_Button", bar.transform, TabletCardColor);
+        back.raycastTarget = true;
+        RoundTablet(back, rounded, 16f);
+        PlaceTablet(back.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(120f, BarHeight));
+        TextMeshProUGUI backText = CreateTabletText("Text", back.transform, font, "< 홈", 24f, TabletTextColor, TextAlignmentOptions.Center);
+        StretchTablet(backText.rectTransform, 0f, 0f, 0f, 0f);
+        backText.gameObject.AddComponent<LocalizedText>().textKey = "tablet_home";
+        Button backButton = AddTabletButton(back.gameObject, back);
+
+        TextMeshProUGUI title = CreateTabletText("Title", bar.transform, font, "술 관리", 34f, TabletTextColor, TextAlignmentOptions.Left);
+        title.textWrappingMode = TextWrappingModes.NoWrap;
+        StretchTablet(title.rectTransform, 144f, 0f, 0f, 0f);
+        title.gameObject.AddComponent<LocalizedText>().textKey = "tablet_app_kegs";
+
+        // ── 두 칸: 왼쪽 숙성 완료, 오른쪽 바 선반 ──
+        RectTransform MakeColumn(string name, float xMin, float xMax, string header, string headerKey)
+        {
+            GameObject column = new GameObject(name, typeof(RectTransform));
+            column.transform.SetParent(app.transform, false);
+            RectTransform rt = (RectTransform)column.transform;
+            rt.anchorMin = new Vector2(xMin, 0f);
+            rt.anchorMax = new Vector2(xMax, 1f);
+            rt.offsetMin = new Vector2(Padding, Padding + StatusHeight + 12f);
+            rt.offsetMax = new Vector2(-Padding * 0.5f, -(Padding + BarHeight + 20f));
+
+            TextMeshProUGUI head = CreateTabletText("Header", column.transform, font, header, 26f, TabletDimColor, TextAlignmentOptions.Left);
+            head.textWrappingMode = TextWrappingModes.NoWrap;
+            RectTransform hrt = head.rectTransform;
+            hrt.anchorMin = new Vector2(0f, 1f);
+            hrt.anchorMax = new Vector2(1f, 1f);
+            hrt.pivot = new Vector2(0.5f, 1f);
+            hrt.offsetMin = new Vector2(4f, -HeaderHeight);
+            hrt.offsetMax = Vector2.zero;
+            head.gameObject.AddComponent<LocalizedText>().textKey = headerKey;
+
+            GameObject list = new GameObject("List", typeof(RectTransform));
+            list.transform.SetParent(column.transform, false);
+            RectTransform lrt = (RectTransform)list.transform;
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = Vector2.zero;
+            lrt.offsetMax = new Vector2(0f, -HeaderHeight - 8f);
+            return lrt;
+        }
+        RectTransform readyList = MakeColumn("Ready_Column", 0f, 0.5f, "숙성 완료 (지하)", "kegs_section_ready");
+        RectTransform shelfList = MakeColumn("Shelf_Column", 0.5f, 1f, "바 선반", "kegs_section_shelf");
+
+        // ── 맨 아래 안내 ──
+        TextMeshProUGUI status = CreateTabletText("Status", app.transform, font, "", 22f, TabletDimColor, TextAlignmentOptions.Left);
+        status.textWrappingMode = TextWrappingModes.NoWrap;
+        RectTransform srt = status.rectTransform;
+        srt.anchorMin = new Vector2(0f, 0f);
+        srt.anchorMax = new Vector2(1f, 0f);
+        srt.pivot = new Vector2(0.5f, 0f);
+        srt.offsetMin = new Vector2(Padding + 4f, Padding);
+        srt.offsetMax = new Vector2(-Padding, Padding + StatusHeight);
+
+        TabletKegApp kegApp = app.AddComponent<TabletKegApp>();
+        SerializedObject so = new SerializedObject(kegApp);
+        so.FindProperty("backButton").objectReferenceValue = backButton;
+        so.FindProperty("readyList").objectReferenceValue = readyList;
+        so.FindProperty("shelfList").objectReferenceValue = shelfList;
+        so.FindProperty("statusText").objectReferenceValue = status;
+        so.FindProperty("font").objectReferenceValue = font;
+        so.FindProperty("rounded").objectReferenceValue = rounded;
+        so.FindProperty("cardColor").colorValue = TabletCardColor;
+        so.FindProperty("textColor").colorValue = TabletTextColor;
+        so.FindProperty("dimColor").colorValue = TabletDimColor;
+        so.ApplyModifiedProperties();
+
+        app.SetActive(false);
+        return app;
     }
 
     /// <summary>
