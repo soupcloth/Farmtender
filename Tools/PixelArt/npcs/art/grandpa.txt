@@ -1,0 +1,30 @@
+palette:
+  k 236 180 138
+  s 214 154 112
+  S 176 118  84
+  D 140  90  64
+  1 110 110 116
+  2 160 160 166
+  3 210 210 214
+  V 168 164 160
+  w 222 220 214
+  W 246 244 238
+  E  40  30  28
+front:
+  6| 7:12SSSSS21
+  7| 7:1233s3321
+  8| 7:12sEkEs21
+  9| 7:2wsskSswV
+ 10| 7:VwWWVWwwV
+ 11| 7:VwWwwwwwV
+ 12| 8:VwWwwwV
+ 13| 9:VwwwV
+side:
+  6| 7:1222SSSSS
+  7| 7:122Ssss33s
+  8| 7:122SsssEss
+  9| 8:2wwssssskS
+ 10| 8:VwWwssWWwV
+ 11| 8:VwwWwWWwV
+ 12| 9:VwwWwwV
+ 13| 10:VwwwV

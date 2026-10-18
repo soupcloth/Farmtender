@@ -82,37 +82,45 @@ public static partial class TestSceneSetupTool
         for (int i = 0; i < values.Count; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
     }
 
-    // 사람 그림: Assets/Sprites/Characters/People/Person{체형}_{층}.png (Tools/PixelArt/people.py로 만든다).
-    // 체형마다 PersonArt 하나. 그림이 없으면 빈 목록이 되어 행인·손님은 임시 네모로 나온다
+    // 사람 그림: Assets/Sprites/Characters/People/Npc_{이름}.png (완성된 색 그림)와 Npc_{이름}_shape.png (빛 받기용 실루엣).
+    // Tools/PixelArt/npcs.py로 만든다. 캐릭터마다 PersonArt 하나이고, 행인·손님은 이 중 하나를 무작위로 고른다.
+    // 그림이 없으면 빈 목록이 되어 행인·손님은 임시 네모로 나온다
     private const string PeopleSpriteFolder = "Assets/Sprites/Characters/People";
-    private static readonly string[] PersonLayers = { "skin", "hair", "top", "bottom", "shoes", "shape", "face" };
 
     private static void SetPersonArts(SerializedProperty prop)
     {
-        List<Texture2D[]> kinds = new List<Texture2D[]>();
-        for (int kind = 0; ; kind++)
+        List<Texture2D[]> kinds = new List<Texture2D[]>(); // [색 그림, 실루엣]
+        if (System.IO.Directory.Exists(PeopleSpriteFolder))
         {
-            Texture2D[] textures = new Texture2D[PersonLayers.Length];
-            bool any = false;
-            for (int l = 0; l < PersonLayers.Length; l++)
+            string[] files = System.IO.Directory.GetFiles(PeopleSpriteFolder, "Npc_*.png");
+            System.Array.Sort(files, System.StringComparer.Ordinal);
+            foreach (string file in files)
             {
-                string path = $"{PeopleSpriteFolder}/Person{kind}_{PersonLayers[l]}.png";
-                if (!System.IO.File.Exists(path)) continue;
+                string path = file.Replace('\\', '/');
+                if (path.EndsWith("_shape.png")) continue;
+                string shapePath = path.Substring(0, path.Length - 4) + "_shape.png";
                 EnsurePixelTileImport(path); // 픽셀 그대로 (점 필터, 압축 없음, 16 PPU)
-                textures[l] = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-                any |= textures[l] != null;
+                Texture2D color = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (color == null) continue;
+                Texture2D shape = null;
+                if (System.IO.File.Exists(shapePath))
+                {
+                    EnsurePixelTileImport(shapePath);
+                    shape = AssetDatabase.LoadAssetAtPath<Texture2D>(shapePath);
+                }
+                kinds.Add(new[] { color, shape });
             }
-            if (!any) break;
-            kinds.Add(textures);
         }
 
         prop.arraySize = kinds.Count;
+        string[] oldLayers = { "skin", "hair", "top", "bottom", "shoes", "face" };
         for (int i = 0; i < kinds.Count; i++)
         {
             SerializedProperty element = prop.GetArrayElementAtIndex(i);
-            for (int l = 0; l < PersonLayers.Length; l++)
-                element.FindPropertyRelative(PersonLayers[l]).objectReferenceValue = kinds[i][l];
+            foreach (string layer in oldLayers) element.FindPropertyRelative(layer).objectReferenceValue = null;
+            element.FindPropertyRelative("color").objectReferenceValue = kinds[i][0];
+            element.FindPropertyRelative("shape").objectReferenceValue = kinds[i][1];
         }
-        if (kinds.Count == 0) Debug.LogWarning($"[TestSceneSetupTool] 사람 그림({PeopleSpriteFolder}/Person0_skin.png ...)이 없어 임시 네모를 씁니다.");
+        if (kinds.Count == 0) Debug.LogWarning($"[TestSceneSetupTool] 사람 그림({PeopleSpriteFolder}/Npc_*.png)이 없어 임시 네모를 씁니다.");
     }
 }

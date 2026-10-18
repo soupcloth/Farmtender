@@ -2,16 +2,16 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 사람 한 체형의 그림 (층마다 한 장). 각 그림은 32x32 칸이 가로 5칸(대기, 걷기 1~4) x 세로 3줄(정면, 뒷모습, 옆-오른쪽)로 놓인 160x96 회색조 그림이다.
-/// 층(피부, 머리, 상의, 하의, 신발)은 게임에서 색을 곱해 칠하므로 그림 몇 장으로 여러 사람을 만든다. shape는 전체 실루엣(흰색)이다.
-/// face는 색을 곱하지 않고 그대로 그리는 얼굴 덧그림(눈 반짝임, 볼터치)이다.
-/// 그림은 Tools/PixelArt/people.py로 만든다.
+/// 사람 한 명(또는 한 체형)의 그림. 각 그림은 32x32 칸이 가로 5칸(대기, 걷기 1~4) x 세로 3줄(정면, 뒷모습, 옆-오른쪽)로 놓인 160x96 그림이다.
+/// color가 있으면 색을 곱하지 않는 완성된 캐릭터 그림 한 장을 그대로 쓴다 (Tools/PixelArt/npcs.py로 만든다).
+/// color가 없으면 예전 방식: 층(피부, 머리, 상의, 하의, 신발) 회색조 그림에 색을 곱해 칠한다. shape는 전체 실루엣(흰색)이다.
 /// </summary>
 [System.Serializable]
 public class PersonArt
 {
     public Texture2D skin, hair, top, bottom, shoes, shape;
     public Texture2D face;
+    public Texture2D color; // 완성된 색 그림 (있으면 층 그림 대신 쓴다)
 }
 
 /// <summary>
@@ -48,7 +48,7 @@ public class PersonLook : MonoBehaviour
     /// </summary>
     public static PersonLook Create(Transform owner, PersonArt art, int sortingOrder)
     {
-        if (art == null || art.skin == null) return null;
+        if (art == null || (art.skin == null && art.color == null)) return null;
         if (owner.GetComponent<UnityEngine.Rendering.SortingGroup>() == null)
             owner.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder = sortingOrder;
         GameObject body = new GameObject("Body");
@@ -59,9 +59,16 @@ public class PersonLook : MonoBehaviour
         return look;
     }
 
-    /// <summary>그림과 정렬 순서를 받아 색을 무작위로 골라 칠한다.</summary>
+    /// <summary>그림과 정렬 순서를 받는다. 층 그림이면 색을 무작위로 골라 칠한다.</summary>
     public void Init(PersonArt art, int sortingOrder)
     {
+        if (art.color != null)
+        {
+            AddLayer("Color", art.color, sortingOrder); // 색을 곱하지 않는다
+            AddShape(art, sortingOrder);
+            Apply(0);
+            return;
+        }
         Texture2D[] textures = { art.skin, art.hair, art.top, art.bottom, art.shoes };
         Color32[] colors = { Pick(SkinColors), Pick(HairColors), Pick(TopColors), Pick(BottomColors), Pick(ShoeColors) };
         for (int i = 0; i < textures.Length; i++)
@@ -72,12 +79,16 @@ public class PersonLook : MonoBehaviour
         }
         if (art.face != null)
             AddLayer("Face", art.face, sortingOrder + textures.Length); // 색을 곱하지 않는다 (흰 반짝임, 분홍 볼)
-        if (art.shape != null)
-        {
-            ShapeRenderer = AddLayer("Shape", art.shape, sortingOrder + 10);
-            ShapeRenderer.color = new Color(1f, 1f, 1f, 0f);
-        }
+        AddShape(art, sortingOrder);
         Apply(0);
+    }
+
+    // 빛 받기용 실루엣 (보이지 않게 투명하다)
+    private void AddShape(PersonArt art, int sortingOrder)
+    {
+        if (art.shape == null) return;
+        ShapeRenderer = AddLayer("Shape", art.shape, sortingOrder + 10);
+        ShapeRenderer.color = new Color(1f, 1f, 1f, 0f);
     }
 
     /// <summary>
