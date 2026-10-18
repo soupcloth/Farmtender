@@ -51,6 +51,15 @@ public static partial class TestSceneSetupTool
         so.FindProperty("insideDoorPoint").objectReferenceValue = insideDoor;
         so.FindProperty("frontInsideDoorPoint").objectReferenceValue = pubInterior.Find("Spawn_PubInterior"); // 걸어서 온 손님은 정문으로
         SetObjectArray(so.FindProperty("seats"), seats);
+        // 의자와 같은 순서로 놓는 자리 (Stool_X → ServeSpot_X)
+        Transform spotRoot = pubInterior.Find("Bar/ServeSpots");
+        SerializedProperty spotProp = so.FindProperty("serveSpots");
+        spotProp.arraySize = seats.Count;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            Transform spot = spotRoot != null ? spotRoot.Find(seats[i].name.Replace("Stool_", "ServeSpot_")) : null;
+            spotProp.GetArrayElementAtIndex(i).objectReferenceValue = spot != null ? spot.gameObject : null;
+        }
         SetObjectArray(so.FindProperty("standingSpots"), standing);
         SerializedProperty approachProp = so.FindProperty("seatApproach");
         approachProp.arraySize = approach.Count;

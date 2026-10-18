@@ -111,7 +111,15 @@ public class Pedestrian : MonoBehaviour
         switch (step)
         {
             case Step.Walking: WalkRoute(dt); break;
-            case Step.PubToPlace: if (WalkPath(pubPath, ref pubIndex, dt)) { stayTimer = PubCustomerManager.Instance != null ? PubCustomerManager.Instance.RandomStay() : 20f; step = Step.PubStaying; } break;
+            case Step.PubToPlace:
+                if (WalkPath(pubPath, ref pubIndex, dt))
+                {
+                    PubCustomerManager pub = PubCustomerManager.Instance;
+                    stayTimer = pub != null ? pub.RandomStay() : 20f;
+                    step = Step.PubStaying;
+                    if (pub != null && seated) pub.SatDown(place); // 앉았다: 앞의 놓는 자리가 보인다
+                }
+                break;
             case Step.PubStaying: StayInPub(dt); break;
             case Step.PubToDoor: if (WalkPath(pubPath, ref pubIndex, dt)) LeavePub(); break;
         }

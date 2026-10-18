@@ -28,6 +28,8 @@ public class PubCustomerManager : MonoBehaviour
     [SerializeField] private float insideAisleX;
     [Tooltip("의자가 다 찼을 때 서서 마실 자리들")]
     [SerializeField] private Transform[] standingSpots;
+    [Tooltip("의자마다 그 앞 바 위의 음식·술을 놓는 자리 (의자와 같은 순서). 손님이 앉아 있는 동안만 보인다")]
+    [SerializeField] private GameObject[] serveSpots;
 
     [Header("Customer")]
     [Tooltip("손님 모습 (사람 그림이 없을 때 쓰는 임시 네모)")]
@@ -53,6 +55,25 @@ public class PubCustomerManager : MonoBehaviour
         Instance = this;
         seatTaken = new bool[seats != null ? seats.Length : 0];
         spotTaken = new bool[standingSpots != null ? standingSpots.Length : 0];
+        if (serveSpots != null) foreach (GameObject spot in serveSpots) if (spot != null) spot.SetActive(false);
+    }
+
+    /// <summary>손님이 의자(place)에 앉았다: 그 앞 바 위의 놓는 자리를 보이게 한다.</summary>
+    public void SatDown(int place)
+    {
+        SetServeSpot(place, true);
+    }
+
+    /// <summary>의자 place 앞의 놓는 자리 (없으면 null). 나중에 음식·술을 놓을 때 쓴다.</summary>
+    public GameObject ServeSpot(int place)
+    {
+        return serveSpots != null && place >= 0 && place < serveSpots.Length ? serveSpots[place] : null;
+    }
+
+    private void SetServeSpot(int place, bool visible)
+    {
+        GameObject spot = ServeSpot(place);
+        if (spot != null) spot.SetActive(visible);
     }
 
     private void OnDestroy()
@@ -125,6 +146,7 @@ public class PubCustomerManager : MonoBehaviour
     {
         bool[] taken = seated ? seatTaken : spotTaken;
         if (taken != null && place >= 0 && place < taken.Length) taken[place] = false;
+        if (seated) SetServeSpot(place, false); // 손님이 일어났다: 놓는 자리를 숨긴다
     }
 
     // 실내 문 앞에서 target까지: 문 앞에서 통로 x로 옆으로 간 뒤, 통로를 따라 target 높이까지 가서 target으로

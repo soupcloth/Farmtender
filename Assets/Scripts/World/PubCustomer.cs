@@ -126,6 +126,7 @@ public class PubCustomer : MonoBehaviour
             case Step.ToPlace:
                 stayTimer = manager.RandomStay();
                 step = Step.Staying;
+                if (seated) manager.SatDown(place); // 앉았다: 앞의 놓는 자리가 보인다
                 break;
 
             case Step.ToInsideDoor:

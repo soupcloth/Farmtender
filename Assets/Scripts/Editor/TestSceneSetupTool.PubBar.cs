@@ -66,6 +66,31 @@ public static partial class TestSceneSetupTool
         float bottomStoolY = BarHorizontalY - BarThickness * 0.5f - 1.2f;
         for (int i = 0; i < 6; i++)
             CreateBarStool(stools, $"Stool_Bottom_{i + 1}", new Vector2(1.4f + 1.8f * i, bottomStoolY));
+
+        // 의자마다 그 앞 바 윗면에 음식·술을 놓는 자리 (흰 네모 테두리). 손님이 앉아 있는 동안만 보인다 (PubCustomerManager)
+        // 세로 부분 의자는 윗면 서쪽 가장자리 가까이, 가로 부분 의자는 윗면 앞 가장자리 가까이에 놓는다
+        Transform spots = new GameObject("ServeSpots").transform;
+        spots.SetParent(bar, false);
+        float surfaceBottom = BarHorizontalY - BarThickness * 0.5f + 0.8f; // 윗면 시작 높이 (BuildBarVisuals와 같다)
+        for (int i = 0; i < 6; i++)
+            CreateServeSpot(spots, $"ServeSpot_Left_{i + 1}", new Vector2(horizontalLeft + 0.75f, 10.4f - 1.6f * i));
+        for (int i = 0; i < 6; i++)
+            CreateServeSpot(spots, $"ServeSpot_Bottom_{i + 1}", new Vector2(1.4f + 1.8f * i, surfaceBottom + 0.5f));
+    }
+
+    private const float ServeSpotSize = 0.55f;
+
+    private static void CreateServeSpot(Transform parent, string name, Vector2 position)
+    {
+        GameObject spot = new GameObject(name);
+        spot.transform.SetParent(parent, false);
+        spot.transform.localPosition = new Vector3(position.x, position.y, 0f);
+        spot.transform.localScale = new Vector3(ServeSpotSize, ServeSpotSize, 1f);
+        SpriteRenderer sr = spot.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateHollowSquareSprite();
+        sr.color = new Color(0.92f, 0.9f, 0.86f, 0.9f); // 순수 흰색보다 살짝 누런 흰색 (그림 규칙)
+        sr.sortingOrder = 4;                             // 바 윗면(2)과 결·모서리(3) 위
+        spot.SetActive(false);
     }
 
     /// <summary>
