@@ -85,7 +85,7 @@ public static partial class TestSceneSetupTool
     // 사람 그림: Assets/Sprites/Characters/People/Person{체형}_{층}.png (Tools/PixelArt/people.py로 만든다).
     // 체형마다 PersonArt 하나. 그림이 없으면 빈 목록이 되어 행인·손님은 임시 네모로 나온다
     private const string PeopleSpriteFolder = "Assets/Sprites/Characters/People";
-    private static readonly string[] PersonLayers = { "skin", "hair", "top", "bottom", "shoes", "shape" };
+    private static readonly string[] PersonLayers = { "skin", "hair", "top", "bottom", "shoes", "shape", "face" };
 
     private static void SetPersonArts(SerializedProperty prop)
     {

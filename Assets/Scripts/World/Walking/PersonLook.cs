@@ -4,12 +4,14 @@ using UnityEngine;
 /// <summary>
 /// 사람 한 체형의 그림 (층마다 한 장). 각 그림은 32x32 칸이 가로 5칸(대기, 걷기 1~4) x 세로 3줄(정면, 뒷모습, 옆-오른쪽)로 놓인 160x96 회색조 그림이다.
 /// 층(피부, 머리, 상의, 하의, 신발)은 게임에서 색을 곱해 칠하므로 그림 몇 장으로 여러 사람을 만든다. shape는 전체 실루엣(흰색)이다.
+/// face는 색을 곱하지 않고 그대로 그리는 얼굴 덧그림(눈 반짝임, 볼터치)이다.
 /// 그림은 Tools/PixelArt/people.py로 만든다.
 /// </summary>
 [System.Serializable]
 public class PersonArt
 {
     public Texture2D skin, hair, top, bottom, shoes, shape;
+    public Texture2D face;
 }
 
 /// <summary>
@@ -68,6 +70,8 @@ public class PersonLook : MonoBehaviour
             SpriteRenderer sr = AddLayer("Layer_" + i, textures[i], sortingOrder + i);
             sr.color = colors[i];
         }
+        if (art.face != null)
+            AddLayer("Face", art.face, sortingOrder + textures.Length); // 색을 곱하지 않는다 (흰 반짝임, 분홍 볼)
         if (art.shape != null)
         {
             ShapeRenderer = AddLayer("Shape", art.shape, sortingOrder + 10);
