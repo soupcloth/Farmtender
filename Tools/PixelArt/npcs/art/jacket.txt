@@ -10,6 +10,13 @@ palette:
   E  34  24  22
   b  46  28  18
   m 176 116  96
+  j  34  46  72
+  K  46  64  98
+  l  60  84 124
+  n  82 110 150
+  o  60  34  18
+  p 100  58  30
+  q 136  84  46
 front:
   1| 8:2344332
   2| 7:234554332
@@ -22,6 +29,25 @@ front:
   9| 8:SsmmssS
  10| 8:.SsssS.
  11| 10:SsS
+ clear| 22-29
+ 22| 8:lnnKKlKj
+ 23| 8:lnK 13:llK
+ 24| 8:lnK 13:llK
+ 25| 8:lnK 13:lKj
+ 26| 8:lKK 13:lKj
+ 27| 7:pqpo 13:pqpo
+ 28| 7:pqpo 13:ppoo
+ 29| 6:opppo 13:oppoo
+back:
+ clear| 22-29
+ 22| 8:lnnKKlKj
+ 23| 8:lnK 13:llK
+ 24| 8:lnK 13:llK
+ 25| 8:lnK 13:lKj
+ 26| 8:lKK 13:lKj
+ 27| 7:pqpo 13:pqpo
+ 28| 7:pqpo 13:ppoo
+ 29| 6:opppo 13:oppoo
 side:
   1| 7:2344332
   2| 6:234554332
@@ -34,3 +60,13 @@ side:
   9| 7:22Ssssssm
  10| 9:SSsssS
  11| 10:SsS
+ clear| 21-29
+ 21| 9:lnnKj
+ 22| 9:lnnKj
+ 23| 10:lnKj
+ 24| 10:lnKj
+ 25| 10:lnKj
+ 26| 10:lKKj
+ 27| 10:pqpo
+ 28| 10:pqppo
+ 29| 9:oppppoo

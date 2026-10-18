@@ -51,13 +51,13 @@ CHARS = {
 # arm=옆모습 가까운 팔 (x0, x1, 어깨 줄, 손 아래 줄), hem_side=옆 치마 끝 줄, leg_w=옆 다리 굵기
 WALK = {
     'cowboy':   dict(hip=21, hip_side=21, arm=(11, 13, 13, 21)),
-    'farmgirl': dict(hip=26, hip_side=26, arm=(13, 15, 13, 20), hem_side=26),
+    'farmgirl': dict(hip=26, hip_side=26, arm=(13, 15, 12, 20), hem_side=26),
     'beauty':   dict(hip=27, hip_side=27, arm=(13, 15, 13, 20), hem_side=27),
     'jacket':   dict(hip=21, hip_side=21, arm=(13, 15, 12, 21)),
     'grandpa':  dict(hip=22, hip_side=22, arm=(11, 13, 12, 22), leg_w=4),
     'grandma':  dict(hip=27, hip_side=27, arm=(13, 15, 14, 20), hem_side=27),
-    'rancher':  dict(hip=21, hip_side=21, arm=(7, 9, 13, 20), leg_w=4),
-    'cowgirl':  dict(hip=20, hip_side=20, arm=(12, 14, 12, 19)),
+    'rancher':  dict(hip=21, hip_side=21, arm=(13, 15, 12, 20), leg_w=4),
+    'cowgirl':  dict(hip=19, hip_side=19, arm=(13, 15, 13, 19)),
 }
 
 

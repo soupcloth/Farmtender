@@ -7,6 +7,14 @@ palette:
   2  64  40  24
   3  96  64  40
   E  30  20  16
+  a  58  36  22
+  b  96  60  36
+  c 132  88  54
+  w 250 238 210
+  W 230 210 174
+  X 192 166 130
+  B  54  34  20
+  g 214 172  84
 front:
   6| 7:12SSSSS21
   7| 7:1222s2221
@@ -21,3 +29,13 @@ side:
   9| 8:2222sssskS
  10| 8:22222s3332
  11| 9:22222312
+ clear| 12-19
+ 12| 7:bcwWWbba
+ 13| 6:abcwWXbbWa
+ 14| 6:abcwWXbbWa
+ 15| 6:abcwWXbbWa
+ 16| 6:abcwWXbbWa
+ 17| 6:abcwwWbbWa
+ 18| 6:abbksSbbWa
+ 19| 6:aBBkssBgBa
+ 20| 9:sS

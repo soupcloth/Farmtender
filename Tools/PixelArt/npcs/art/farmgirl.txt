@@ -10,6 +10,15 @@ palette:
   L  64  38  30
   I  70  96 150
   l 210 116 104
+  G  98 132 180
+  g 176 200 226
+  H  66  92 140
+  w 250 248 242
+  W 224 222 216
+  V 188 186 186
+  o  74  44  26
+  O 112  70  40
+  n 146  96  56
 front:
   2| 9:234432
   3| 7:2344554332
@@ -21,6 +30,45 @@ front:
   9| 7:33ksllsS33
  10| 7:233SssS332
  11| 6:2332SssS2332
+ clear| 12-29
+ 12| 5:Gg34gkksSg32GH
+ 13| 4:GgG34GgGgGg32GgH
+ 14| 4:gGg43gGgGgH32gGH
+ 15| 4:WwW33GgGgHG22WWV
+ 16| 5:ks32gGgGgH21sS
+ 17| 5:ks.GgGgGgGH.sS
+ 18| 5:ks.WwwwwwWV.sS
+ 19| 5:sSGWwwwwWWVHsS
+ 20| 5:sSgWwwwwWWVGsS
+ 21| 6:GgWwwwWWWVgH
+ 22| 6:gGWwwwWWVVGH
+ 23| 5:GgGWwwWWWVVgGH
+ 24| 5:gGgWWWWWVVVGgH
+ 25| 5:GgGgGgGgGgHgHH
+ 26| 5:HGgGgGgGgHGHHH
+ 27| 8:nOo 13:nOo
+ 28| 8:nOo 13:OOo
+ 29| 7:oOOo 13:oOOo
+back:
+ clear| 12-29
+ 12| 5:Gg3443343322GH
+ 13| 4:GgG234343322GgGH
+ 14| 4:gGg123433221gGgH
+ 15| 4:WwWgG23432GgHWWV
+ 16| 5:ksgGg342gGgHsS
+ 17| 5:ks.Gg232GgH.sS
+ 18| 5:ks.Www3wwWV.sS
+ 19| 5:sSGgWwWwWgGHsS
+ 20| 5:sSgGgWgWgGgGsS
+ 21| 6:GgGgGgGgGgHH
+ 22| 6:gGgGgGgGgGHH
+ 23| 5:GgGgGgGgGgGgHH
+ 24| 5:gGgGgGgGgGgHGH
+ 25| 5:GgGgGgGgGgHgHH
+ 26| 5:HGgGgGgGgHGHHH
+ 27| 8:nOo 13:nOo
+ 28| 8:nOo 13:OOo
+ 29| 7:oOOo 13:oOOo
 side:
   2| 8:234432
   3| 6:2345544332
@@ -32,3 +80,22 @@ side:
   9| 7:2333332Ssl
  10| 8:233332Ss
  11| 8:332 13:SS
+ clear| 12-29
+ 12| 6:322GgGgGgH
+ 13| 6:432gGgHgGH
+ 14| 6:432GgGHGgH
+ 15| 6:342WwWHgGH
+ 16| 6:232ksSGgGH
+ 17| 6:12GksSgGgH
+ 18| 8:GksSWwwV
+ 19| 7:GgssSWwwV
+ 20| 7:gGSSgWwwV
+ 21| 7:GgGgGWwwV
+ 22| 7:gGgGgWwWVV
+ 23| 6:GgGgGgWwWVV
+ 24| 6:gGgGgGWWVVV
+ 25| 6:GgGgGgGgHgH
+ 26| 6:HGgGgGgHGHH
+ 27| 10:nOo
+ 28| 10:nOOo
+ 29| 9:oOOOOo
