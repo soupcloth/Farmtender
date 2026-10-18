@@ -82,7 +82,7 @@ public class PubCustomerManager : MonoBehaviour
         ItemData drink = PickDrink();
         if (customer == null || drink == null || orders == null || place < 0 || place >= orders.Length) return;
         DrinkOrderDisplay order = customer.AddComponent<DrinkOrderDisplay>();
-        order.Init(drink, ServeSpot(place), fullPayWait, minPayWait);
+        order.Init(drink, ServeSpot(place));
         orders[place] = order;
     }
 

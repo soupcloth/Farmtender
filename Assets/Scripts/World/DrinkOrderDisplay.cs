@@ -1,20 +1,21 @@
 using UnityEngine;
 
 /// <summary>
-/// 자리에 앉은 손님이 원하는 술을 보여 준다 (사용자가 정한 방식 C).
-/// 앉고 조금 뒤 머리 위에 말풍선(술 아이콘)이 톡 튀어나왔다가 사라지고, 그 뒤로는 손님 앞 놓는 자리(흰 네모) 안에
-/// 그 술 아이콘이 옅게 남아 어디에 무엇을 놓을지 알려 준다. 손님이 일어나면(이 컴포넌트가 사라지면) 옅은 아이콘도 지운다.
+/// 자리에 앉은 손님이 원하는 술을 보여 준다 (사용자가 정한 방식).
+/// 앉고 조금 뒤 머리 위에 말풍선(원하는 술 아이콘)이 톡 튀어나와, 술을 받을 때까지 계속 떠 있다.
+/// 그동안 손님 앞 바 위 놓는 자리는 노란 빈 네모로만 보인다 (술 그림은 없다).
+/// 술을 받으면 말풍선이 들어가고 노란 네모도 사라지며, 그 자리에 손님이 마시는 술만 놓인다. 손님이 일어나면(이 컴포넌트가 사라지면) 모두 지운다.
 /// 말풍선 그림은 코드로 만든다 (16 PPU 픽셀, 꼬리가 아래로 달린 둥근 네모).
 /// </summary>
 public class DrinkOrderDisplay : MonoBehaviour
 {
     private const float PixelsPerUnit = 16f;
     private const float BubbleDelay = 2.5f;   // 앉고 나서 말풍선이 뜨기까지
-    private const float BubbleTime = 4f;      // 말풍선이 떠 있는 시간
-    private const float PopTime = 0.15f;      // 튀어나오고 사라지는 시간
-    private const float HeadHeight = 2.15f;   // 발밑에서 말풍선 가운데까지 (캐릭터 키 약 1.8칸 위)
-    private const float IconSize = 0.7f;      // 말풍선 안 아이콘 크기 (칸)
-    private const float GhostAlpha = 0.45f;   // 놓는 자리 안 옅은 아이콘의 진하기
+    private const float PopTime = 0.15f;      // 튀어나오고 들어가는 시간
+    private const float HeadHeight = 1.9f;    // 발밑에서 말풍선 꼬리 끝까지 (캐릭터 키 약 1.75칸 바로 위)
+    private const float IconSize = 0.8f;      // 말풍선 안 아이콘 크기 (칸)
+    private const float ServedIconSize = 0.5f; // 바 위에 놓인 술 크기 (칸)
+    private static readonly Color WaitingSpotColor = new Color(0.95f, 0.8f, 0.3f, 0.95f); // 노란 빈 네모
 
     private static Sprite bubbleSprite;
 
@@ -28,90 +29,88 @@ public class DrinkOrderDisplay : MonoBehaviour
     public bool Finished => Served && drinkLeft <= 0f;
 
     private float drinkLeft;
-    private SpriteRenderer spotRenderer;   // 놓는 자리 테두리 (기다릴수록 색이 바뀐다)
-    private SpriteRenderer ghostRenderer;
-    private Color spotColor;
-    private float yellowAt = 20f, redAt = 60f;
-
+    private SpriteRenderer spotRenderer;   // 놓는 자리 네모
+    private Color spotColor;               // 원래 색 (손님이 일어나면 되돌린다)
     private Transform bubble;
     private SpriteRenderer bubbleRenderer, bubbleIcon;
-    private GameObject ghost;
-    private float timer;
+    private GameObject servedDrink;        // 바 위에 놓인 술
+    private float timer, hideTimer = -1f;
 
-    /// <summary>
-    /// 원하는 술과, 옅은 아이콘을 띄울 놓는 자리(없으면 null)를 정한다. yellow/red = 놓는 자리 테두리가 노랗게·빨갛게 되는 기다린 시간
-    /// (돈을 덜 내기 시작하는 때와 가장 덜 내는 때에 맞춘다).
-    /// </summary>
-    public void Init(ItemData drink, GameObject serveSpot, float yellow, float red)
+    /// <summary>원하는 술과 놓는 자리(없으면 null)를 정한다. 놓는 자리는 노란 빈 네모가 된다.</summary>
+    public void Init(ItemData drink, GameObject serveSpot)
     {
         Drink = drink;
-        yellowAt = yellow;
-        redAt = Mathf.Max(yellow + 0.1f, red);
         spotRenderer = serveSpot != null ? serveSpot.GetComponent<SpriteRenderer>() : null;
-        if (spotRenderer != null) spotColor = spotRenderer.color;
-        CreateBubble();
-        if (serveSpot != null && drink != null && drink.icon != null)
+        if (spotRenderer != null)
         {
-            ghost = new GameObject("WantedDrink");
-            // 놓는 자리는 배율이 걸려 있으므로 같은 자리에 따로 둔다 (자리와 함께 켜지고 꺼지게 자식으로)
-            ghost.transform.SetParent(serveSpot.transform, false);
-            SpriteRenderer sr = ghost.AddComponent<SpriteRenderer>();
-            ghostRenderer = sr;
-            sr.sprite = drink.icon;
-            sr.color = new Color(1f, 1f, 1f, GhostAlpha);
-            SpriteRenderer spot = serveSpot.GetComponent<SpriteRenderer>();
-            sr.sortingOrder = spot != null ? spot.sortingOrder + 1 : 5;
-            FitInside(ghost.transform, drink.icon, 0.8f); // 흰 네모의 8할 크기 (네모의 배율 안에서)
+            spotColor = spotRenderer.color;
+            spotRenderer.color = WaitingSpotColor;
         }
+        CreateBubble();
     }
 
-    /// <summary>술을 받았다: 말풍선을 거두고 놓는 자리의 아이콘을 진하게 (술이 놓였다), drinkSeconds 동안 마신다.</summary>
+    /// <summary>술을 받았다: 말풍선을 거두고 노란 네모를 지우고 그 자리에 술을 놓는다. drinkSeconds 동안 마신다.</summary>
     public void MarkServed(float drinkSeconds)
     {
         Served = true;
         drinkLeft = drinkSeconds;
-        if (ghostRenderer != null) ghostRenderer.color = Color.white;
-        if (spotRenderer != null) spotRenderer.color = spotColor;
-        if (bubble != null) { bubbleRenderer.enabled = false; bubbleIcon.enabled = false; Destroy(bubble.gameObject); bubble = null; }
+        hideTimer = 0f; // 말풍선이 들어간다
+        if (spotRenderer != null)
+        {
+            spotRenderer.enabled = false;
+            if (Drink != null && Drink.icon != null)
+            {
+                servedDrink = new GameObject("ServedDrink");
+                // 놓는 자리와 같은 자리에 (자리의 배율과 상관없이 월드 크기로 맞춘다)
+                servedDrink.transform.SetParent(spotRenderer.transform.parent, false);
+                servedDrink.transform.position = spotRenderer.transform.position;
+                SpriteRenderer sr = servedDrink.AddComponent<SpriteRenderer>();
+                sr.sprite = Drink.icon;
+                sr.sortingOrder = spotRenderer.sortingOrder + 1;
+                FitInside(servedDrink.transform, Drink.icon, ServedIconSize);
+            }
+        }
     }
 
     private void Update()
     {
-        if (Served)
+        if (Served) drinkLeft -= Time.deltaTime;
+        else
         {
-            drinkLeft -= Time.deltaTime;
-            return;
+            timer += Time.deltaTime;
+            if (timer >= BubbleDelay) Waited += Time.deltaTime;
         }
-        timer += Time.deltaTime;
-        if (timer >= BubbleDelay) Waited += Time.deltaTime;
-        UpdatePatienceColor();
         if (bubble == null) return;
-        float t = timer - BubbleDelay;
+
+        // 말풍선 크기: 앉고 BubbleDelay 뒤 톡 튀어나와 받을 때까지 떠 있고, 받으면 들어간다
         float scale;
-        if (t < 0f || t > BubbleTime) scale = 0f;
-        else if (t < PopTime) scale = Mathf.SmoothStep(0f, 1f, t / PopTime) * 1.1f;      // 톡 튀어나온다
-        else if (t < PopTime * 2f) scale = Mathf.Lerp(1.1f, 1f, (t - PopTime) / PopTime);
-        else if (t > BubbleTime - PopTime) scale = Mathf.Clamp01((BubbleTime - t) / PopTime);
-        else scale = 1f;
+        if (hideTimer >= 0f)
+        {
+            hideTimer += Time.deltaTime;
+            scale = Mathf.Clamp01(1f - hideTimer / PopTime);
+            if (scale <= 0f) { Destroy(bubble.gameObject); bubble = null; return; }
+        }
+        else
+        {
+            float t = timer - BubbleDelay;
+            if (t < 0f) scale = 0f;
+            else if (t < PopTime) scale = Mathf.SmoothStep(0f, 1f, t / PopTime) * 1.1f;
+            else if (t < PopTime * 2f) scale = Mathf.Lerp(1.1f, 1f, (t - PopTime) / PopTime);
+            else scale = 1f;
+        }
         bool visible = scale > 0.001f;
         if (bubbleRenderer.enabled != visible) { bubbleRenderer.enabled = visible; bubbleIcon.enabled = visible; }
         bubble.localScale = new Vector3(scale, scale, 1f);
     }
 
-    // 놓는 자리 테두리: 제때면 흰색, 돈을 덜 내기 시작하면 노랗게, 가장 덜 낼 때가 되면 빨갛게
-    private void UpdatePatienceColor()
-    {
-        if (spotRenderer == null) return;
-        Color yellow = new Color(0.95f, 0.8f, 0.3f, spotColor.a), red = new Color(0.9f, 0.3f, 0.25f, spotColor.a);
-        Color c = Waited < yellowAt ? spotColor
-            : Color.Lerp(yellow, red, Mathf.Clamp01((Waited - yellowAt) / (redAt - yellowAt)));
-        spotRenderer.color = c;
-    }
-
     private void OnDestroy()
     {
-        if (spotRenderer != null) spotRenderer.color = spotColor;
-        if (ghost != null) Destroy(ghost);
+        if (spotRenderer != null)
+        {
+            spotRenderer.color = spotColor;
+            spotRenderer.enabled = true;
+        }
+        if (servedDrink != null) Destroy(servedDrink);
         if (bubble != null) Destroy(bubble.gameObject);
     }
 
@@ -127,7 +126,7 @@ public class DrinkOrderDisplay : MonoBehaviour
 
         GameObject icon = new GameObject("Icon");
         icon.transform.SetParent(bubble, false);
-        icon.transform.localPosition = new Vector3(0f, 0.08f, 0f); // 꼬리를 뺀 몸통 가운데
+        icon.transform.localPosition = new Vector3(0f, BubbleBodyCenter, 0f); // 몸통 가운데 (피벗은 꼬리 끝)
         bubbleIcon = icon.AddComponent<SpriteRenderer>();
         bubbleIcon.sortingOrder = 31;
         bubbleIcon.enabled = false;
@@ -147,11 +146,14 @@ public class DrinkOrderDisplay : MonoBehaviour
         t.localScale = new Vector3(s, s, 1f);
     }
 
-    // 말풍선: 20x18 픽셀 (몸통 20x14 + 아래 가운데 꼬리 4줄). 흰 몸통, 어두운 외곽선 (캐릭터 그림 규칙: 순수 흰색·검정을 쓰지 않는다)
+    // 말풍선: 26x26 픽셀 (몸통 26x22 + 아래 가운데 꼬리 4줄). 흰 몸통, 어두운 외곽선 (캐릭터 그림 규칙: 순수 흰색·검정을 쓰지 않는다)
+    private const int BubbleW = 26, BubbleBody = 22, BubbleTail = 4;
+    // 꼬리 끝(피벗)에서 몸통 가운데까지 (칸)
+    private const float BubbleBodyCenter = (BubbleTail + BubbleBody * 0.5f) / PixelsPerUnit;
     private static Sprite BubbleSprite()
     {
         if (bubbleSprite != null) return bubbleSprite;
-        const int W = 20, H = 18, Body = 14;
+        const int W = BubbleW, H = BubbleBody + BubbleTail, Body = BubbleBody;
         Color32 clear = new Color32(0, 0, 0, 0), line = new Color32(46, 40, 44, 255), fill = new Color32(236, 232, 222, 255), shade = new Color32(206, 200, 190, 255);
         Color32[] px = new Color32[W * H];
         for (int i = 0; i < px.Length; i++) px[i] = clear;
@@ -182,8 +184,8 @@ public class DrinkOrderDisplay : MonoBehaviour
         tex.wrapMode = TextureWrapMode.Clamp;
         tex.SetPixels32(px);
         tex.Apply();
-        // 피벗은 몸통 가운데보다 조금 아래 (꼬리 끝이 머리 쪽을 가리키게)
-        bubbleSprite = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.35f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
+        // 피벗은 꼬리 끝 (아래 가운데): 머리 바로 위에 두면 꼬리가 머리를 가리키고, 튀어나올 때 꼬리에서부터 커진다
+        bubbleSprite = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
         return bubbleSprite;
     }
 }
