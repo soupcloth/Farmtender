@@ -19,8 +19,9 @@ FOOT = 29
 OUT, DARK, SHADE, BASE, LIGHT, HIGH = range(6)
 
 # 단계 색 (게임에서 층의 색을 곱한다). 바탕이 255보다 낮아야 밝은 면과 반짝임이 바탕보다 밝게 보인다
-CLOTH_RAMP = [(92, 66, 96), (142, 122, 156), (186, 172, 194), (226, 220, 218), (246, 240, 226), (255, 252, 238)]
-SKIN_RAMP = [(132, 74, 70), (196, 146, 136), (224, 192, 180), (244, 232, 224), (254, 246, 238), (255, 252, 248)]
+# 외곽선(첫 값)은 라쿤처럼 검정이 아니라 부위 색의 약 60~70% 밝기다 (사용자가 정함)
+CLOTH_RAMP = [(132, 112, 136), (158, 140, 168), (192, 178, 198), (226, 220, 218), (246, 240, 226), (255, 252, 238)]
+SKIN_RAMP = [(170, 112, 102), (204, 156, 144), (226, 196, 184), (244, 232, 224), (254, 246, 238), (255, 252, 248)]
 RAMPS = {'skin': SKIN_RAMP, 'hair': CLOTH_RAMP, 'top': CLOTH_RAMP, 'bottom': CLOTH_RAMP, 'shoes': CLOTH_RAMP}
 
 # 얼굴 덧그림 색 (곱하지 않는다)
@@ -121,8 +122,6 @@ class Frame:
 
 LEG = {0: (0, 0), 1: (0, -1), 2: (0, 0), 3: (-1, 0), 4: (0, 0)}
 SWING = {0: 0, 1: -1, 2: 0, 3: 1, 4: 0}
-SIDE_LEG = {0: (0, 0), 1: (2, -2), 2: (0, 0), 3: (-2, 2), 4: (0, 0)}
-SIDE_ARM = {0: 0, 1: -2, 2: 0, 3: 2, 4: 0}
 
 
 def head_cells(top):
@@ -231,7 +230,10 @@ def front(f, kind, back, step, bob):
             ax0 = 10 if side < 0 else 19
             ay = top + 9
         # 반소매: 소매 아래로 팔뚝과 손이 보여 몸통과 팔이 나뉜다
-        f.paint('arm%d' % side, 'skin', box(ax0, top + 11, ax0 + 2, top + 17 + d, round_bottom=True), form='cyl', shift=0 if side < 0 else -1, soft=0.4)
+        out = (side if d < 0 else 0)   # 앞으로 흔드는 팔은 팔뚝 아래가 바깥으로 한 칸
+        f.paint('arm%d' % side, 'skin', box(ax0, top + 11, ax0 + 2, top + 14), form='cyl', shift=0 if side < 0 else -1, soft=0.4)
+        f.paint('fore%d' % side, 'skin', box(ax0 + out, top + 15, ax0 + 2 + out, top + 17 + d, round_bottom=True), form='cyl',
+                shift=(0 if side < 0 else -1) - (1 if d > 0 else 0), soft=0.4)
         f.paint('sleeve%d' % side, 'top', box(ax0, ay, ax0 + 2, top + 11, round_top=True), form='cyl', shift=0 if side < 0 else -1, soft=0.2)
         f.seam('sleeve%d' % side, SHADE if side < 0 else DARK)
         for x in range(ax0, ax0 + 3):
@@ -274,24 +276,68 @@ def front(f, kind, back, step, bob):
     front_face(f, top, kind)
 
 
+# 옆 걸음 (라쿤 옆 걷기와 같은 순서): 칸마다 (가까운 다리, 먼 다리)의 (발목 x, 들기, 무릎 x 또는 None, 뒤꿈치 들기)
+# 0 대기 / 1 가까운 다리 앞·먼 다리 뒤 / 2 가까운 다리 딛고 먼 다리 지나감 / 3 가까운 다리 뒤·먼 다리 앞 / 4 먼 다리 딛고 가까운 다리 지나감
+SIDE_GAIT = {
+    0: ((15, 0, None, False), (14, 0, None, False)),
+    1: ((19, 0, None, False), (11, 1, None, True)),
+    2: ((15, 0, None, False), (14, 2, 17, False)),
+    3: ((11, 1, None, True), (19, 0, None, False)),
+    4: ((14, 2, 17, False), (15, 0, None, False)),
+}
+# 팔은 같은 쪽 다리와 반대로: (가까운 팔 손 x 이동, 먼 팔 손 x 이동)
+SIDE_SWING = {0: (0, 0), 1: (-3, 3), 2: (0, 0), 3: (3, -3), 4: (0, 0)}
+
+
+def limb(hx, hy, ax, ay, w, kx=None):
+    # 관절(hx, hy)에서 끝(ax, ay)까지 w칸 굵기의 비스듬한 팔다리. kx를 주면 가운데 높이에서 그 x로 꺾인다 (굽힌 무릎)
+    cells = set()
+    ky = (hy + ay) // 2
+    for y in range(hy, ay + 1):
+        if kx is None:
+            t = (y - hy) / max(1, ay - hy)
+            x = hx + (ax - hx) * t
+        elif y <= ky:
+            x = hx + (kx - hx) * (y - hy) / max(1, ky - hy)
+        else:
+            x = kx + (ax - kx) * (y - ky) / max(1, ay - ky)
+        x0 = int(round(x))
+        cells |= {(x0 + i, y) for i in range(w)}
+    return cells
+
+
+def side_leg(f, kind, top, name, gait, near):
+    ax, lift, kx, heel = gait
+    sh = 0 if near else -1
+    shoe_h = 3 if kind == 0 else 2
+    hip_y = top + (17 if kind == 0 else 16)
+    ank_y = FOOT - shoe_h - lift
+    w = 4 if kind == 0 else 3
+    layer = 'bottom' if kind == 0 else 'skin'
+    f.paint(name, layer, limb(14, hip_y, ax, ank_y, w, kx), form='cyl', shift=sh, soft=0.15 if kind == 0 else 0.5, dither=False)
+    shoe = box(ax, ank_y + 1, ax + w, ank_y + shoe_h, round_top=True)
+    if heel:   # 뒤꿈치를 들고 발끝으로 땅을 민다
+        shoe |= {(ax + w - 1, FOOT), (ax + w, FOOT)}
+    f.paint(name + 'shoe', 'shoes', shoe, shift=sh)
+    if kind == 1:
+        f.tone(ax + 1, ank_y + 1, HIGH)
+
+
 def side(f, kind, step, bob):
     top = 1 + bob
-    fwd, bwd = SIDE_LEG[step]
-    arm = SIDE_ARM[step]
+    near_gait, far_gait = SIDE_GAIT[step]
+    near_swing, far_swing = SIDE_SWING[step]
 
     if kind == 1:   # 긴 머리는 등 뒤로
         f.paint('hairback', 'hair', span([(top + y, 11, 15) for y in range(3, 13)] + [(top + 13, 12, 14)]), shift=-1)
 
-    # 다리: 뒷다리 먼저 (앞다리가 가린다), 뒷다리는 어둡게
-    for off, back_leg in ((bwd, True), (fwd, False)):
-        x0 = 14 + off
-        sh = -1 if back_leg else 0
-        if kind == 0:
-            f.paint('leg%d' % back_leg, 'bottom', box(x0, top + 17, x0 + 3, FOOT - 2), form='cyl', shift=sh, soft=0.15)
-            f.paint('shoe%d' % back_leg, 'shoes', box(x0, FOOT - 2, x0 + 4, FOOT, round_top=True), shift=sh)
-        else:
-            f.paint('leg%d' % back_leg, 'skin', box(x0, top + 20, x0 + 2, FOOT - 2), form='cyl', shift=sh, soft=0.5)
-            f.paint('shoe%d' % back_leg, 'shoes', box(x0, FOOT - 1, x0 + 3, FOOT, round_top=True), shift=sh)
+    # 먼 팔 (몸 뒤, 어둡게): 몸 밖으로 흔들 때만 보인다
+    if far_swing:
+        f.paint('farfore', 'skin', limb(15, top + 12, 15 + far_swing, top + 17, 2), form='cyl', shift=-1, soft=0.4, dither=False)
+
+    # 다리: 먼 다리 먼저 (가까운 다리가 가린다), 먼 다리는 어둡게
+    side_leg(f, kind, top, 'farleg', far_gait, False)
+    side_leg(f, kind, top, 'nearleg', near_gait, True)
     if kind == 0:
         f.paint('waist', 'bottom', box(13, top + 15, 18, top + 17), form='cyl', soft=0.15)
         for x in range(13, 19):
@@ -310,12 +356,10 @@ def side(f, kind, step, bob):
     f.tone(17, top + 8, HIGH)   # 깃
     f.paint('neck', 'skin', box(15, top + 7, 16, top + 8), shift=-1, dither=False)
 
-    # 앞쪽 팔과 손 (앞뒤로 흔든다)
-    ax = 14 + arm // 2
-    for y in range(top + 12, top + 18):   # 팔뚝은 어깨에서 손 쪽으로 기운다
-        k = (y - top - 12) / 5
-        x = 14 + round(arm // 2 + (arm - arm // 2) * k)
-        f.paint('arm%d' % y, 'skin', box(x + 1, y, x + 2, y + (1 if y == top + 17 else 0)), form='cyl', soft=0.4, dither=False)
+    # 가까운 팔과 손: 어깨에서 손까지 비스듬히 흔든다 (앞으로 흔들면 손이 조금 올라간다)
+    hand_y = top + 17 - (1 if abs(near_swing) >= 3 else 0)
+    f.paint('fore', 'skin', limb(15, top + 11, 15 + near_swing, hand_y, 2), form='cyl', soft=0.4, dither=False)
+    ax = 14 + (1 if near_swing > 0 else -1 if near_swing < 0 else 0)
     f.paint('sleeve', 'top', box(ax, top + 9, ax + 2, top + 11, round_top=True), form='cyl', soft=0.2)
     f.seam('sleeve')
     for x in range(ax, ax + 3):
@@ -351,7 +395,7 @@ def sheet(kind):
     for row in range(3):
         for col in range(5):
             f = Frame()
-            bob = 1 if col in (2, 4) else 0
+            bob = 1 if col in (1, 3) else 0   # 라쿤처럼 보폭이 큰 칸에서 몸이 1px 내려간다
             if row == 2:
                 side(f, kind, col, bob)
             else:
