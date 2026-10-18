@@ -1,11 +1,12 @@
 # 사람 행인 픽셀아트: 32x32 칸, 16 PPU, 발은 맨 아래에서 2px 위(줄 29). 빛은 왼쪽 위.
 # 층(피부, 머리, 상의, 하의, 신발)마다 그려 게임에서 색을 곱해 칠한다. 모양(shape)은 전체 실루엣 (전조등 빛 받기용).
-# face는 색을 곱하지 않는 얼굴 덧그림(눈, 흰 반짝임, 분홍 볼터치, 입)이다.
+# face는 색을 곱하지 않는 얼굴 덧그림(눈, 속눈썹, 입술)이다.
 # 그림 한 장 = 가로 5칸(대기, 걷기 1~4) x 세로 3줄(정면, 뒷모습, 옆-오른쪽) = 160x96
 #
-# 그리는 법 (라쿤 그림과 스타듀밸리 풍에 맞춤):
-# - 머리가 큰 귀여운 비율(머리 약 12줄, 몸 약 16줄), 큰 눈에 흰 반짝임, 볼터치, 앞머리 끝이 뾰족한 머리카락과 윤기 띠.
-# - 부위마다 둥근 입체로 보고 왼쪽 위 빛을 계산해 5단계로 칠하고, 단계 경계에 디더링을 조금 섞는다.
+# 그리는 법 (사용자가 정함: 스타듀밸리·데이브 더 다이버 풍의 현실적인 비율과 미형, 귀여운 큰 머리는 쓰지 않는다):
+# - 키 29px, 머리는 머리카락 포함 9줄(몸의 약 1/3.5), 어깨 폭 10~12px. 남자는 어깨가 곧고, 여자는 허리가 잘록하다.
+# - 얼굴은 작게: 1px 눈동자와 머리색 눈썹, 옅은 코 그늘, 작은 입. 여자는 속눈썹과 입술 색.
+# - 부위마다 둥근 입체로 보고 왼쪽 위 빛을 계산해 여러 단계로 칠하고, 단계 경계에 디더링을 조금 섞는다.
 # - 층의 단계 색은 회색이 아니라 색을 띤다: 그림자는 차갑게(보라 쪽), 밝은 면은 따뜻하게(노랑 쪽). 게임에서 곱하면 색이 옮겨 간다.
 # - 외곽선은 전체 실루엣 가장자리에만 1px이고 부위 색의 짙은 색이다. 같은 층 부위끼리(팔과 몸통)는 짙은 줄로 나눈다.
 # 실행: python Tools/PixelArt/people.py  → Assets/Sprites/Characters/People에 PNG를 덮어쓰고 미리보기(people_preview.png)를 만든다.
@@ -23,11 +24,9 @@ SKIN_RAMP = [(132, 74, 70), (196, 146, 136), (224, 192, 180), (244, 232, 224), (
 RAMPS = {'skin': SKIN_RAMP, 'hair': CLOTH_RAMP, 'top': CLOTH_RAMP, 'bottom': CLOTH_RAMP, 'shoes': CLOTH_RAMP}
 
 # 얼굴 덧그림 색 (곱하지 않는다)
-EYE = (40, 28, 40, 255)
-IRIS = (104, 70, 66, 255)
-SPARK = (255, 255, 255, 255)
-BLUSH = (238, 128, 138, 150)
-MOUTH = (150, 72, 76, 255)
+EYE = (36, 26, 34, 255)
+LASH = (60, 40, 46, 220)
+LIPS = (196, 116, 112, 255)
 
 LIGHT_DIR = (-0.55, -0.7, 0.72)
 _n = math.sqrt(sum(c * c for c in LIGHT_DIR))
@@ -127,211 +126,224 @@ SIDE_ARM = {0: 0, 1: -2, 2: 0, 3: 2, 4: 0}
 
 
 def head_cells(top):
-    # 둥근 큰 머리 14x12 (x 9~22)
-    return span([(top, 12, 19), (top + 1, 10, 21)] + [(top + y, 9, 22) for y in range(2, 10)] +
-                [(top + 10, 10, 21), (top + 11, 12, 19)])
+    # 머리 8x7 (x 12~19, 줄 top+1 ~ top+7), 턱은 좁게. 키 29px에 머리 약 1/3.5
+    return span([(top + 1, 13, 18)] + [(top + y, 12, 19) for y in range(2, 6)] + [(top + 6, 13, 18), (top + 7, 14, 17)])
 
 
-def hair_cap(top):
-    # 머리 위를 덮는 머리카락 덩어리 (머리보다 한 칸씩 부풀어 폭신하다)
-    return span([(top - 1, 12, 19), (top, 10, 21), (top + 1, 9, 22), (top + 2, 8, 23), (top + 3, 8, 23), (top + 4, 8, 23)])
-
-
-def shine(f, top, x0, x1, row):
-    # 머리카락 윤기 띠: 밝은 쪽(왼쪽)일수록 진하게, 끊어진 띠로
+def shine(f, y, x0, x1):
+    # 머리카락 윤기: 빛 쪽(왼쪽)에 짧게 끊어진 밝은 줄
     for x in range(x0, x1 + 1):
-        c = (x, top + row + (1 if x > (x0 + x1) // 2 + 2 else 0))
-        if c in f.pix and f.pix[c][0] == 'hair' and (x - x0) % 4 != 3:
+        c = (x, y)
+        if c in f.pix and f.pix[c][0] == 'hair' and (x - x0) % 3 != 2:
             f.tone(*c, HIGH if x < (x0 + x1) // 2 else LIGHT)
 
 
-def front_face(f, top):
-    # 큰 눈 2x3: 위 속눈썹, 가운데 흰 반짝임(왼쪽 위), 아래 갈색 눈동자
-    for ex in (11, 19):
-        f.face[(ex, top + 6)] = EYE
-        f.face[(ex + 1, top + 6)] = EYE
-        f.face[(ex, top + 7)] = SPARK
-        f.face[(ex + 1, top + 7)] = EYE
-        f.face[(ex, top + 8)] = IRIS
-        f.face[(ex + 1, top + 8)] = IRIS
-    for bx in (10, 11, 20, 21):
-        f.face[(bx, top + 9)] = BLUSH
-    f.face[(15, top + 10)] = MOUTH
-    f.face[(16, top + 10)] = MOUTH
+def front_face(f, top, kind):
+    # 눈은 1px 눈동자 + 눈썹(머리색), 코는 옅은 그늘, 입은 작게. 여자는 속눈썹으로 눈을 한 칸 넓힌다
+    for ex, lash in ((14, 13), (17, 18)):
+        f.face[(ex, top + 4)] = EYE
+        if kind == 1:
+            f.face[(lash, top + 3)] = LASH   # 눈꼬리 위 속눈썹
+    brows = ((13, top + 3), (14, top + 3), (17, top + 3), (18, top + 3)) if kind == 0 else ((14, top + 3), (17, top + 3))
+    for c in brows:
+        if c in f.pix and f.pix[c][0] == 'skin':
+            f.tone(*c, SHADE if kind == 0 else BASE, 'hair', 'brow')
+    f.tone(16, top + 5, SHADE)                     # 코 그늘
+    if kind == 1:
+        f.face[(15, top + 6)] = LIPS
+        f.face[(16, top + 6)] = LIPS
+    else:
+        f.tone(15, top + 6, SHADE)
+        f.tone(16, top + 6, SHADE)
 
 
 def front(f, kind, back, step, bob):
-    # kind 0 = 짧고 폭신한 머리, 셔츠와 바지 / 1 = 긴 머리, 블라우스와 치마
-    top = 2 - bob
+    # kind 0 = 남자: 옆가르마 짧은 머리, 깃 셔츠, 바지 / 1 = 여자: 어깨 아래 긴 머리, 블라우스, 무릎 치마
+    top = 1 + bob
     ll, rl = LEG[step]
     sw = SWING[step]
 
-    # 긴 머리는 몸 뒤로 넘긴다 (정면에선 머리와 팔 옆으로 보인다)
-    if kind == 1 and not back:
-        f.paint('hairback', 'hair', span([(top + y, 7, 24) for y in range(4, 15)] + [(top + 15, 8, 23)]), shift=-1)
+    if kind == 1 and not back:   # 긴 머리 뒷부분 (목과 어깨 옆으로 보인다)
+        f.paint('hairback', 'hair', span([(top + y, 11, 20) for y in range(3, 13)] + [(top + 13, 12, 19)]), shift=-1)
 
     # 다리와 신발
-    if kind == 0:
-        for side, extra in ((-1, ll), (1, rl)):
-            x0, x1 = (11, 15) if side < 0 else (16, 20)
-            sy = FOOT + extra
-            f.paint('leg%d' % side, 'bottom', box(x0, top + 20, x1, sy - 2), form='cyl')
+    for side, extra in ((-1, ll), (1, rl)):
+        sy = FOOT + extra
+        if kind == 0:
+            x0, x1 = (12, 15) if side < 0 else (16, 19)
+            f.paint('leg%d' % side, 'bottom', box(x0, top + 17, x1, sy - 2), form='cyl', soft=0.15)
             f.paint('shoe%d' % side, 'shoes', box(x0 - (1 if side < 0 else 0), sy - 2, x1 + (1 if side > 0 else 0), sy, round_top=True))
-        for y in range(top + 20, FOOT - 2):   # 두 다리 사이 주름
-            f.tone(15, y, DARK)
-        f.paint('waist', 'bottom', box(11, top + 18, 20, top + 20), form='cyl')
-        for x in range(11, 21):               # 허리띠
-            f.tone(x, top + 18, DARK)
-        f.tone(15, top + 18, LIGHT)
-        f.tone(16, top + 18, LIGHT)
-    else:
-        for side, extra in ((-1, ll), (1, rl)):
+            f.tone(x0 + (0 if side < 0 else 1), sy - 2, LIGHT)
+        else:
             x0, x1 = (12, 14) if side < 0 else (17, 19)
-            sy = FOOT + extra
-            f.paint('leg%d' % side, 'skin', box(x0, top + 21, x1, sy - 2), form='cyl', soft=0.4)
-            f.paint('shoe%d' % side, 'shoes', box(x0 - (1 if side < 0 else 0), sy - 2, x1 + (1 if side > 0 else 0), sy, round_top=True))
-            f.tone(x0 + (0 if side < 0 else 1), sy - 2, HIGH)   # 구두 광택
-        skirt = span([(top + 18, 12, 19), (top + 19, 11, 20), (top + 20, 11, 20), (top + 21, 10, 21), (top + 22, 10, 21)])
-        f.paint('skirt', 'bottom', skirt)
-        for x in (12, 15, 18):                # 주름
-            for y in range(top + 20, top + 23):
-                f.darken({(x + (1 if y > top + 20 and x > 15 else 0), y)})
-        for x in range(10, 22):               # 밑단
-            f.tone(x, top + 22, SHADE) if (x, top + 22) in f.pix else None
+            f.paint('leg%d' % side, 'skin', box(x0, top + 20, x1, sy - 2), form='cyl', soft=0.5)
+            f.paint('shoe%d' % side, 'shoes', box(x0, sy - 1, x1, sy, round_top=True))
+            f.tone(x0 + 1, sy - 1, HIGH)
+    if kind == 0:
+        for y in range(top + 18, FOOT - 2):   # 두 다리 사이: 위는 주름, 아래는 틈
+            if y < top + 21:
+                f.tone(15, y, DARK)
+            else:
+                f.pix.pop((15, y), None)
+                f.pix.pop((16, y), None)
+        f.paint('waist', 'bottom', box(12, top + 15, 19, top + 17), form='cyl', soft=0.15)
+        for x in range(12, 20):               # 허리띠와 버클
+            f.tone(x, top + 15, DARK)
+        f.tone(15, top + 15, HIGH)
+        f.tone(16, top + 15, LIGHT)
+    else:
+        # 허리에서 퍼지는 A라인 치마 (무릎 위까지)
+        skirt = span([(top + 15, 13, 18), (top + 16, 12, 19), (top + 17, 12, 19), (top + 18, 11, 20), (top + 19, 11, 20)]) - {(11, top + 19), (20, top + 19)}
+        f.paint('skirt', 'bottom', skirt, soft=0.35)
+        for x in range(13, 19):
+            f.tone(x, top + 15, SHADE)                 # 허리선
+        for x, y0 in ((14, 17), (17, 17)):            # 주름
+            for y in range(top + y0, top + 20):
+                f.darken({(x, y)})
 
-    # 몸통
-    tx0, tx1 = (11, 20) if kind == 0 else (12, 19)
-    torso = box(tx0, top + 12, tx1, top + 18, round_top=True)
-    f.paint('torso', 'top', torso)
-    for x in range(tx0, tx1 + 1):
-        f.tone(x, top + 18, SHADE)            # 밑단 그림자
+    # 몸통: 남자는 어깨가 넓고 곧게, 여자는 허리를 잘록하게
+    if kind == 0:
+        torso = span([(top + 8, 12, 19)] + [(top + y, 11, 20) for y in range(9, 13)] + [(top + y, 12, 19) for y in range(13, 16)])
+    else:
+        torso = span([(top + 8, 13, 18), (top + 9, 12, 19), (top + 10, 12, 19), (top + 11, 12, 19), (top + 12, 13, 18), (top + 13, 13, 18), (top + 14, 13, 18), (top + 15, 13, 18)])
+    f.paint('torso', 'top', torso, soft=0.2)
     if not back:
-        if kind == 0:   # 브이넥 깃과 단추
-            for c in ((13, top + 13), (18, top + 13), (14, top + 14), (17, top + 14)):
-                f.tone(*c, LIGHT)
-            for c in ((15, top + 13), (16, top + 13)):
-                f.tone(*c, SHADE, 'skin', 'neck')
-            f.tone(15, top + 15, DARK)
-            f.tone(16, top + 15, DARK)
-            f.tone(15, top + 17, DARK)
-        else:           # 둥근 깃과 리본
-            for c in ((13, top + 13), (18, top + 13), (14, top + 14), (17, top + 14)):
+        if kind == 0:   # 셔츠 깃, 목이 보이는 브이, 단추 줄
+            for c in ((14, top + 8), (17, top + 8), (14, top + 9), (17, top + 9)):
                 f.tone(*c, HIGH)
-            for c in ((15, top + 14), (16, top + 14), (14, top + 15), (17, top + 15)):
-                f.tone(*c, DARK)
-            f.tone(15, top + 15, SHADE)
-            f.tone(16, top + 15, SHADE)
-    f.paint('neck', 'skin', box(14, top + 12, 17, top + 12), shift=-1, dither=False)
+            f.tone(15, top + 9, SHADE, 'skin', 'neck')
+            f.tone(16, top + 9, SHADE, 'skin', 'neck')
+            for y in (top + 11, top + 13):
+                f.tone(16, y, SHADE)
+        else:           # 둥근 깃과 가슴 아래 그늘
+            for c in ((14, top + 8), (17, top + 8)):
+                f.tone(*c, HIGH)
+            for x in range(13, 19):
+                f.darken({(x, top + 12)})
+    f.paint('neck', 'skin', box(15, top + 7, 16, top + 8), shift=-1, dither=False)
 
     # 팔 (다리와 반대로 흔든다)과 손
     for side, d in ((-1, sw), (1, -sw)):
-        ax0 = tx0 - 3 if side < 0 else tx1 + 1
-        arm = box(ax0, top + 13, ax0 + 2, top + 17 + d, round_top=True)
-        f.paint('arm%d' % side, 'top', arm, form='cyl', shift=0 if side < 0 else -1)
-        f.seam('arm%d' % side, SHADE if side < 0 else DARK)   # 몸통 쪽 줄만 옅게 나눈다
-        f.tone(ax0 + (1 if side < 0 else 1), top + 17 + d, SHADE)   # 소매 끝
-        f.paint('hand%d' % side, 'skin', box(ax0, top + 18 + d, ax0 + 2, top + 19 + d, round_bottom=True))
+        if kind == 0:
+            ax0 = 9 if side < 0 else 20
+            ay = top + 9
+        else:
+            ax0 = 10 if side < 0 else 19
+            ay = top + 9
+        # 반소매: 소매 아래로 팔뚝과 손이 보여 몸통과 팔이 나뉜다
+        f.paint('arm%d' % side, 'skin', box(ax0, top + 11, ax0 + 2, top + 17 + d, round_bottom=True), form='cyl', shift=0 if side < 0 else -1, soft=0.4)
+        f.paint('sleeve%d' % side, 'top', box(ax0, ay, ax0 + 2, top + 11, round_top=True), form='cyl', shift=0 if side < 0 else -1, soft=0.2)
+        f.seam('sleeve%d' % side, SHADE if side < 0 else DARK)
+        for x in range(ax0, ax0 + 3):
+            f.tone(x, top + 11, SHADE if side < 0 else DARK)   # 소매 끝단
 
     # 머리
-    f.paint('head', 'skin', head_cells(top), soft=0.45)
+    f.paint('head', 'skin', head_cells(top), soft=0.5)
     if back:
-        hair = head_cells(top) | hair_cap(top) | span([(top + 10, 9, 22), (top + 11, 10, 21)])
-        if kind == 1:
-            hair |= span([(top + y, 9, 22) for y in range(12, 17)] + [(top + 17, 10, 21)])
+        if kind == 0:
+            hair = head_cells(top) | span([(top, 13, 18), (top + 1, 12, 19), (top + 2, 11, 20), (top + 3, 11, 20)])
+            hair -= {(14, top + 7), (15, top + 7), (16, top + 7), (17, top + 7)}   # 목덜미
+            hair |= {(14, top + 6), (17, top + 6)}
         else:
-            hair -= span([(top + 11, 13, 18)])   # 목덜미
+            hair = head_cells(top) | span([(top, 13, 18), (top + 1, 12, 19)] + [(top + y, 11, 20) for y in range(2, 13)] + [(top + 13, 12, 19)])
         f.paint('hair', 'hair', hair)
-        shine(f, top, 10, 21, 2)
-        for x in (12, 15, 18):                   # 머리카락 결
-            for y in range(top + 6, top + (16 if kind == 1 else 10)):
-                if (x, y) in f.pix and f.pix[(x, y)][0] == 'hair' and (y + x) % 3:
+        shine(f, top + 1, 12, 18)
+        for x in (13, 16, 18):                 # 머리카락 결
+            for y in range(top + 3, top + (13 if kind == 1 else 6)):
+                if (x, y) in f.pix and f.pix[(x, y)][0] == 'hair' and (x + y) % 3:
                     f.darken({(x, y)})
         return
 
     if kind == 0:
-        bangs = hair_cap(top) | span([(top + 5, 8, 10), (top + 5, 12, 14), (top + 5, 16, 19), (top + 5, 21, 23),
-                                      (top + 6, 8, 9), (top + 6, 13, 13), (top + 6, 17, 18), (top + 6, 22, 23),
-                                      (top + 7, 8, 8), (top + 7, 23, 23)])
+        # 옆가르마(왼쪽)에서 오른쪽으로 넘긴 앞머리
+        hair = span([(top, 13, 18), (top + 1, 12, 19), (top + 2, 11, 20), (top + 3, 16, 20)]) | {(11, top + 3), (12, top + 3), (11, top + 4), (20, top + 4)}
     else:
-        bangs = hair_cap(top) | span([(top + 5, 8, 11), (top + 5, 13, 15), (top + 5, 17, 18), (top + 5, 20, 23),
-                                      (top + 6, 8, 10), (top + 6, 14, 14), (top + 6, 21, 23)])
-        for y in range(7, 14):   # 얼굴 옆으로 내려오는 옆머리
-            bangs |= {(8, top + y), (9, top + y), (22, top + y), (23, top + y)}
-        bangs -= {(9, top + 13), (22, top + 13)}
-    f.paint('hair', 'hair', bangs)
-    shine(f, top, 10, 21, 2)
-    for c in ((11, top + 4), (15, top + 4), (20, top + 4)):   # 앞머리 가닥 사이
+        # 가운데 가르마, 얼굴 양옆으로 내려오는 긴 머리
+        hair = span([(top, 13, 18), (top + 1, 12, 19), (top + 2, 11, 20)]) | {(13, top + 3), (18, top + 3)}
+        for y in range(3, 13):
+            hair |= {(11, top + y), (12, top + y), (19, top + y), (20, top + y)}
+        hair |= {(13, top + 7), (18, top + 7)}
+        hair -= {(15, top + 1), (16, top + 1)}
+    f.paint('hair', 'hair', hair)
+    if kind == 1:
+        f.tone(15, top + 1, DARK, 'hair', 'hair')   # 가르마
+        f.tone(16, top + 1, SHADE, 'hair', 'hair')
+    shine(f, top + 1, 12, 18)
+    for c in ((14, top + 2), (17, top + 2)):        # 앞머리 가닥
         f.darken({c})
-    front_face(f, top)
+    front_face(f, top, kind)
 
 
 def side(f, kind, step, bob):
-    top = 2 - bob
+    top = 1 + bob
     fwd, bwd = SIDE_LEG[step]
     arm = SIDE_ARM[step]
 
-    # 긴 머리는 등 뒤로
-    if kind == 1:
-        f.paint('hairback', 'hair', span([(top + y, 7, 13) for y in range(4, 15)] + [(top + 15, 8, 12), (top + 16, 9, 11)]), shift=-1)
+    if kind == 1:   # 긴 머리는 등 뒤로
+        f.paint('hairback', 'hair', span([(top + y, 11, 15) for y in range(3, 13)] + [(top + 13, 12, 14)]), shift=-1)
 
     # 다리: 뒷다리 먼저 (앞다리가 가린다), 뒷다리는 어둡게
     for off, back_leg in ((bwd, True), (fwd, False)):
         x0 = 14 + off
         sh = -1 if back_leg else 0
         if kind == 0:
-            f.paint('leg%d' % back_leg, 'bottom', box(x0, top + 20, x0 + 3, FOOT - 2), form='cyl', shift=sh)
+            f.paint('leg%d' % back_leg, 'bottom', box(x0, top + 17, x0 + 3, FOOT - 2), form='cyl', shift=sh, soft=0.15)
+            f.paint('shoe%d' % back_leg, 'shoes', box(x0, FOOT - 2, x0 + 4, FOOT, round_top=True), shift=sh)
         else:
-            f.paint('leg%d' % back_leg, 'skin', box(x0 + 1, top + 21, x0 + 2, FOOT - 2), form='cyl', shift=sh, soft=0.4)
-        f.paint('shoe%d' % back_leg, 'shoes', box(x0, FOOT - 2, x0 + 4, FOOT, round_top=True), shift=sh)
+            f.paint('leg%d' % back_leg, 'skin', box(x0, top + 20, x0 + 2, FOOT - 2), form='cyl', shift=sh, soft=0.5)
+            f.paint('shoe%d' % back_leg, 'shoes', box(x0, FOOT - 1, x0 + 3, FOOT, round_top=True), shift=sh)
     if kind == 0:
-        f.paint('waist', 'bottom', box(12, top + 18, 19, top + 20), form='cyl')
-        for x in range(12, 20):
-            f.tone(x, top + 18, DARK)
+        f.paint('waist', 'bottom', box(13, top + 15, 18, top + 17), form='cyl', soft=0.15)
+        for x in range(13, 19):
+            f.tone(x, top + 15, DARK)
     else:
-        f.paint('skirt', 'bottom', span([(top + 18, 12, 19), (top + 19, 11, 20), (top + 20, 11, 20), (top + 21, 10, 21), (top + 22, 10, 21)]))
-        for y in range(top + 20, top + 23):
-            f.darken({(14, y), (18, y)})
+        f.paint('skirt', 'bottom', span([(top + 15, 13, 18), (top + 16, 13, 18), (top + 17, 12, 19), (top + 18, 12, 19), (top + 19, 12, 20)]), soft=0.35)
+        for y in range(top + 17, top + 20):
+            f.darken({(16, y)})
 
-    # 몸통
-    f.paint('torso', 'top', box(12, top + 12, 19, top + 18, round_top=True))
-    for x in range(12, 20):
-        f.tone(x, top + 18, SHADE)
-    f.tone(18, top + 13, HIGH)   # 깃
-    f.tone(19, top + 14, HIGH) if kind == 0 else f.tone(18, top + 14, DARK)
-    f.paint('neck', 'skin', box(15, top + 12, 17, top + 12), shift=-1, dither=False)
+    # 몸통 (옆에서 보면 얇다. 여자는 가슴과 허리 선)
+    if kind == 0:
+        torso = span([(top + 8, 14, 18)] + [(top + y, 13, 18) for y in range(9, 16)])
+    else:
+        torso = span([(top + 8, 14, 17), (top + 9, 14, 18), (top + 10, 14, 19), (top + 11, 14, 18), (top + 12, 14, 17), (top + 13, 14, 17), (top + 14, 14, 17), (top + 15, 14, 17)])
+    f.paint('torso', 'top', torso, soft=0.2)
+    f.tone(17, top + 8, HIGH)   # 깃
+    f.paint('neck', 'skin', box(15, top + 7, 16, top + 8), shift=-1, dither=False)
 
     # 앞쪽 팔과 손 (앞뒤로 흔든다)
     ax = 14 + arm // 2
-    f.paint('arm', 'top', box(ax, top + 13, ax + 2, top + 17, round_top=True), form='cyl')
-    f.seam('arm')
-    f.paint('hand', 'skin', box(14 + arm, top + 18, 16 + arm, top + 19, round_bottom=True))
+    for y in range(top + 12, top + 18):   # 팔뚝은 어깨에서 손 쪽으로 기운다
+        k = (y - top - 12) / 5
+        x = 14 + round(arm // 2 + (arm - arm // 2) * k)
+        f.paint('arm%d' % y, 'skin', box(x + 1, y, x + 2, y + (1 if y == top + 17 else 0)), form='cyl', soft=0.4, dither=False)
+    f.paint('sleeve', 'top', box(ax, top + 9, ax + 2, top + 11, round_top=True), form='cyl', soft=0.2)
+    f.seam('sleeve')
+    for x in range(ax, ax + 3):
+        f.tone(x, top + 11, SHADE)
 
-    # 머리 (얼굴이 오른쪽)
-    head = head_cells(top) | {(23, top + 7), (23, top + 8)}   # 코
-    f.paint('head', 'skin', head, soft=0.45)
-    hair = hair_cap(top) | span([(top + y, 8, 15 if y < 9 else 14) for y in range(5, 11)])
-    hair |= span([(top + 5, 18, 23), (top + 6, 20, 22)]) if kind == 0 else span([(top + 5, 18, 23), (top + 6, 21, 23)])
-    hair -= {(23, top + 4)}
+    # 머리 (얼굴이 오른쪽): 뒤통수가 둥글고 코가 한 칸 나온다
+    head = span([(top + 1, 13, 18)] + [(top + y, 12, 19) for y in range(2, 6)] + [(top + 6, 13, 19), (top + 7, 14, 18)]) | {(20, top + 4)}
+    f.paint('head', 'skin', head, soft=0.5)
     if kind == 0:
-        hair |= {(9, top + 11), (10, top + 11)}
+        hair = span([(top, 13, 18), (top + 1, 12, 19), (top + 2, 11, 20), (top + 3, 11, 15), (top + 4, 11, 14), (top + 5, 11, 14), (top + 6, 12, 13)])
+        hair |= {(18, top + 3), (19, top + 3)}
+    else:
+        hair = span([(top, 13, 18), (top + 1, 12, 19), (top + 2, 11, 20), (top + 3, 11, 15)] + [(top + y, 11, 14) for y in range(4, 8)])
+        hair |= {(19, top + 3)}
     f.paint('hair', 'hair', hair)
-    shine(f, top, 10, 21, 2)
-    for c in ((17, top + 4), (20, top + 4), (12, top + 7), (13, top + 9)):
-        f.darken({c})
+    shine(f, top + 1, 13, 18)
+    f.darken({(16, top + 2)})
     # 귀
-    f.tone(15, top + 6, SHADE, 'skin', 'ear')
-    f.tone(15, top + 7, DARK, 'skin', 'ear')
-    f.tone(16, top + 7, SHADE, 'skin', 'ear')
-    # 눈, 볼, 입
-    f.face[(20, top + 6)] = EYE
-    f.face[(21, top + 6)] = EYE
-    f.face[(20, top + 7)] = SPARK
-    f.face[(21, top + 7)] = EYE
-    f.face[(20, top + 8)] = IRIS
-    f.face[(21, top + 8)] = IRIS
-    f.face[(18, top + 9)] = BLUSH
-    f.face[(19, top + 9)] = BLUSH
-    f.face[(22, top + 10)] = MOUTH
+    f.tone(15, top + 4, SHADE, 'skin', 'ear')
+    f.tone(15, top + 5, DARK, 'skin', 'ear')
+    # 눈썹, 눈, 입
+    f.tone(18, top + 3, SHADE if kind == 0 else BASE, 'hair', 'brow')
+    f.face[(18, top + 4)] = EYE
+    if kind == 1:
+        f.face[(19, top + 3)] = LASH
+        f.face[(19, top + 6)] = LIPS
+    else:
+        f.tone(19, top + 6, SHADE)
 
 
 def sheet(kind):
