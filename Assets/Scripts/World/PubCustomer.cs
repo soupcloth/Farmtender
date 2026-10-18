@@ -90,8 +90,14 @@ public class PubCustomer : MonoBehaviour
 
         if (step == Step.Staying)
         {
-            stayTimer -= dt;
-            if (stayTimer > 0f) return;
+            // 술을 주문했으면 다 마시거나 너무 오래 못 받았을 때, 아니면 정한 시간이 지나면 일어난다
+            bool? ready = seated ? manager.ReadyToLeave(place) : null;
+            if (ready.HasValue) { if (!ready.Value) return; }
+            else
+            {
+                stayTimer -= dt;
+                if (stayTimer > 0f) return;
+            }
             // 다 마셨다: 자리를 내놓고 실내 문으로 (왔던 길을 거꾸로)
             manager.ReleasePlace(place, seated);
             path.Reverse();
@@ -126,7 +132,7 @@ public class PubCustomer : MonoBehaviour
             case Step.ToPlace:
                 stayTimer = manager.RandomStay();
                 step = Step.Staying;
-                if (seated) manager.SatDown(place); // 앉았다: 앞의 놓는 자리가 보인다
+                if (seated) manager.SatDown(place, gameObject); // 앉았다: 앞의 놓는 자리가 보인다
                 break;
 
             case Step.ToInsideDoor:

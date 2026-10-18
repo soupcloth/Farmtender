@@ -54,6 +54,9 @@ public partial class LocalizationManager
         Add("bar_keg_prompt_lower", "{0}번 자리 (빈 통)   [E] 지하로 내리기", "SLOT {0} (EMPTY TANK)   [E] SEND DOWN");
         Add("bar_keg_prompt_reserved", "{0}번 자리: 발효통을 옮기는 중", "SLOT {0}: TANK MOVING");
         Add("bar_keg_prompt_empty", "{0}번 자리: 비어 있음", "SLOT {0}: EMPTY");
+        Add("serve_prompt", "[F/우클릭] {0} 내놓기", "[F/RMB] SERVE {0}");
+        Add("serve_prompt_missing", "손님이 {0}을(를) 원해요 (가진 것 없음)", "WANTS {0} (YOU HAVE NONE)");
+        Add("serve_prompt_drinking", "{0} 마시는 중", "DRINKING {0}");
         Add("brew_prompt_collect", "[E] 수확하기 ({0} x{1})", "[E] COLLECT ({0} x{1})");
         Add("brew_prompt_full", "{0}: 인벤토리가 가득 찼습니다", "{0}: INVENTORY FULL");
 

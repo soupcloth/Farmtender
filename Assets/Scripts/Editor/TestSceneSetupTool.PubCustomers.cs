@@ -59,6 +59,12 @@ public static partial class TestSceneSetupTool
         {
             Transform spot = spotRoot != null ? spotRoot.Find(seats[i].name.Replace("Stool_", "ServeSpot_")) : null;
             spotProp.GetArrayElementAtIndex(i).objectReferenceValue = spot != null ? spot.gameObject : null;
+            BarServeSpot serve = spot != null ? spot.GetComponent<BarServeSpot>() : null;
+            if (serve != null)
+            {
+                serve.Setup(i);
+                EditorUtility.SetDirty(serve);
+            }
         }
         SetObjectArray(so.FindProperty("standingSpots"), standing);
         SerializedProperty approachProp = so.FindProperty("seatApproach");

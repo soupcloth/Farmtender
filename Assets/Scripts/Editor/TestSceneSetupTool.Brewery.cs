@@ -266,6 +266,18 @@ public static partial class TestSceneSetupTool
         ItemData wine = GetOrCreateBrewItem("Item_Wine", "bev_wine", "와인", ItemType.Beverage, "포도로 빚은 와인입니다.", new Color(0.62f, 0.12f, 0.28f), true, 90, 45);
         ItemData whiskey = GetOrCreateBrewItem("Item_Whiskey", "bev_whiskey", "위스키", ItemType.Beverage, "보리로 빚은 위스키입니다.", new Color(0.72f, 0.40f, 0.14f), true, 140, 70);
 
+        // 펍 손님이 주문하는 술 (손님 관리자는 펍을 만들 때 이미 생겼다)
+        PubCustomerManager customers = Object.FindAnyObjectByType<PubCustomerManager>(FindObjectsInactive.Include);
+        if (customers != null)
+        {
+            SerializedObject menuSo = new SerializedObject(customers);
+            SerializedProperty menu = menuSo.FindProperty("orderMenu");
+            ItemData[] drinks = { beer, wine, whiskey };
+            menu.arraySize = drinks.Length;
+            for (int i = 0; i < drinks.Length; i++) menu.GetArrayElementAtIndex(i).objectReferenceValue = drinks[i];
+            menuSo.ApplyModifiedProperties();
+        }
+
         GetOrCreateRecipe("Recipe_Beer", "recipe_beer", "맥주", BrewCategory.Beer,
             "밀의 단맛과 홉의 쌉쌀함이 어우러진 기본 맥주.",
             new[] { Req(wheat, 3), Req(hop, 2) }, 24f, beer, 3);

@@ -117,7 +117,7 @@ public class Pedestrian : MonoBehaviour
                     PubCustomerManager pub = PubCustomerManager.Instance;
                     stayTimer = pub != null ? pub.RandomStay() : 20f;
                     step = Step.PubStaying;
-                    if (pub != null && seated) pub.SatDown(place); // 앉았다: 앞의 놓는 자리가 보인다
+                    if (pub != null && seated) pub.SatDown(place, gameObject); // 앉았다: 앞의 놓는 자리가 보인다
                 }
                 break;
             case Step.PubStaying: StayInPub(dt); break;
@@ -247,10 +247,16 @@ public class Pedestrian : MonoBehaviour
 
     private void StayInPub(float dt)
     {
-        stayTimer -= dt;
-        if (stayTimer > 0f) return;
-
+        // 술을 주문했으면 다 마시거나 너무 오래 못 받았을 때, 아니면 정한 시간이 지나면 일어난다
         PubCustomerManager pub = PubCustomerManager.Instance;
+        bool? ready = seated && pub != null ? pub.ReadyToLeave(place) : null;
+        if (ready.HasValue) { if (!ready.Value) return; }
+        else
+        {
+            stayTimer -= dt;
+            if (stayTimer > 0f) return;
+        }
+
         if (pub != null) pub.ReleasePlace(place, seated);
         place = -1;
         // 왔던 길을 거꾸로 정문 안쪽까지

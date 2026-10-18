@@ -30,6 +30,18 @@ public class PubCustomerManager : MonoBehaviour
     [SerializeField] private Transform[] standingSpots;
     [Tooltip("의자마다 그 앞 바 위의 음식·술을 놓는 자리 (의자와 같은 순서). 손님이 앉아 있는 동안만 보인다")]
     [SerializeField] private GameObject[] serveSpots;
+    [Tooltip("손님이 주문하는 술들 (앉은 손님마다 이 중 하나를 무작위로 원한다)")]
+    [SerializeField] private ItemData[] orderMenu;
+    [Tooltip("주문하고 이 시간(초) 안에 내놓으면 술값을 다 낸다")]
+    [SerializeField] private float fullPayWait = 20f;
+    [Tooltip("이 시간(초)이 되면 가장 덜 낸다 (그 사이는 조금씩 줄어든다)")]
+    [SerializeField] private float minPayWait = 60f;
+    [Tooltip("가장 늦었을 때 내는 몫 (0.5 = 술값의 절반)")]
+    [Range(0f, 1f)] [SerializeField] private float minPayRatio = 0.5f;
+    [Tooltip("이 시간(초)까지 못 받으면 돈을 내지 않고 일어난다")]
+    [SerializeField] private float giveUpWait = 90f;
+    [Tooltip("받은 술을 마시는 시간 (초, 최소~최대)")]
+    [SerializeField] private Vector2 drinkSeconds = new Vector2(10f, 18f);
 
     [Header("Customer")]
     [Tooltip("손님 모습 (사람 그림이 없을 때 쓰는 임시 네모)")]
@@ -43,6 +55,7 @@ public class PubCustomerManager : MonoBehaviour
 
     private bool[] seatTaken;
     private bool[] spotTaken;
+    private DrinkOrderDisplay[] orders; // 의자마다 앉은 손님의 주문 (없으면 null)
 
     public float WalkSpeed => walkSpeed;
     public Vector2 LotDoor => lotDoorPoint != null ? (Vector2)lotDoorPoint.position : Vector2.zero;
@@ -55,13 +68,81 @@ public class PubCustomerManager : MonoBehaviour
         Instance = this;
         seatTaken = new bool[seats != null ? seats.Length : 0];
         spotTaken = new bool[standingSpots != null ? standingSpots.Length : 0];
+        orders = new DrinkOrderDisplay[seatTaken.Length];
         if (serveSpots != null) foreach (GameObject spot in serveSpots) if (spot != null) spot.SetActive(false);
     }
 
-    /// <summary>손님이 의자(place)에 앉았다: 그 앞 바 위의 놓는 자리를 보이게 한다.</summary>
-    public void SatDown(int place)
+    /// <summary>
+    /// 손님(customer)이 의자(place)에 앉았다: 그 앞 바 위의 놓는 자리를 보이게 하고, 원하는 술을 정해
+    /// 머리 위 말풍선과 놓는 자리 안의 옅은 아이콘으로 보여 준다.
+    /// </summary>
+    public void SatDown(int place, GameObject customer)
     {
         SetServeSpot(place, true);
+        ItemData drink = PickDrink();
+        if (customer == null || drink == null || orders == null || place < 0 || place >= orders.Length) return;
+        DrinkOrderDisplay order = customer.AddComponent<DrinkOrderDisplay>();
+        order.Init(drink, ServeSpot(place), fullPayWait, minPayWait);
+        orders[place] = order;
+    }
+
+    /// <summary>의자 place에 앉은 손님의 주문 (없으면 null).</summary>
+    public DrinkOrderDisplay OrderDisplayAt(int place)
+    {
+        return orders != null && place >= 0 && place < orders.Length ? orders[place] : null;
+    }
+
+    /// <summary>
+    /// 의자 place의 손님이 일어날 때인지: 주문이 있으면 받은 술을 다 마셨거나 너무 오래 못 받았을 때. 주문이 없으면 null (손님이 정한 시간대로).
+    /// </summary>
+    public bool? ReadyToLeave(int place)
+    {
+        DrinkOrderDisplay order = OrderDisplayAt(place);
+        if (order == null) return null;
+        return order.Finished || (!order.Served && order.Waited >= giveUpWait);
+    }
+
+    /// <summary>
+    /// 의자 place의 손님이 원하는 술을 인벤토리에서 하나 꺼내 놓는다. 손님은 기다린 시간에 따라 술값을 내고 마신다.
+    /// 그 술이 없거나 이미 받았으면 false.
+    /// </summary>
+    public bool TryServe(int place)
+    {
+        DrinkOrderDisplay order = OrderDisplayAt(place);
+        InventoryManager inventory = InventoryManager.Instance;
+        if (order == null || order.Served || order.Drink == null || inventory == null) return false;
+        if (inventory.GetItemCount(order.Drink) <= 0) return false;
+
+        inventory.RemoveItem(order.Drink, 1);
+        int pay = Mathf.RoundToInt(order.Drink.sellPrice * PayRatio(order.Waited));
+        if (MoneyManager.Instance != null && pay > 0) MoneyManager.Instance.Add(pay);
+        order.MarkServed(Random.Range(drinkSeconds.x, drinkSeconds.y));
+        return true;
+    }
+
+    // 기다린 시간에 따른 술값 비율: fullPayWait까지 1, minPayWait까지 minPayRatio로 줄어든다
+    private float PayRatio(float waited)
+    {
+        if (waited <= fullPayWait) return 1f;
+        float t = Mathf.Clamp01((waited - fullPayWait) / Mathf.Max(0.1f, minPayWait - fullPayWait));
+        return Mathf.Lerp(1f, minPayRatio, t);
+    }
+
+    /// <summary>의자 place에 앉은 손님이 원하는 술 (없으면 null).</summary>
+    public ItemData OrderAt(int place)
+    {
+        return orders != null && place >= 0 && place < orders.Length && orders[place] != null ? orders[place].Drink : null;
+    }
+
+    private ItemData PickDrink()
+    {
+        if (orderMenu == null || orderMenu.Length == 0) return null;
+        for (int tries = 0; tries < 8; tries++)
+        {
+            ItemData item = orderMenu[Random.Range(0, orderMenu.Length)];
+            if (item != null) return item;
+        }
+        return null;
     }
 
     /// <summary>의자 place 앞의 놓는 자리 (없으면 null). 나중에 음식·술을 놓을 때 쓴다.</summary>
@@ -146,7 +227,15 @@ public class PubCustomerManager : MonoBehaviour
     {
         bool[] taken = seated ? seatTaken : spotTaken;
         if (taken != null && place >= 0 && place < taken.Length) taken[place] = false;
-        if (seated) SetServeSpot(place, false); // 손님이 일어났다: 놓는 자리를 숨긴다
+        if (seated)
+        {
+            SetServeSpot(place, false); // 손님이 일어났다: 놓는 자리와 주문을 지운다
+            if (orders != null && place >= 0 && place < orders.Length && orders[place] != null)
+            {
+                Destroy(orders[place]);
+                orders[place] = null;
+            }
+        }
     }
 
     // 실내 문 앞에서 target까지: 문 앞에서 통로 x로 옆으로 간 뒤, 통로를 따라 target 높이까지 가서 target으로

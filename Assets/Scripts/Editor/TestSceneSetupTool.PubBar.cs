@@ -90,6 +90,12 @@ public static partial class TestSceneSetupTool
         sr.sprite = GetOrCreateHollowSquareSprite();
         sr.color = new Color(0.92f, 0.9f, 0.86f, 0.9f); // 순수 흰색보다 살짝 누런 흰색 (그림 규칙)
         sr.sortingOrder = 4;                             // 바 윗면(2)과 결·모서리(3) 위
+        // F/오른쪽 클릭으로 술을 내놓는 자리 (배율 0.55 안에서 1.6 = 약 0.9칸). 바 몸통과 겹치므로 트리거로 둔다
+        spot.layer = LayerMask.NameToLayer("Interactable");
+        BoxCollider2D col = spot.AddComponent<BoxCollider2D>();
+        col.size = new Vector2(1.6f, 1.6f);
+        col.isTrigger = true;
+        spot.AddComponent<BarServeSpot>();
         spot.SetActive(false);
     }
 
