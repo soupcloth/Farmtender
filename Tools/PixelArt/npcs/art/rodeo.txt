@@ -1,0 +1,124 @@
+# 전부 손그림: 갈색 하이 포니테일, 검은 카우보이 모자, 허리에 묶은 빨간 체크 셔츠, 데님 반바지, 긴 갈색 장화
+palette:
+  A  24  22  26
+  B  44  40  46
+  C  70  64  72
+  D 100  94 104
+  1  60  30  18
+  2  92  48  26
+  3 128  72  38
+  4 164 102  58
+  5 196 136  84
+  k 242 194 150
+  s 224 166 120
+  S 184 124  86
+  L  40  22  18
+  I  62  38  26
+  l 196  96  90
+  P 110  28  30
+  r 162  48  42
+  e 200  84  70
+  y 226 196 160
+  Q 132  36  34
+  j  40  58  92
+  K  58  84 128
+  N  86 116 160
+  n 120 150 190
+  T  60  36  20
+  Z 210 212 218
+  o 100  62  32
+  p 150 100  56
+  q 192 140  84
+front:
+ clear| 0-29
+  1| 10:BCCB
+  2| 8:BCDDDCBA
+  3| 6:B 8:AAAAAAAA 17:A
+  4| 6:CDDCCCCCCBBA
+  5| 7:2AAAAAAAA2
+  6| 7:2344334332
+  7| 7:23kLksLs32
+  8| 7:23kIksIS32
+  9| 7:23kssSsS32
+ 10| 7:233sllS332
+ 11| 8:32SssS23
+ 12| 9:ersSrP
+ 13| 7:erPrksrPrP
+ 14| 6:erePrrrrPrrP
+ 15| 6:eQQPQQQQPQQQ
+ 16| 7:ksPerrrPsS
+ 17| 7:ksPreerPsS
+ 18| 7:ksrPrrPrsS
+ 19| 7:ksTTZZTTsS
+ 20| 7:sSKNKjKjSS
+ 21| 9:NnKKnN
+ 22| 8:kssSsSSS
+ 23| 8:ksS 13:sSS
+ 24| 8:ksS 13:sSS
+ 25| 8:qpo 13:qpo
+ 26| 8:qpo 13:qpo
+ 27| 8:qpo 13:ppo
+ 28| 8:qpo 13:ppo
+ 29| 7:oppo 13:oppo
+back:
+ clear| 0-29
+  1| 10:BCCB
+  2| 8:BCDDDCBA
+  3| 6:B 8:AAAAAAAA 17:A
+  4| 6:CDDCCCCCCBBA
+  5| 7:2AAAAAAAA2
+  6| 7:2344334432
+  7| 7:2343443432
+  8| 7:1234334321
+  9| 7:1233443321
+ 10| 8:12344321
+ 11| 9:s2432S
+ 12| 9:r2432P
+ 13| 7:erP2432PrP
+ 14| 6:ereP3432PrrP
+ 15| 6:eQQPQ42QPQQQ
+ 16| 7:ksPr32rPsS
+ 17| 7:ksPr2rrPsS
+ 18| 7:ksrPrrPrsS
+ 19| 7:ksTTTTTTsS
+ 20| 7:sSKNKjKjSS
+ 21| 9:NnKKnN
+ 22| 8:kssSsSSS
+ 23| 8:ksS 13:sSS
+ 24| 8:ksS 13:sSS
+ 25| 8:qpo 13:qpo
+ 26| 8:qpo 13:qpo
+ 27| 8:qpo 13:ppo
+ 28| 8:qpo 13:ppo
+ 29| 7:oppo 13:oppo
+side:
+ clear| 0-29
+  1| 10:BCC
+  2| 9:BCDDCBA
+  3| 9:AAAAAAA
+  4| 6:BCDCCCCCCCBA
+  5| 6:34 8:2AAAAAAAA
+  6| 5:343223433343
+  7| 5:43212332SkLs
+  8| 5:32123322SsIss
+  9| 5:21 8:23222ssssk
+ 10| 6:1 8:21222Sssl
+ 11| 8:21 13:SsS
+ 12| 12:rsSe
+ 13| 10:rerPrk
+ 14| 10:PerrPrr
+ 15| 10:PQQQPQQ
+ 16| 10:PksSrPr
+ 17| 10:PksSerP
+ 18| 10:PksSrP
+ 19| 10:TssSZT
+ 20| 10:KSSNKj
+ 21| 10:NnNKjj
+ 22| 10:kssSS
+ 23| 11:ksS
+ 24| 11:ksS
+ 25| 11:qpo
+ 26| 11:qpo
+ 27| 11:qpo
+ 28| 11:qppo
+ 29| 10:oppppo

@@ -46,10 +46,14 @@ CHARS = {
     'grandma':  ('grandma', 26, 1.0, (1.1, 1.35)),   # 은발 올림머리 할머니 (몸은 전부 손그림)
     'rancher':  ('rancher', 30, 1.0, (1.0, 1.08)),   # 콧수염 목장 아저씨
     'cowgirl':  ('cowgirl', 29, 1.0, (1.0, 1.0)),    # 붉은 머리 카우걸
+    'rodeo':    ('rodeo', 29, 1.0, (1.0, 1.0)),      # 갈색 포니테일 로데오 걸 (검은 모자, 체크 셔츠, 데님 반바지)
+    'platinum': ('platinum', 30, 1.0, (1.0, 1.0)),   # 백금발 웨스턴 걸 (흰 모자, 술 장식 재킷, 나팔 청바지)
+    'gunslinger': ('gunslinger', 30, 1.0, (1.0, 1.0)),  # 더스터 코트 건슬링어
 }
 
 # 걷기 정보: hip=정면·뒷모습에서 몸이 내려갈 때 기준 줄(치마는 치마 끝), hip_side=옆 다리 시작 줄,
-# arm=옆모습 가까운 팔 (x0, x1, 어깨 줄, 손 아래 줄), hem_side=옆 치마 끝 줄, leg_w=옆 다리 굵기
+# arm=옆모습 가까운 팔 (x0, x1, 어깨 줄, 손 아래 줄), hem_side=옆 치마 끝 줄, leg_w=옆 다리 굵기,
+# boot_extra=긴 장화가 발목 위로 올라오는 줄 수, bare_legs=맨다리(반바지)라 다리 색을 피부에서 뽑는다
 WALK = {
     'cowboy':   dict(hip=21, hip_side=21, arm=(11, 13, 13, 21)),
     'farmgirl': dict(hip=26, hip_side=26, arm=(15, 17, 12, 20), hem_side=26),
@@ -58,7 +62,10 @@ WALK = {
     'grandpa':  dict(hip=22, hip_side=22, arm=(12, 14, 13, 22), leg_w=4),
     'grandma':  dict(hip=27, hip_side=27, arm=(13, 15, 14, 20), hem_side=27),
     'rancher':  dict(hip=21, hip_side=21, arm=(13, 15, 12, 21), leg_w=4),
-    'cowgirl':  dict(hip=20, hip_side=20, arm=(15, 17, 14, 20)),
+    'cowgirl':  dict(hip=20, hip_side=20, arm=(15, 17, 14, 20), boot_extra=2),
+    'rodeo':    dict(hip=21, hip_side=21, arm=(15, 17, 13, 20), boot_extra=2, bare_legs=True),
+    'platinum': dict(hip=20, hip_side=20, arm=(15, 17, 13, 20)),
+    'gunslinger': dict(hip=26, hip_side=26, arm=(14, 16, 12, 21), hem_side=26),
 }
 
 
@@ -295,7 +302,8 @@ def mul(c, f):
 
 
 def is_skin(c):
-    return c[0] > 150 and c[0] > c[1] + 25 and c[1] > c[2]
+    # 살색: 빨강이 가장 크고 초록이 빨강의 55% 이상 (빨간 옷은 초록이 낮아 걸리지 않는다)
+    return c[0] > 150 and c[0] > c[1] + 25 and c[1] > c[2] and c[1] > c[0] * 0.55
 
 
 def is_dark(c):
@@ -308,9 +316,10 @@ def put(a, x, y, c):
         a[y, x, 3] = 255
 
 
-def draw_leg(a, hx, hy, knee, ankle, lift, pants, boots, heel=False, w=3):
-    # 엉덩이(hx, hy) → 무릎 → 발목을 잇는 다리와 장화. knee/ankle은 엉덩이 기준 가로 이동, heel은 뒤꿈치 들기
-    ay = FOOT - 2 - lift
+def draw_leg(a, hx, hy, knee, ankle, lift, pants, boots, heel=False, w=3, boot_extra=0):
+    # 엉덩이(hx, hy) → 무릎 → 발목을 잇는 다리와 장화(발목 아래 3줄, 밑창이 줄 29).
+    # knee/ankle은 엉덩이 기준 가로 이동, heel은 뒤꿈치 들기, boot_extra는 긴 장화가 발목 위로 올라오는 줄 수
+    ay = FOOT - 3 - lift
     ky = (hy + ay) // 2
     for y in range(hy, ay + 1):
         if y <= ky:
@@ -318,7 +327,8 @@ def draw_leg(a, hx, hy, knee, ankle, lift, pants, boots, heel=False, w=3):
         else:
             x = hx + knee + (ankle - knee) * (y - ky) / max(1, ay - ky)
         x = int(round(x))
-        put(a, x - 1, y, pants[2]); put(a, x, y, pants[1]); put(a, x + 1, y, pants[0])
+        c = boots if y > ay - boot_extra else pants
+        put(a, x - 1, y, c[2]); put(a, x, y, c[1]); put(a, x + 1, y, c[0])
         if w >= 4 and y < ay - 1:
             put(a, x + 1, y, pants[1]); put(a, x + 2, y, pants[0])
     x = hx + ankle
@@ -377,7 +387,8 @@ def side_frames(a, m):
     ys = range(FOOT - 1, FOOT + 1) if skirt else range(hip + 1, FOOT - 2)
     xs = [x for y in ys for x in range(32) if a[y, x, 3]]
     hx = int(round(sum(xs) / len(xs))) if xs else 15
-    pants = None if skirt else colours(a, hip + 1, FOOT - 3, skip=lambda c: is_skin(c) or is_dark(c))
+    tall = m.get('boot_extra', 0)
+    pants = None if skirt else colours(a, hip + 1, FOOT - 3 - tall, skip=lambda c: (is_skin(c) and not m.get('bare_legs')) or is_dark(c))
     boots = colours(a, FOOT - 2, FOOT, skip=is_dark)
     sleeve = colours(a, ay0, ay1 - 3, ax0, ax1, skip=lambda c: is_skin(c) or is_dark(c))
     skin = colours(a, ay0, ay1 + 1, ax0, ax1, n=2, skip=lambda c: not is_skin(c))
@@ -409,8 +420,8 @@ def side_frames(a, m):
         else:
             w = m.get('leg_w', 3)
             draw_leg(out, hx - 1, hip + down, fk, fa, fl, tuple(mul(c, 0.72) for c in pants),
-                     tuple(mul(c, 0.72) for c in boots), heel=fh, w=w)
-            draw_leg(out, hx, hip + down, nk, na, nl, pants, boots, heel=nh, w=w)
+                     tuple(mul(c, 0.72) for c in boots), heel=fh, w=w, boot_extra=tall)
+            draw_leg(out, hx, hip + down, nk, na, nl, pants, boots, heel=nh, w=w, boot_extra=tall)
             b = bob(body, hip) if down else body
         mk = b[:, :, 3] > 0
         out[mk] = b[mk]

@@ -1,0 +1,129 @@
+# 전부 손그림: 긴 백금발 웨이브, 흰 카우보이 모자(터키석 띠), 술 장식 스웨이드 재킷, 흰 크롭 톱, 터키석 목걸이, 나팔 청바지, 흰 장화
+palette:
+  A 176 172 168
+  B 214 210 204
+  C 238 236 230
+  D 252 252 248
+  t  64 176 170
+  u  40 120 124
+  1 150 132 100
+  2 196 180 146
+  3 226 214 184
+  4 242 234 212
+  5 252 248 236
+  k 250 214 184
+  s 238 186 150
+  S 208 148 116
+  L  60  40  40
+  I  70 130 170
+  l 196  84  92
+  a 120  80  46
+  b 164 114  70
+  c 198 150 100
+  w 250 248 244
+  W 220 216 212
+  j  90 120 160
+  K 122 154 194
+  N 156 186 220
+  n 186 210 236
+  T  80  52  32
+  Z 210 212 218
+  o 170 166 160
+  p 216 212 206
+  q 244 242 238
+front:
+ clear| 0-29
+  0| 10:BCCB
+  1| 8:BCDDDCBA
+  2| 8:BCDCCCBA
+  3| 6:C 8:uttttttu 17:B
+  4| 6:CDDCCCCCCBBA
+  5| 7:2AAAAAAAA2
+  6| 7:2345544332
+  7| 6:235kLksLs352
+  8| 6:253kIksIS352
+  9| 6:135kssSsS531
+ 10| 6:2533sllS3352
+ 11| 6:1352SssS2531
+ 12| 6:253csttsc352
+ 13| 6:b5cbwwwWab5a
+ 14| 6:b4cbwwWWab3a
+ 15| 6:c3bbWWWWaa2a
+ 16| 6:cbbakssSabba
+ 17| 6:cbcasssSacba
+ 18| 6:cbcTTZZTTcba
+ 19| 6:ksaNnNKNKcsS
+ 20| 6:sSKNnKKNKjSS
+ 21| 8:NnNKKNKj
+ 22| 8:NnK 13:NNK
+ 23| 8:NnK 13:NNK
+ 24| 8:NnK 13:NKj
+ 25| 8:NnK 13:NKj
+ 26| 7:NnKK 13:NKKj
+ 27| 7:NnKK 13:NKKj
+ 28| 6:nNnKK 13:NKKjj
+ 29| 7:qpo 14:qpo
+back:
+ clear| 0-29
+  0| 10:BCCB
+  1| 8:BCDDDCBA
+  2| 8:BCDCCCBA
+  3| 6:C 8:uttttttu 17:B
+  4| 6:CDDCCCCCCBBA
+  5| 7:2AAAAAAAA2
+  6| 7:2345544332
+  7| 6:135323353231
+  8| 6:135323335231
+  9| 6:253233335321
+ 10| 6:153233353231
+ 11| 6:135233353232
+ 12| 6:235323335321
+ 13| 6:b3532335323a
+ 14| 6:bc53235323ba
+ 15| 6:cb35233523aa
+ 16| 6:cbb3b53b3bba
+ 17| 6:cbcbbbbbbcba
+ 18| 6:cbcTTTTTTcba
+ 19| 6:ksacacacacsS
+ 20| 6:sSKNnKKNKjSS
+ 21| 8:NnNKKNKj
+ 22| 8:NnK 13:NNK
+ 23| 8:NnK 13:NNK
+ 24| 8:NnK 13:NKj
+ 25| 8:NnK 13:NKj
+ 26| 7:NnKK 13:NKKj
+ 27| 7:NnKK 13:NKKj
+ 28| 6:nNnKK 13:NKKjj
+ 29| 7:qpo 14:qpo
+side:
+ clear| 0-29
+  0| 10:BCC
+  1| 9:BCDDCBA
+  2| 9:BCDCCBA
+  3| 9:utttttu
+  4| 6:BCDCCCCCCCBA
+  5| 8:2AAAAAAAA
+  6| 6:23454433343
+  7| 6:25325332kLs
+  8| 6:13532353sIss
+  9| 6:25323532sssk
+ 10| 6:1353252Sssl
+ 11| 6:2532532 14:Ss
+ 12| 6:135323 13:sSt
+ 13| 6:2535bcbbwwW
+ 14| 6:1353bccawWW
+ 15| 7:253bccaWW
+ 16| 8:32bccass
+ 17| 8:2bbccasS
+ 18| 10:bccaZT
+ 19| 10:aksSKj
+ 20| 10:KsSNKj
+ 21| 10:NnNKj
+ 22| 10:NnKj
+ 23| 10:NnKj
+ 24| 10:NnKj
+ 25| 10:NnKj
+ 26| 10:NnKKj
+ 27| 9:NnnKKj
+ 28| 9:nNnKKjj
+ 29| 12:qpo

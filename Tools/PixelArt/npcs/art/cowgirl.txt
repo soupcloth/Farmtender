@@ -34,8 +34,8 @@ palette:
   q 156 100  54
 front:
  clear| 0-29
-  1| 9:BC 13:CB
-  2| 8:BCDDCCBA
+  1| 10:BCCB
+  2| 8:BCDDDCBA
   3| 8:BCDCCCBA
   4| 6:C 8:AAAAAAAA 17:B
   5| 6:CDDCCCCCCBBA
@@ -65,8 +65,8 @@ front:
  29| 7:oppo 13:oppo
 back:
  clear| 0-29
-  1| 9:BC 13:CB
-  2| 8:BCDDCCBA
+  1| 10:BCCB
+  2| 8:BCDDDCBA
   3| 8:BCDCCCBA
   4| 6:C 8:AAAAAAAA 17:B
   5| 6:CDDCCCCCCBBA
