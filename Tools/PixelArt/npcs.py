@@ -16,6 +16,7 @@
 #   palette:            글자 R G B (덧칠에서 쓸 색)
 #   front: / back: / side:
 #     clear| 0-29       이 줄들은 줄인 그림을 지우고 덧칠만 쓴다
+#     shift| 1          다 칠한 뒤 가로로 옮긴다 (몸 중심을 x 15.5에 맞출 때)
 #     12| 5:abc 13:de   12번 줄, 칸 5(=x 9)부터 a,b,c를 칠한다. '.'은 지우기, ','는 그대로 두기. 칸 = x - 4
 #
 # 실행 (Pillow, numpy 필요):  python Tools/PixelArt/npcs.py
@@ -53,7 +54,7 @@ WALK = {
     'cowboy':   dict(hip=21, hip_side=21, arm=(11, 13, 13, 21)),
     'farmgirl': dict(hip=26, hip_side=26, arm=(15, 17, 12, 20), hem_side=26),
     'beauty':   dict(hip=27, hip_side=27, arm=(15, 17, 12, 20), hem_side=27),
-    'jacket':   dict(hip=21, hip_side=21, arm=(13, 15, 12, 21)),
+    'jacket':   dict(hip=21, hip_side=20, arm=(14, 16, 12, 20)),
     'grandpa':  dict(hip=22, hip_side=22, arm=(12, 14, 13, 22), leg_w=4),
     'grandma':  dict(hip=27, hip_side=27, arm=(13, 15, 14, 20), hem_side=27),
     'rancher':  dict(hip=21, hip_side=21, arm=(13, 15, 12, 21), leg_w=4),
@@ -203,13 +204,16 @@ def parse(path):
         if not line.startswith(' ') and line.endswith(':'):
             cur = line[:-1]
             if cur != 'palette':
-                views[cur] = {'clear': [], 'rows': []}
+                views[cur] = {'clear': [], 'rows': [], 'shift': 0}
             continue
         if cur == 'palette':
             p = line.split()
             pal[p[0]] = tuple(int(v) for v in p[1:4])
             continue
         y, rest = line.strip().split('|', 1)
+        if y.strip() == 'shift':
+            views[cur]['shift'] = int(rest)
+            continue
         if y.strip() == 'clear':
             a, b = rest.strip().split('-')
             views[cur]['clear'].append((int(a), int(b)))
@@ -239,6 +243,8 @@ def idle(name, view):
                     else:
                         a[y, x, :3] = pal[ch]
                         a[y, x, 3] = 255
+            if v['shift']:
+                a = np.roll(a, v['shift'], axis=1)
     return a
 
 

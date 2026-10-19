@@ -1,3 +1,4 @@
+# 전부 손그림. 정면은 머리·목·티셔츠·버클·다리 사이가 한 축(x 15.5)에 오게 좌우 대칭으로 (그늘만 비대칭)
 palette:
   1  30  18  12
   2  52  32  20
@@ -9,24 +10,111 @@ palette:
   S 186 126  88
   E  34  24  22
   m 176 116  96
+  a  70  38  20
+  b 108  60  30
+  c 146  88  46
+  d 178 118  66
+  w 236 228 214
+  W 200 190 176
+  j  34  46  72
+  K  46  64  98
+  N  60  84 124
+  n  82 110 150
+  T  50  32  20
+  g 214 172  84
+  o  60  34  18
+  p 100  58  30
+  q 136  84  46
 front:
- clear| 0-1
-  4| 6:2344334332
-  5| 6:233k3ss332
-  6| 6:12s3ks3S21
-  7| 6:12kEssES21
-  8| 7:2kssSsS2
-  9| 8:SsmmsS
- 10| 8:.SssS.
- 11| 10:sS
+ clear| 0-29
+  1| 9:234432
+  2| 8:23454432
+  3| 7:2345544332
+  4| 7:2344334432
+  5| 7:23343s4332
+  6| 7:23s3ss3s32
+  7| 7:12kEssES21
+  8| 8:2kssSsS2
+  9| 9:ssmmsS
+ 10| 10:SssS
+ 11| 9:cbsSba
+ 12| 7:cdcwwwWbba
+ 13| 6:cdcbwwwWabaa
+ 14| 6:ccacwwWWbaba
+ 15| 6:ccacwwWWbaba
+ 16| 6:cbacwwWWbaba
+ 17| 6:cbacwWWWbaba
+ 18| 6:cbacWWWWbaba
+ 19| 6:aaaTTggTTaaa
+ 20| 6:ksNnnNKNNKsS
+ 21| 6:sSNnnKKNNKSS
+ 22| 8:NnnKKNNK
+ 23| 8:NnK 13:NNK
+ 24| 8:NnK 13:NNK
+ 25| 8:NnK 13:NKj
+ 26| 8:NnK 13:NKj
+ 27| 8:qpo 13:qpo
+ 28| 8:qpo 13:ppo
+ 29| 7:oppo 13:oppo
 back:
- clear| 0-1
+ clear| 0-29
+  1| 9:234432
+  2| 8:23454432
+  3| 7:2345544332
+  4| 7:2345544332
+  5| 7:2344334432
+  6| 7:2343443432
+  7| 7:1234334321
+  8| 8:23433432
+  9| 9:234432
+ 10| 10:SssS
+ 11| 9:cbbbba
+ 12| 7:cdcbbbbbba
+ 13| 6:cdcbbbbbbbaa
+ 14| 6:ccacbbbbbaba
+ 15| 6:ccacbbbbbaba
+ 16| 6:cbacbbbbbaba
+ 17| 6:cbacbbbbbaba
+ 18| 6:cbacbbbbbaba
+ 19| 6:aaaTTTTTTaaa
+ 20| 6:ksNnnNKNNKsS
+ 21| 6:sSNnnKKNNKSS
+ 22| 8:NnnKKNNK
+ 23| 8:NnK 13:NNK
+ 24| 8:NnK 13:NNK
+ 25| 8:NnK 13:NKj
+ 26| 8:NnK 13:NKj
+ 27| 8:qpo 13:qpo
+ 28| 8:qpo 13:ppo
+ 29| 7:oppo 13:oppo
 side:
- clear| 0-1
-  5| 7:233432kss
-  6| 7:123332k3s
-  7| 7:1233SskEs
-  8| 7:2322SssssS
-  9| 9:2Sssssm
+ clear| 0-29
+  1| 10:2343
+  2| 9:2345432
+  3| 8:23455432
+  4| 8:23444433
+  5| 8:2334333s
+  6| 8:12332k3s
+  7| 8:123SskEs
+  8| 8:222Sssssk
+  9| 9:22ssssm
  10| 10:SsssS
- 11| 11:sS
+ 11| 10:bsSc
+ 12| 9:acdcbw
+ 13| 9:acdbbw
+ 14| 9:acdbbw
+ 15| 9:acdbbW
+ 16| 9:acdbbW
+ 17| 9:acdbbW
+ 18| 9:aaaabb
+ 19| 9:TksSTg
+ 20| 9:NsSnNK
+ 21| 9:NnnNKj
+ 22| 10:NnKj
+ 23| 10:NnKj
+ 24| 10:NnKj
+ 25| 10:NnKj
+ 26| 10:NKKj
+ 27| 10:qpo
+ 28| 10:qppo
+ 29| 9:opppoo

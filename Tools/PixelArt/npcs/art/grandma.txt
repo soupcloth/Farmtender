@@ -22,6 +22,7 @@ palette:
   o  60  40  34
   p  98  66  52
 front:
+ shift| 1
  clear| 0-29
   4| 9:2332
   5| 8:234432
@@ -50,6 +51,7 @@ front:
   28| 5:..ppo..ppo..
   29| 5:..ooo..ooo..
 back:
+ shift| 1
  clear| 0-29
   4| 9:2332
   5| 8:234432
@@ -78,6 +80,7 @@ back:
   28| 5:..ppo..ppo..
   29| 5:..ooo..ooo..
 side:
+ shift| 1
  clear| 0-29
   4| 6:232
   5| 5:23432
