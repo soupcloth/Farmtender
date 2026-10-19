@@ -3,8 +3,8 @@
 #
 # 만드는 법 (사용자가 정함: 미형의 서부 농장 사람들, 라쿤과 같은 픽셀 밀도·화풍):
 # 1. 캐릭터 디자인은 SpriteCook으로 뽑은 정면·뒷모습·옆모습 시안(npcs/concepts/*_turn.png)이다.
-#    SpriteCook은 크기 지정을 따르지 않고 40~240px로 그리므로, 시안을 키 26~30px로 줄이고(가로는 라쿤처럼 다부지게 1.15~1.25배)
-#    시안의 색 22개로 정리한 뒤 튀는 점을 지운다.
+#    SpriteCook은 크기 지정을 따르지 않고 40~240px로 그리므로, 시안을 비율 그대로(가로를 늘리지 않는다) 키 26~30px로 줄인다.
+#    칸마다 가장 많은 시안 색을 골라(평균을 내지 않는다) 경계와 짙은 선을 또렷하게 남기고 튀는 점을 지운다.
 # 2. 줄인 그림 위에 손으로 그린 덧칠(npcs/art/*.txt)을 얹는다. 얼굴(1px 눈동자, 머리색 눈썹, 코 그늘, 작은 입),
 #    머리카락 결, 옷 등 이 크기에서 뭉개지는 곳은 모두 손으로 다시 그린다.
 # 3. 외곽선은 실루엣 가장자리에만 1px이고 부위 색의 약 60% 밝기다 (라쿤처럼 연하게, 검정이 아니다).
@@ -37,27 +37,27 @@ VIEWS = ['front', 'back', 'side']
 
 # 이름: (시안 파일, 키 px (모자 포함), 가로 배율, 시안 보정(채도, 대비))
 CHARS = {
-    'cowboy':   ('cowboy', 30, 1.15, (1.0, 1.0)),    # 잘생긴 젊은 카우보이
-    'farmgirl': ('girl', 28, 1.2, (1.0, 1.0)),       # 금발 땋은 머리 농장 아가씨
-    'beauty':   ('woman', 28, 1.25, (1.0, 1.0)),     # 흑발 웨이브 미인 (블라우스 + 코르셋)
-    'jacket':   ('man', 29, 1.2, (1.0, 1.0)),        # 가죽 재킷 청년
-    'grandpa':  ('grandpa', 29, 1.2, (1.0, 1.08)),   # 밀짚모자 농부 할아버지
-    'grandma':  ('grandma', 26, 1.2, (1.1, 1.35)),   # 은발 올림머리 할머니 (몸은 전부 손그림)
-    'rancher':  ('rancher', 30, 1.2, (1.0, 1.08)),   # 콧수염 목장 아저씨
-    'cowgirl':  ('cowgirl', 29, 1.2, (1.0, 1.0)),    # 붉은 머리 카우걸
+    'cowboy':   ('cowboy', 30, 1.0, (1.0, 1.0)),    # 잘생긴 젊은 카우보이
+    'farmgirl': ('girl', 28, 1.0, (1.0, 1.0)),       # 금발 땋은 머리 농장 아가씨
+    'beauty':   ('woman', 28, 1.0, (1.0, 1.0)),     # 흑발 웨이브 미인 (블라우스 + 코르셋)
+    'jacket':   ('man', 29, 1.0, (1.0, 1.0)),        # 가죽 재킷 청년
+    'grandpa':  ('grandpa', 29, 1.0, (1.0, 1.08)),   # 밀짚모자 농부 할아버지
+    'grandma':  ('grandma', 26, 1.0, (1.1, 1.35)),   # 은발 올림머리 할머니 (몸은 전부 손그림)
+    'rancher':  ('rancher', 30, 1.0, (1.0, 1.08)),   # 콧수염 목장 아저씨
+    'cowgirl':  ('cowgirl', 29, 1.0, (1.0, 1.0)),    # 붉은 머리 카우걸
 }
 
 # 걷기 정보: hip=정면·뒷모습에서 몸이 내려갈 때 기준 줄(치마는 치마 끝), hip_side=옆 다리 시작 줄,
 # arm=옆모습 가까운 팔 (x0, x1, 어깨 줄, 손 아래 줄), hem_side=옆 치마 끝 줄, leg_w=옆 다리 굵기
 WALK = {
     'cowboy':   dict(hip=21, hip_side=21, arm=(11, 13, 13, 21)),
-    'farmgirl': dict(hip=26, hip_side=26, arm=(13, 15, 12, 20), hem_side=26),
-    'beauty':   dict(hip=27, hip_side=27, arm=(13, 15, 13, 20), hem_side=27),
+    'farmgirl': dict(hip=26, hip_side=26, arm=(15, 17, 12, 20), hem_side=26),
+    'beauty':   dict(hip=27, hip_side=27, arm=(15, 17, 12, 20), hem_side=27),
     'jacket':   dict(hip=21, hip_side=21, arm=(13, 15, 12, 21)),
-    'grandpa':  dict(hip=22, hip_side=22, arm=(11, 13, 12, 22), leg_w=4),
+    'grandpa':  dict(hip=22, hip_side=22, arm=(12, 14, 13, 22), leg_w=4),
     'grandma':  dict(hip=27, hip_side=27, arm=(13, 15, 14, 20), hem_side=27),
-    'rancher':  dict(hip=21, hip_side=21, arm=(13, 15, 12, 20), leg_w=4),
-    'cowgirl':  dict(hip=19, hip_side=19, arm=(13, 15, 13, 19)),
+    'rancher':  dict(hip=21, hip_side=21, arm=(13, 15, 12, 21), leg_w=4),
+    'cowgirl':  dict(hip=20, hip_side=20, arm=(15, 17, 14, 20)),
 }
 
 
@@ -94,7 +94,7 @@ def enhance(img, sat, con):
     return out
 
 
-def joint_palette(figs, n=22):
+def joint_palette(figs, n=24):
     # 세 모습이 같은 색을 쓰도록 함께 색을 고른다
     px = np.concatenate([np.array(f)[np.array(f)[:, :, 3] > 0][:, :3] for f in figs])
     strip = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8))
@@ -103,20 +103,27 @@ def joint_palette(figs, n=22):
     return np.array([p[i:i + 3] for i in range(0, len(p), 3)], float)
 
 
-def reduce(fig, h, wscale, pal, thr=110):
-    # 투명도를 곱한 채로 상자 평균으로 줄이고 가장 가까운 팔레트 색으로 맞춘다
-    w = max(4, round(fig.width * h / fig.height * wscale))
+def reduce(fig, h, wscale, pal, thr=0.45, dark_weight=1.6):
+    # 칸마다 그 안의 원본 픽셀에서 가장 많은 팔레트 색을 고른다 (평균을 내면 경계가 번져 흐릿해진다).
+    # 짙은 색(선)은 가중치를 주어 1px 선이 사라지지 않게 한다
     a = np.array(fig).astype(float)
-    pm = np.dstack([a[:, :, :3] * a[:, :, 3:4] / 255, a[:, :, 3]]).astype(np.uint8)
-    small = np.array(Image.fromarray(pm).resize((w, h), Image.BOX)).astype(float)
-    al = small[:, :, 3]
-    col = small[:, :, :3] / np.maximum(al[:, :, None], 1) * 255
+    H, W = a.shape[:2]
+    w = max(4, round(W * h / H * wscale))
+    rgb = a[:, :, :3].reshape(-1, 3)
+    idx = np.argmin(((rgb[:, None, :] - pal[None]) ** 2).sum(2), 1).reshape(H, W)
+    solid = a[:, :, 3] > 127
+    weight = np.where(pal @ np.array([0.3, 0.59, 0.11]) < 70, dark_weight, 1.0)
     out = np.zeros((h, w, 4), np.uint8)
     for y in range(h):
+        y0 = int(y * H / h); y1 = max(y0 + 1, int((y + 1) * H / h))
         for x in range(w):
-            if al[y, x] >= thr:
-                out[y, x, :3] = pal[np.argmin(((pal - col[y, x]) ** 2).sum(1))]
-                out[y, x, 3] = 255
+            x0 = int(x * W / w); x1 = max(x0 + 1, int((x + 1) * W / w))
+            m = solid[y0:y1, x0:x1]
+            if m.mean() < thr:
+                continue
+            cnt = np.bincount(idx[y0:y1, x0:x1][m], minlength=len(pal)) * weight
+            out[y, x, :3] = pal[np.argmax(cnt)]
+            out[y, x, 3] = 255
     return out
 
 

@@ -8,65 +8,25 @@ palette:
   s 224 164 118
   S 186 126  88
   E  34  24  22
-  b  46  28  18
   m 176 116  96
-  j  34  46  72
-  K  46  64  98
-  l  60  84 124
-  n  82 110 150
-  o  60  34  18
-  p 100  58  30
-  q 136  84  46
 front:
-  1| 8:2344332
-  2| 7:234554332
-  3| 6:23455443322
-  4| 6:23443343321
-  5| 6:233kk3ss331
-  6| 6:12s3kks3S2
-  7| 7:3kEsssES2
-  8| 7:3kssSssS
-  9| 8:SsmmssS
- 10| 8:.SsssS.
- 11| 10:SsS
- clear| 22-29
- 22| 8:lnnKKlKj
- 23| 8:lnK 13:llK
- 24| 8:lnK 13:llK
- 25| 8:lnK 13:lKj
- 26| 8:lKK 13:lKj
- 27| 7:pqpo 13:pqpo
- 28| 7:pqpo 13:ppoo
- 29| 6:opppo 13:oppoo
+ clear| 0-1
+  4| 6:2344334332
+  5| 6:233k3ss332
+  6| 6:12s3ks3S21
+  7| 6:12kEssES21
+  8| 7:2kssSsS2
+  9| 8:SsmmsS
+ 10| 8:.SssS.
+ 11| 10:sS
 back:
- clear| 22-29
- 22| 8:lnnKKlKj
- 23| 8:lnK 13:llK
- 24| 8:lnK 13:llK
- 25| 8:lnK 13:lKj
- 26| 8:lKK 13:lKj
- 27| 7:pqpo 13:pqpo
- 28| 7:pqpo 13:ppoo
- 29| 6:opppo 13:oppoo
+ clear| 0-1
 side:
-  1| 7:2344332
-  2| 6:234554332
-  3| 5:23455443322
-  4| 5:23344433321
-  5| 5:2334332kss3
-  6| 5:1233322kbbs
-  7| 5:12332SsksEs
-  8| 5:23222SsssssS
-  9| 7:22Ssssssm
- 10| 9:SSsssS
- 11| 10:SsS
- clear| 21-29
- 21| 9:lnnKj
- 22| 9:lnnKj
- 23| 10:lnKj
- 24| 10:lnKj
- 25| 10:lnKj
- 26| 10:lKKj
- 27| 10:pqpo
- 28| 10:pqppo
- 29| 9:oppppoo
+ clear| 0-1
+  5| 7:233432kss
+  6| 7:123332k3s
+  7| 7:1233SskEs
+  8| 7:2322SssssS
+  9| 9:2Sssssm
+ 10| 10:SsssS
+ 11| 11:sS

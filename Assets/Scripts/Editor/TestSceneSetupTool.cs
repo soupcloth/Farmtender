@@ -336,15 +336,16 @@ public static partial class TestSceneSetupTool
             || importer.textureCompression != TextureImporterCompression.Uncompressed || settings.spriteMeshType != SpriteMeshType.FullRect
             || settings.spriteAlignment != (int)SpriteAlignment.Center;
         if (!wrong) return;
+        // settings에는 필터·PPU·밉맵도 들어 있으므로 먼저 적용하고 나서 나머지를 바꾼다 (나중에 적용하면 예전 값으로 되돌아간다)
+        settings.spriteMeshType = SpriteMeshType.FullRect;
+        settings.spriteAlignment = (int)SpriteAlignment.Center;
+        importer.SetTextureSettings(settings);
         importer.textureType = TextureImporterType.Sprite;
         importer.spriteImportMode = SpriteImportMode.Single;
         importer.spritePixelsPerUnit = 16f;
         importer.filterMode = FilterMode.Point;
         importer.mipmapEnabled = false;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
-        settings.spriteMeshType = SpriteMeshType.FullRect;
-        settings.spriteAlignment = (int)SpriteAlignment.Center;
-        importer.SetTextureSettings(settings);
         importer.SaveAndReimport();
     }
 

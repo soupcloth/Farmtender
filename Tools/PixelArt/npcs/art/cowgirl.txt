@@ -1,9 +1,14 @@
+# 전부 손그림 (시안 비율)
 palette:
   1  90  30  16
   2 128  44  22
   3 168  64  30
   4 204  96  48
   5 230 134  74
+  A  86  50  26
+  B 132  84  44
+  C 172 116  62
+  D 208 156  92
   k 248 206 168
   s 236 178 134
   S 204 142 104
@@ -20,95 +25,103 @@ palette:
   n  98 134 178
   j  34  46  72
   K  46  64  98
-  L  60  84 124
+  M  60  84 124
   m  82 110 150
-  B  60  36  20
+  T  60  36  20
   g 214 172  84
   o  76  40  20
   p 118  70  36
   q 156 100  54
 front:
-  6| 5:2332SSSSS2332
-  7| 5:243kLkksLs232
-  8| 5:243kIkksIS232
-  9| 5:342kssSssS243
- 10| 5:2332sslsS2332
- 11| 5:12322SsS22321
- clear| 12-29
- 12| 6:32cbnNNNba21
- 13| 5:wwWcbwnNwbaWWX
- 14| 5:wwWcbwwNWbaWWX
- 15| 5:wWXcbwwWWbaXWX
- 16| 5:wWXcbwwWWbaXWX
- 17| 5:WWXcawWWWcaXWX
- 18| 5:ks.BBBggBBB.sS
- 19| 5:sS.LmmLKLLK.sS
- 20| 8:LmmLKLLK
- 21| 8:LmmLKLLK
- 22| 8:LmK 13:LLK
- 23| 8:LmK 13:LLK
- 24| 8:LmK 13:LKj
+ clear| 0-29
+  1| 9:BC 13:CB
+  2| 8:BCDDCCBA
+  3| 8:BCDCCCBA
+  4| 6:C 8:AAAAAAAA 17:B
+  5| 6:CDDCCCCCCBBA
+  6| 6:23AAAAAAAA32
+  7| 6:1343SSSS3431
+  8| 6:243kLksLs342
+  9| 6:143kIksIS341
+ 10| 6:234kssSsS432
+ 11| 6:1433sllS3341
+ 12| 6:2342SssS2432
+ 13| 6:23wbnNNNbW32
+ 14| 6:wWcbwnNwbaWX
+ 15| 6:wWcbwwNWbaWX
+ 16| 6:wXcbwwWWbaXX
+ 17| 6:WXcbwWWWbaXX
+ 18| 6:WXcaWWWXcaXX
+ 19| 6:ksTTTggTTTsS
+ 20| 6:sSMmmMKMMKSS
+ 21| 8:MmmMKMMK
+ 22| 8:MmK 13:MMK
+ 23| 8:MmK 13:MMK
+ 24| 8:MmK 13:MKj
  25| 8:qpo 13:qpo
  26| 8:qpo 13:qpo
  27| 8:qpo 13:ppo
  28| 8:qpo 13:ppo
  29| 7:oppo 13:oppo
 back:
-  6| 6:2343334332
-  7| 6:1343343321
-  8| 6:1433343321
-  9| 6:2433334321
- 10| 6:1343334321
- 11| 6:1343343221
- 12| 6:1433343221
- 13| 7:13232321
- clear| 14-29
- 13| 5:wW 15:WWX
- 14| 5:wwWbcbbbbaaWWX
- 15| 5:wWXbcbbbbbaXWX
- 16| 5:wWXbcbbbbbaXWX
- 17| 5:WWXcacacacaXWX
- 18| 5:ks.BBBBBBBB.sS
- 19| 5:sS.LmmLKLLK.sS
- 20| 8:LmmLKLLK
- 21| 8:LmmLKLLK
- 22| 8:LmK 13:LLK
- 23| 8:LmK 13:LLK
- 24| 8:LmK 13:LKj
+ clear| 0-29
+  1| 9:BC 13:CB
+  2| 8:BCDDCCBA
+  3| 8:BCDCCCBA
+  4| 6:C 8:AAAAAAAA 17:B
+  5| 6:CDDCCCCCCBBA
+  6| 6:23AAAAAAAA32
+  7| 6:134334333431
+  8| 6:243343334331
+  9| 6:143343343332
+ 10| 6:234334334331
+ 11| 6:134333433432
+ 12| 6:243334334331
+ 13| 6:w243343342WX
+ 14| 6:wW34323432WX
+ 15| 6:wWb3bb3bbaWX
+ 16| 6:wXcbbbbbbaXX
+ 17| 6:WXcbbbbbbaXX
+ 18| 6:WXcacacacaXX
+ 19| 6:ksTTTTTTTTsS
+ 20| 6:sSMmmMKMMKSS
+ 21| 8:MmmMKMMK
+ 22| 8:MmK 13:MMK
+ 23| 8:MmK 13:MMK
+ 24| 8:MmK 13:MKj
  25| 8:qpo 13:qpo
  26| 8:qpo 13:qpo
  27| 8:qpo 13:ppo
  28| 8:qpo 13:ppo
  29| 7:oppo 13:oppo
 side:
-  6| 5:23343322SSS
-  7| 5:23433222kLs
-  8| 5:34323322sIss
-  9| 5:23432322sssS
- 10| 6:3323222Ssl
- 11| 6:23221 13:Ss
-  6| 4:.24333432
-  7| 4:134334332
-  8| 4:243334322
-  9| 4:143343322
- 10| 4:134343222
- 11| 4:.1433421
- 12| 5:13232
- clear| 13-29
- 13| 8:awWXbwn
- 14| 8:awWXbwW
- 15| 8:awWXbwW
- 16| 8:awWXbwW
- 17| 8:cWWXcWW
- 18| 8:BksSBgB
- 19| 8:LksSLLK
- 20| 9:LmmKj
- 21| 9:LmmKj
- 22| 10:LmKj
- 23| 10:LmKj
- 24| 10:LmKj
- 25| 10:qppo
- 26| 10:qppo
- 27| 10:qppo
- 28| 10:qpppo
- 29| 9:oppppoo
+ clear| 0-29
+  1| 10:BCC
+  2| 9:BCDDCBA
+  3| 9:BCDCCBA
+  4| 9:AAAAAAA
+  5| 6:BCDCCCCCCCBA
+  6| 6:2343AAAAAAA
+  7| 6:1343332SSSS
+  8| 6:2433432ksLs
+  9| 6:1434332ssIss
+ 10| 6:2343342ssssS
+ 11| 6:1433432Sssl
+ 12| 6:234332 13:SsS
+ 13| 7:3432wbnNn
+ 14| 7:432awWXbN
+ 15| 8:32awWXbwX
+ 16| 8:21awWXbW
+ 17| 10:awWXbW
+ 18| 10:cWWXcX
+ 19| 10:TksSgT
+ 20| 10:MsSmMK
+ 21| 10:MmmKj
+ 22| 11:MmKj
+ 23| 11:MmKj
+ 24| 11:MmKj
+ 25| 11:qppo
+ 26| 11:qppo
+ 27| 11:qppo
+ 28| 11:qpppo
+ 29| 10:oppppoo
