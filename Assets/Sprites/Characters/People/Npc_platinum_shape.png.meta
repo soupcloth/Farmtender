@@ -3,50 +3,50 @@ guid: 531468a1d6f5d42a5aef70c1b563e083
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 6059531385756461350
-    second: Npc_cowboy_shape_0
+      213: 2913157954688607789
+    second: Npc_platinum_shape_0
   - first:
-      213: -3292771547206832597
-    second: Npc_cowboy_shape_1
+      213: 4008279646591802665
+    second: Npc_platinum_shape_1
   - first:
-      213: 7113341010695136785
-    second: Npc_cowboy_shape_2
+      213: -7291542783332707383
+    second: Npc_platinum_shape_2
   - first:
-      213: -7991311782630445606
-    second: Npc_cowboy_shape_3
+      213: -8311643885148646430
+    second: Npc_platinum_shape_3
   - first:
-      213: 1490636376327316214
-    second: Npc_cowboy_shape_4
+      213: 4872897057530480444
+    second: Npc_platinum_shape_4
   - first:
-      213: -8875987960130908046
-    second: Npc_cowboy_shape_5
+      213: -7035604359266151569
+    second: Npc_platinum_shape_5
   - first:
-      213: 7627537164666409495
-    second: Npc_cowboy_shape_6
+      213: -8538845601723862647
+    second: Npc_platinum_shape_6
   - first:
-      213: -8210833338806196106
-    second: Npc_cowboy_shape_7
+      213: 7431501499539774677
+    second: Npc_platinum_shape_7
   - first:
-      213: 2463966044503142682
-    second: Npc_cowboy_shape_8
+      213: -3651129352325051804
+    second: Npc_platinum_shape_8
   - first:
-      213: 8705960729840403634
-    second: Npc_cowboy_shape_9
+      213: 3077442709666271118
+    second: Npc_platinum_shape_9
   - first:
-      213: -64185115065660088
-    second: Npc_cowboy_shape_10
+      213: 4659024214021385057
+    second: Npc_platinum_shape_10
   - first:
-      213: -5989056359493740612
-    second: Npc_cowboy_shape_11
+      213: -3017380234364368164
+    second: Npc_platinum_shape_11
   - first:
-      213: -5348554838252204932
-    second: Npc_cowboy_shape_12
+      213: 6199675766197094727
+    second: Npc_platinum_shape_12
   - first:
-      213: -746469432618405928
-    second: Npc_cowboy_shape_13
+      213: 7944804187878306351
+    second: Npc_platinum_shape_13
   - first:
-      213: 3811343795210062291
-    second: Npc_cowboy_shape_14
+      213: 4369695496379612675
+    second: Npc_platinum_shape_14
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -142,12 +142,12 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Npc_cowboy_shape_0
+      name: Npc_platinum_shape_0
       rect:
         serializedVersion: 2
-        x: 7
+        x: 9
         y: 65
-        width: 18
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -157,19 +157,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6292859c0b7c71450800000000000000
-      internalID: 6059531385756461350
+      spriteID: d2661d7a9bd9d6820800000000000000
+      internalID: 2913157954688607789
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_1
+      name: Npc_platinum_shape_1
       rect:
         serializedVersion: 2
-        x: 7
+        x: 9
         y: 33
-        width: 17
+        width: 14
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -179,19 +179,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: b2e293249b9bd42d0800000000000000
-      internalID: -3292771547206832597
+      spriteID: 92d588f0a1540a730800000000000000
+      internalID: 4008279646591802665
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_2
+      name: Npc_platinum_shape_2
       rect:
         serializedVersion: 2
-        x: 39
+        x: 41
         y: 65
-        width: 18
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -201,19 +201,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 116a3bc06f9a7b260800000000000000
-      internalID: 7113341010695136785
+      spriteID: 9c314e6887c3fca90800000000000000
+      internalID: -7291542783332707383
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_3
+      name: Npc_platinum_shape_3
       rect:
         serializedVersion: 2
-        x: 71
+        x: 73
         y: 65
-        width: 18
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -223,19 +223,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: add2be20648291190800000000000000
-      internalID: -7991311782630445606
+      spriteID: 2e3da266ceb17ac80800000000000000
+      internalID: -8311643885148646430
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_4
+      name: Npc_platinum_shape_4
       rect:
         serializedVersion: 2
-        x: 71
+        x: 73
         y: 33
-        width: 17
+        width: 14
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -245,19 +245,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6f2e344f2edcfa410800000000000000
-      internalID: 1490636376327316214
+      spriteID: c37862d5e0200a340800000000000000
+      internalID: 4872897057530480444
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_5
+      name: Npc_platinum_shape_5
       rect:
         serializedVersion: 2
-        x: 103
+        x: 105
         y: 65
-        width: 18
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -267,19 +267,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 270d0cd2af722d480800000000000000
-      internalID: -8875987960130908046
+      spriteID: f6350c98c138c5e90800000000000000
+      internalID: -7035604359266151569
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_6
+      name: Npc_platinum_shape_6
       rect:
         serializedVersion: 2
-        x: 135
+        x: 137
         y: 65
-        width: 18
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -289,19 +289,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 712180b83a47ad960800000000000000
-      internalID: 7627537164666409495
+      spriteID: 981b75d7a2def7980800000000000000
+      internalID: -8538845601723862647
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_7
+      name: Npc_platinum_shape_7
       rect:
         serializedVersion: 2
-        x: 135
+        x: 137
         y: 33
-        width: 17
+        width: 14
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -311,19 +311,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 678a58ac4924d0e80800000000000000
-      internalID: -8210833338806196106
+      spriteID: 5dcd9d37d3ff12760800000000000000
+      internalID: 7431501499539774677
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_8
+      name: Npc_platinum_shape_8
       rect:
         serializedVersion: 2
-        x: 7
+        x: 9
         y: 1
-        width: 17
+        width: 14
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -333,19 +333,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: a11fb351014c13220800000000000000
-      internalID: 2463966044503142682
+      spriteID: 46ac9a5d235945dc0800000000000000
+      internalID: -3651129352325051804
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_9
+      name: Npc_platinum_shape_9
       rect:
         serializedVersion: 2
-        x: 39
+        x: 41
         y: 33
-        width: 17
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -355,20 +355,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 2b443aa5829c1d870800000000000000
-      internalID: 8705960729840403634
+      spriteID: e8f0646e6d545ba20800000000000000
+      internalID: 3077442709666271118
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_10
+      name: Npc_platinum_shape_10
       rect:
         serializedVersion: 2
-        x: 71
-        y: 0
-        width: 17
-        height: 33
+        x: 73
+        y: 1
+        width: 14
+        height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -377,19 +377,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 84dc4a85af7fb1ff0800000000000000
-      internalID: -64185115065660088
+      spriteID: 16b20bc86dd28a040800000000000000
+      internalID: 4659024214021385057
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_11
+      name: Npc_platinum_shape_11
       rect:
         serializedVersion: 2
-        x: 103
+        x: 105
         y: 33
-        width: 17
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -399,41 +399,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: cb7d490f8f892eca0800000000000000
-      internalID: -5989056359493740612
+      spriteID: cda4d62e9ac1026d0800000000000000
+      internalID: -3017380234364368164
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_12
+      name: Npc_platinum_shape_12
       rect:
         serializedVersion: 2
-        x: 135
-        y: 0
-        width: 17
-        height: 33
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: c7cc74466bd16c5b0800000000000000
-      internalID: -5348554838252204932
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_shape_13
-      rect:
-        serializedVersion: 2
-        x: 39
-        y: 0
-        width: 17
+        x: 137
+        y: 1
+        width: 14
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -443,20 +421,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 8dfa719810204a5f0800000000000000
-      internalID: -746469432618405928
+      spriteID: 74986c6134ca90650800000000000000
+      internalID: 6199675766197094727
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_shape_14
+      name: Npc_platinum_shape_13
       rect:
         serializedVersion: 2
-        x: 103
-        y: 0
-        width: 17
-        height: 32
+        x: 41
+        y: 1
+        width: 15
+        height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -465,8 +443,30 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 3d982660dfc94e430800000000000000
-      internalID: 3811343795210062291
+      spriteID: f22b584c05d914e60800000000000000
+      internalID: 7944804187878306351
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_platinum_shape_14
+      rect:
+        serializedVersion: 2
+        x: 105
+        y: 1
+        width: 14
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 30eb45ef6e644ac30800000000000000
+      internalID: 4369695496379612675
       vertices: []
       indices: 
       edges: []
@@ -485,21 +485,21 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Npc_cowboy_shape_0: 6059531385756461350
-      Npc_cowboy_shape_1: -3292771547206832597
-      Npc_cowboy_shape_10: -64185115065660088
-      Npc_cowboy_shape_11: -5989056359493740612
-      Npc_cowboy_shape_12: -5348554838252204932
-      Npc_cowboy_shape_13: -746469432618405928
-      Npc_cowboy_shape_14: 3811343795210062291
-      Npc_cowboy_shape_2: 7113341010695136785
-      Npc_cowboy_shape_3: -7991311782630445606
-      Npc_cowboy_shape_4: 1490636376327316214
-      Npc_cowboy_shape_5: -8875987960130908046
-      Npc_cowboy_shape_6: 7627537164666409495
-      Npc_cowboy_shape_7: -8210833338806196106
-      Npc_cowboy_shape_8: 2463966044503142682
-      Npc_cowboy_shape_9: 8705960729840403634
+      Npc_platinum_shape_0: 2913157954688607789
+      Npc_platinum_shape_1: 4008279646591802665
+      Npc_platinum_shape_10: 4659024214021385057
+      Npc_platinum_shape_11: -3017380234364368164
+      Npc_platinum_shape_12: 6199675766197094727
+      Npc_platinum_shape_13: 7944804187878306351
+      Npc_platinum_shape_14: 4369695496379612675
+      Npc_platinum_shape_2: -7291542783332707383
+      Npc_platinum_shape_3: -8311643885148646430
+      Npc_platinum_shape_4: 4872897057530480444
+      Npc_platinum_shape_5: -7035604359266151569
+      Npc_platinum_shape_6: -8538845601723862647
+      Npc_platinum_shape_7: 7431501499539774677
+      Npc_platinum_shape_8: -3651129352325051804
+      Npc_platinum_shape_9: 3077442709666271118
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

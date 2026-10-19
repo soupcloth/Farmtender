@@ -3,50 +3,50 @@ guid: a1eacca7852544c0da697c4e42521595
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -3659058060045959034
-    second: Npc_cowboy_0
+      213: -8237723601600780118
+    second: Npc_gunslinger_0
   - first:
-      213: -2699300462262562557
-    second: Npc_cowboy_1
+      213: 3044416064812687747
+    second: Npc_gunslinger_1
   - first:
-      213: -393783821744344277
-    second: Npc_cowboy_2
+      213: 9223090544377806324
+    second: Npc_gunslinger_2
   - first:
-      213: -6550592515858181198
-    second: Npc_cowboy_3
+      213: 6645569980193180818
+    second: Npc_gunslinger_3
   - first:
-      213: 8173031631759283011
-    second: Npc_cowboy_4
+      213: 6412237054031180208
+    second: Npc_gunslinger_4
   - first:
-      213: 326858065152103415
-    second: Npc_cowboy_5
+      213: -4235934666202043907
+    second: Npc_gunslinger_5
   - first:
-      213: -8866695793525918002
-    second: Npc_cowboy_6
+      213: -661350188138055981
+    second: Npc_gunslinger_6
   - first:
-      213: 7032188989231399462
-    second: Npc_cowboy_7
+      213: 3740280433289510747
+    second: Npc_gunslinger_7
   - first:
-      213: -9077205303637674129
-    second: Npc_cowboy_8
+      213: -1511834390668723021
+    second: Npc_gunslinger_8
   - first:
-      213: -4736581843879832976
-    second: Npc_cowboy_9
+      213: 8180383323927291028
+    second: Npc_gunslinger_9
   - first:
-      213: 8858199895964156084
-    second: Npc_cowboy_10
+      213: -328633022913745722
+    second: Npc_gunslinger_10
   - first:
-      213: -1177445933040354341
-    second: Npc_cowboy_11
+      213: 1684739018209434868
+    second: Npc_gunslinger_11
   - first:
-      213: -8656342844424282202
-    second: Npc_cowboy_12
+      213: 8086247571262390156
+    second: Npc_gunslinger_12
   - first:
-      213: 705089951125609252
-    second: Npc_cowboy_13
+      213: -1085097251637753612
+    second: Npc_gunslinger_13
   - first:
-      213: 816868895698503710
-    second: Npc_cowboy_14
+      213: 4164814315240212172
+    second: Npc_gunslinger_14
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -142,12 +142,12 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Npc_cowboy_0
+      name: Npc_gunslinger_0
       rect:
         serializedVersion: 2
-        x: 7
+        x: 8
         y: 65
-        width: 18
+        width: 16
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -157,19 +157,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6804e66b41a683dc0800000000000000
-      internalID: -3659058060045959034
+      spriteID: aa8ebb8970abdad80800000000000000
+      internalID: -8237723601600780118
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_1
+      name: Npc_gunslinger_1
       rect:
         serializedVersion: 2
-        x: 7
+        x: 8
         y: 33
-        width: 17
+        width: 16
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -179,19 +179,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 301dac4f7882a8ad0800000000000000
-      internalID: -2699300462262562557
+      spriteID: 38127abe740ff3a20800000000000000
+      internalID: 3044416064812687747
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_2
+      name: Npc_gunslinger_2
       rect:
         serializedVersion: 2
-        x: 39
+        x: 40
         y: 65
-        width: 18
+        width: 16
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -201,19 +201,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: b23f1a253bff88af0800000000000000
-      internalID: -393783821744344277
+      spriteID: 4fd37ecebfffeff70800000000000000
+      internalID: 9223090544377806324
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_3
+      name: Npc_gunslinger_3
       rect:
         serializedVersion: 2
-        x: 71
+        x: 72
         y: 65
-        width: 18
+        width: 16
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -223,19 +223,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 2b3d0f730de9715a0800000000000000
-      internalID: -6550592515858181198
+      spriteID: 29c0a6fefaec93c50800000000000000
+      internalID: 6645569980193180818
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_4
+      name: Npc_gunslinger_4
       rect:
         serializedVersion: 2
-        x: 71
+        x: 72
         y: 33
-        width: 17
+        width: 16
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -245,19 +245,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 3431b0d67f07c6170800000000000000
-      internalID: 8173031631759283011
+      spriteID: 0b1302d80a7dcf850800000000000000
+      internalID: 6412237054031180208
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_5
+      name: Npc_gunslinger_5
       rect:
         serializedVersion: 2
-        x: 103
+        x: 104
         y: 65
-        width: 18
+        width: 16
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -267,19 +267,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 7f3dc51bdab398400800000000000000
-      internalID: 326858065152103415
+      spriteID: df9a3413ddfe635c0800000000000000
+      internalID: -4235934666202043907
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_6
+      name: Npc_gunslinger_6
       rect:
         serializedVersion: 2
-        x: 135
+        x: 136
         y: 65
-        width: 18
+        width: 16
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -289,19 +289,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: ec6ff6f472b23f480800000000000000
-      internalID: -8866695793525918002
+      spriteID: 3d6b4e3028962d6f0800000000000000
+      internalID: -661350188138055981
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_7
+      name: Npc_gunslinger_7
       rect:
         serializedVersion: 2
-        x: 135
+        x: 136
         y: 33
-        width: 17
+        width: 16
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -311,19 +311,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6220d88a0aa579160800000000000000
-      internalID: 7032188989231399462
+      spriteID: b5fb09abc3528e330800000000000000
+      internalID: 3740280433289510747
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_8
+      name: Npc_gunslinger_8
       rect:
         serializedVersion: 2
-        x: 7
+        x: 8
         y: 1
-        width: 17
+        width: 16
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -333,19 +333,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: f6772639ed9470280800000000000000
-      internalID: -9077205303637674129
+      spriteID: 3bcb8f8b1a2e40be0800000000000000
+      internalID: -1511834390668723021
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_9
+      name: Npc_gunslinger_9
       rect:
         serializedVersion: 2
-        x: 39
+        x: 40
         y: 33
-        width: 17
+        width: 16
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -355,20 +355,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 0725af198e7444eb0800000000000000
-      internalID: -4736581843879832976
+      spriteID: 4942735aa4f868170800000000000000
+      internalID: 8180383323927291028
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_10
+      name: Npc_gunslinger_10
       rect:
         serializedVersion: 2
-        x: 71
-        y: 0
-        width: 17
-        height: 33
+        x: 72
+        y: 1
+        width: 16
+        height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -377,19 +377,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 4b088546fd5aeea70800000000000000
-      internalID: 8858199895964156084
+      spriteID: 6cc63cfb106707bf0800000000000000
+      internalID: -328633022913745722
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_11
+      name: Npc_gunslinger_11
       rect:
         serializedVersion: 2
-        x: 103
+        x: 104
         y: 33
-        width: 17
+        width: 16
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -399,41 +399,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: bdbb6ea892fd8afe0800000000000000
-      internalID: -1177445933040354341
+      spriteID: 4fc1d9ff535616710800000000000000
+      internalID: 1684739018209434868
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_12
+      name: Npc_gunslinger_12
       rect:
         serializedVersion: 2
-        x: 135
-        y: 0
-        width: 17
-        height: 33
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 6af9818db0e7ed780800000000000000
-      internalID: -8656342844424282202
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_13
-      rect:
-        serializedVersion: 2
-        x: 39
-        y: 0
-        width: 17
+        x: 136
+        y: 1
+        width: 16
         height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -443,20 +421,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 42b1a87239bf8c900800000000000000
-      internalID: 705089951125609252
+      spriteID: c8fb5f2c25f183070800000000000000
+      internalID: 8086247571262390156
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_14
+      name: Npc_gunslinger_13
       rect:
         serializedVersion: 2
-        x: 103
-        y: 0
-        width: 17
-        height: 32
+        x: 40
+        y: 1
+        width: 16
+        height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -465,8 +443,30 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: e18cc24cee9165b00800000000000000
-      internalID: 816868895698503710
+      spriteID: 4f801697cc5f0f0f0800000000000000
+      internalID: -1085097251637753612
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_gunslinger_14
+      rect:
+        serializedVersion: 2
+        x: 104
+        y: 1
+        width: 16
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cc6ca57bd846cc930800000000000000
+      internalID: 4164814315240212172
       vertices: []
       indices: 
       edges: []
@@ -485,21 +485,21 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Npc_cowboy_0: -3659058060045959034
-      Npc_cowboy_1: -2699300462262562557
-      Npc_cowboy_10: 8858199895964156084
-      Npc_cowboy_11: -1177445933040354341
-      Npc_cowboy_12: -8656342844424282202
-      Npc_cowboy_13: 705089951125609252
-      Npc_cowboy_14: 816868895698503710
-      Npc_cowboy_2: -393783821744344277
-      Npc_cowboy_3: -6550592515858181198
-      Npc_cowboy_4: 8173031631759283011
-      Npc_cowboy_5: 326858065152103415
-      Npc_cowboy_6: -8866695793525918002
-      Npc_cowboy_7: 7032188989231399462
-      Npc_cowboy_8: -9077205303637674129
-      Npc_cowboy_9: -4736581843879832976
+      Npc_gunslinger_0: -8237723601600780118
+      Npc_gunslinger_1: 3044416064812687747
+      Npc_gunslinger_10: -328633022913745722
+      Npc_gunslinger_11: 1684739018209434868
+      Npc_gunslinger_12: 8086247571262390156
+      Npc_gunslinger_13: -1085097251637753612
+      Npc_gunslinger_14: 4164814315240212172
+      Npc_gunslinger_2: 9223090544377806324
+      Npc_gunslinger_3: 6645569980193180818
+      Npc_gunslinger_4: 6412237054031180208
+      Npc_gunslinger_5: -4235934666202043907
+      Npc_gunslinger_6: -661350188138055981
+      Npc_gunslinger_7: 3740280433289510747
+      Npc_gunslinger_8: -1511834390668723021
+      Npc_gunslinger_9: 8180383323927291028
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

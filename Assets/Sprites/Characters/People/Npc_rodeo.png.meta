@@ -3,50 +3,50 @@ guid: 8ce8895da80364dd09861fccad53e8bf
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -3659058060045959034
-    second: Npc_cowboy_0
+      213: 5179486994522303428
+    second: Npc_rodeo_0
   - first:
-      213: -2699300462262562557
-    second: Npc_cowboy_1
+      213: 5595229857467691580
+    second: Npc_rodeo_1
   - first:
-      213: -393783821744344277
-    second: Npc_cowboy_2
+      213: -1856103427514557093
+    second: Npc_rodeo_2
   - first:
-      213: -6550592515858181198
-    second: Npc_cowboy_3
+      213: -8829997357299407234
+    second: Npc_rodeo_3
   - first:
-      213: 8173031631759283011
-    second: Npc_cowboy_4
+      213: -2785825096956234944
+    second: Npc_rodeo_4
   - first:
-      213: 326858065152103415
-    second: Npc_cowboy_5
+      213: 7761828418424784338
+    second: Npc_rodeo_5
   - first:
-      213: -8866695793525918002
-    second: Npc_cowboy_6
+      213: -4229349980341684424
+    second: Npc_rodeo_6
   - first:
-      213: 7032188989231399462
-    second: Npc_cowboy_7
+      213: -6180707162245578111
+    second: Npc_rodeo_7
   - first:
-      213: -9077205303637674129
-    second: Npc_cowboy_8
+      213: -6423440292664163676
+    second: Npc_rodeo_8
   - first:
-      213: -4736581843879832976
-    second: Npc_cowboy_9
+      213: -7695054865436575322
+    second: Npc_rodeo_9
   - first:
-      213: 8858199895964156084
-    second: Npc_cowboy_10
+      213: 356726666508517207
+    second: Npc_rodeo_10
   - first:
-      213: -1177445933040354341
-    second: Npc_cowboy_11
+      213: 8673862513678426369
+    second: Npc_rodeo_11
   - first:
-      213: -8656342844424282202
-    second: Npc_cowboy_12
+      213: 4678236911088246065
+    second: Npc_rodeo_12
   - first:
-      213: 705089951125609252
-    second: Npc_cowboy_13
+      213: -8653970727864040155
+    second: Npc_rodeo_13
   - first:
-      213: 816868895698503710
-    second: Npc_cowboy_14
+      213: 116983295459781916
+    second: Npc_rodeo_14
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -142,12 +142,12 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Npc_cowboy_0
+      name: Npc_rodeo_0
       rect:
         serializedVersion: 2
-        x: 7
+        x: 9
         y: 65
-        width: 18
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -157,41 +157,107 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6804e66b41a683dc0800000000000000
-      internalID: -3659058060045959034
+      spriteID: 4cbe14bbafb31e740800000000000000
+      internalID: 5179486994522303428
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_1
+      name: Npc_rodeo_1
       rect:
         serializedVersion: 2
-        x: 7
+        x: 41
+        y: 65
+        width: 14
+        height: 30
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c32750b19ef36ad40800000000000000
+      internalID: 5595229857467691580
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_rodeo_2
+      rect:
+        serializedVersion: 2
+        x: 73
+        y: 65
+        width: 14
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b5d1c9844cbcd36e0800000000000000
+      internalID: -1856103427514557093
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_rodeo_3
+      rect:
+        serializedVersion: 2
+        x: 105
+        y: 65
+        width: 14
+        height: 30
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e76e786df2c857580800000000000000
+      internalID: -8829997357299407234
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_rodeo_4
+      rect:
+        serializedVersion: 2
+        x: 137
+        y: 65
+        width: 14
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0433e8195d2c659d0800000000000000
+      internalID: -2785825096956234944
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_rodeo_5
+      rect:
+        serializedVersion: 2
+        x: 9
         y: 33
-        width: 17
-        height: 32
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 301dac4f7882a8ad0800000000000000
-      internalID: -2699300462262562557
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_2
-      rect:
-        serializedVersion: 2
-        x: 39
-        y: 65
-        width: 18
+        width: 14
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -201,42 +267,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: b23f1a253bff88af0800000000000000
-      internalID: -393783821744344277
+      spriteID: 2d5cdb792dd87bb60800000000000000
+      internalID: 7761828418424784338
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_3
+      name: Npc_rodeo_6
       rect:
         serializedVersion: 2
-        x: 71
-        y: 65
-        width: 18
-        height: 31
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 2b3d0f730de9715a0800000000000000
-      internalID: -6550592515858181198
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_4
-      rect:
-        serializedVersion: 2
-        x: 71
+        x: 41
         y: 33
-        width: 17
-        height: 32
+        width: 14
+        height: 30
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -245,64 +289,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 3431b0d67f07c6170800000000000000
-      internalID: 8173031631759283011
+      spriteID: 837bde6d9945e45c0800000000000000
+      internalID: -4229349980341684424
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_5
+      name: Npc_rodeo_7
       rect:
         serializedVersion: 2
-        x: 103
-        y: 65
-        width: 18
-        height: 31
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 7f3dc51bdab398400800000000000000
-      internalID: 326858065152103415
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_6
-      rect:
-        serializedVersion: 2
-        x: 135
-        y: 65
-        width: 18
-        height: 31
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: ec6ff6f472b23f480800000000000000
-      internalID: -8866695793525918002
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_7
-      rect:
-        serializedVersion: 2
-        x: 135
+        x: 73
         y: 33
-        width: 17
-        height: 32
+        width: 14
+        height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -311,41 +311,63 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6220d88a0aa579160800000000000000
-      internalID: 7032188989231399462
+      spriteID: 182c3ad2597b93aa0800000000000000
+      internalID: -6180707162245578111
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_8
+      name: Npc_rodeo_8
       rect:
         serializedVersion: 2
-        x: 7
+        x: 105
+        y: 33
+        width: 14
+        height: 30
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4a242df261b5bd6a0800000000000000
+      internalID: -6423440292664163676
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_rodeo_9
+      rect:
+        serializedVersion: 2
+        x: 137
+        y: 33
+        width: 14
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6a9f28abe5ca53590800000000000000
+      internalID: -7695054865436575322
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Npc_rodeo_10
+      rect:
+        serializedVersion: 2
+        x: 8
         y: 1
-        width: 17
-        height: 32
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: f6772639ed9470280800000000000000
-      internalID: -9077205303637674129
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_9
-      rect:
-        serializedVersion: 2
-        x: 39
-        y: 33
-        width: 17
+        width: 15
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -355,20 +377,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 0725af198e7444eb0800000000000000
-      internalID: -4736581843879832976
+      spriteID: 75f362f530953f400800000000000000
+      internalID: 356726666508517207
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_10
+      name: Npc_rodeo_11
       rect:
         serializedVersion: 2
-        x: 71
-        y: 0
-        width: 17
-        height: 33
+        x: 40
+        y: 1
+        width: 16
+        height: 30
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -377,19 +399,19 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 4b088546fd5aeea70800000000000000
-      internalID: 8858199895964156084
+      spriteID: 10121660000cf5870800000000000000
+      internalID: 8673862513678426369
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_11
+      name: Npc_rodeo_12
       rect:
         serializedVersion: 2
-        x: 103
-        y: 33
-        width: 17
+        x: 72
+        y: 1
+        width: 15
         height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -399,20 +421,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: bdbb6ea892fd8afe0800000000000000
-      internalID: -1177445933040354341
+      spriteID: 13d198c2faf6ce040800000000000000
+      internalID: 4678236911088246065
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_12
+      name: Npc_rodeo_13
       rect:
         serializedVersion: 2
-        x: 135
-        y: 0
-        width: 17
-        height: 33
+        x: 104
+        y: 1
+        width: 15
+        height: 30
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -421,20 +443,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6af9818db0e7ed780800000000000000
-      internalID: -8656342844424282202
+      spriteID: 5250905497be6e780800000000000000
+      internalID: -8653970727864040155
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Npc_cowboy_13
+      name: Npc_rodeo_14
       rect:
         serializedVersion: 2
-        x: 39
-        y: 0
-        width: 17
-        height: 32
+        x: 136
+        y: 1
+        width: 15
+        height: 31
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -443,30 +465,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 42b1a87239bf8c900800000000000000
-      internalID: 705089951125609252
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Npc_cowboy_14
-      rect:
-        serializedVersion: 2
-        x: 103
-        y: 0
-        width: 17
-        height: 32
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: e18cc24cee9165b00800000000000000
-      internalID: 816868895698503710
+      spriteID: c1de88affab9f9100800000000000000
+      internalID: 116983295459781916
       vertices: []
       indices: 
       edges: []
@@ -485,21 +485,21 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Npc_cowboy_0: -3659058060045959034
-      Npc_cowboy_1: -2699300462262562557
-      Npc_cowboy_10: 8858199895964156084
-      Npc_cowboy_11: -1177445933040354341
-      Npc_cowboy_12: -8656342844424282202
-      Npc_cowboy_13: 705089951125609252
-      Npc_cowboy_14: 816868895698503710
-      Npc_cowboy_2: -393783821744344277
-      Npc_cowboy_3: -6550592515858181198
-      Npc_cowboy_4: 8173031631759283011
-      Npc_cowboy_5: 326858065152103415
-      Npc_cowboy_6: -8866695793525918002
-      Npc_cowboy_7: 7032188989231399462
-      Npc_cowboy_8: -9077205303637674129
-      Npc_cowboy_9: -4736581843879832976
+      Npc_rodeo_0: 5179486994522303428
+      Npc_rodeo_1: 5595229857467691580
+      Npc_rodeo_10: 356726666508517207
+      Npc_rodeo_11: 8673862513678426369
+      Npc_rodeo_12: 4678236911088246065
+      Npc_rodeo_13: -8653970727864040155
+      Npc_rodeo_14: 116983295459781916
+      Npc_rodeo_2: -1856103427514557093
+      Npc_rodeo_3: -8829997357299407234
+      Npc_rodeo_4: -2785825096956234944
+      Npc_rodeo_5: 7761828418424784338
+      Npc_rodeo_6: -4229349980341684424
+      Npc_rodeo_7: -6180707162245578111
+      Npc_rodeo_8: -6423440292664163676
+      Npc_rodeo_9: -7695054865436575322
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

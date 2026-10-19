@@ -90,8 +90,8 @@ side:
   7| 9:2332SsIss
   8| 9:2322ssssS
   9| 9:232Ssssl
- 10| 9:232 13:SsS
- 11| 8:342 13:sS
+ 10| 9:232SSsS
+ 11| 8:342SSsS
  12| 8:342gGgGH
  13| 8:43GgGggGH
  14| 8:32gGgGGgH
